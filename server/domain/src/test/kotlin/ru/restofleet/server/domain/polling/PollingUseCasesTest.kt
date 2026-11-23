@@ -22,7 +22,7 @@ import ru.restofleet.shared.kernel.Outcome
 class PollingUseCasesTest {
     private val w = World()
     private val auth = AuthenticateDevice(w.devices, w.credentials, w.cache, w.hasher, w.digest, w.tx)
-    private val ingest = IngestBatch(w.devices, w.telemetry, w.tx, w.clock)
+    private val ingest = w.ingestBatch()
     private val pollTelemetry = PollTelemetry(w.devices, ingest, w.tx, w.clock)
     private val pollCommands = PollCommands(w.devices, w.commands, w.tx, w.clock)
     private val markStale = MarkStalePollers(w.devices, w.pollingSettings, w.tx, w.clock)
@@ -67,6 +67,16 @@ class PollingUseCasesTest {
         assertThat(auth("d-rev", "secret")).isEqualTo(unauthorized)
         assertThat(auth("d-dec", "secret")).isEqualTo(unauthorized)
         assertThat(w.cache.entries).isEmpty()
+    }
+
+    // R-7: неизвестный deviceId проходит ту же bcrypt-проверку, фиктивный хэш считается один раз
+    @Test
+    fun unknownDeviceCostsOneBcryptLikeAKnownOne() = runTest {
+        assertThat(auth("d-unknown", "secret")).isEqualTo(Outcome.Failure(ServerError.Unauthorized))
+        assertThat(auth("d-other", "secret")).isEqualTo(Outcome.Failure(ServerError.Unauthorized))
+
+        assertThat(w.hasher.verifies).isEqualTo(2)
+        assertThat(w.hasher.hashes).isEqualTo(1)
     }
 
     @Test

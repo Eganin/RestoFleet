@@ -3,6 +3,7 @@ package ru.restofleet.server.domain.provisioning
 import ru.restofleet.server.domain.device.DeviceInfo
 import ru.restofleet.server.domain.device.DeviceRole
 import ru.restofleet.server.domain.restaurant.RestaurantId
+import ru.restofleet.server.domain.shadow.DesiredDefaults
 import ru.restofleet.shared.kernel.DeviceId
 
 /** Одноразовый код регистрации (FR-BE-02). В БД — только SHA-256 кода; сам код отдаётся один раз при выпуске. */
@@ -53,17 +54,22 @@ data class ProvisionRequest(
 /** Адрес брокера, который агент получает при провижининге (TLS 8883; host — как его видит устройство). */
 data class BrokerEndpoint(val host: String, val port: Int)
 
-/** Учётка нового устройства: [password] отдаётся один раз (P9). [toString] пароль не раскрывает. */
+/**
+ * Учётка нового устройства: [password] отдаётся один раз (P9). [restaurantCode] и [restaurantName] — чтобы мастер и
+ * статус агента показывали ресторан по-человечески (V-5). [toString] пароль не раскрывает.
+ */
 data class ProvisionedDevice(
     val deviceId: DeviceId,
     val password: String,
     val restaurantId: RestaurantId,
     val role: DeviceRole,
     val broker: BrokerEndpoint,
+    val restaurantCode: String? = null,
+    val restaurantName: String? = null,
 ) {
     override fun toString(): String =
         "ProvisionedDevice(deviceId=${deviceId.value}, password=***, restaurantId=${restaurantId.value}, role=$role, " +
-            "broker=$broker)"
+            "broker=$broker, restaurantCode=$restaurantCode)"
 }
 
 /** Настройки провижининга из конфигурации `server:app`. */
@@ -71,6 +77,8 @@ data class ProvisioningSettings(
     /** Публичный адрес брокера для агентов (стенд: `10.0.2.2:8883` для эмулятора). */
     val broker: BrokerEndpoint,
     val tokenTtlMillis: Long = DEFAULT_TOKEN_TTL_MS,
+    /** `desired` нового устройства по роли (реш. 425): из конфига `server:app`. */
+    val desired: DesiredDefaults = DesiredDefaults(),
 ) {
     companion object {
         /** TTL кода — 24 ч (FR-BE-02). */

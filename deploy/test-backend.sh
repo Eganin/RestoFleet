@@ -80,12 +80,57 @@ jget "$tmp/resp" accessToken >"$tmp/access-token"
 jget "$tmp/resp" refreshToken >"$tmp/refresh-token"
 pass "вход admin (JWT)"
 
+# --- 2a. сессии (реш. 417): ротация, повтор погашенного refresh, выход; WebSocket только с заголовком ---
+printf '{"refreshToken":"%s"}' "$(cat "$tmp/refresh-token")" >"$tmp/refresh1.json"
+[ "$(api POST /api/v1/auth/refresh "$tmp/refresh1.json")" = 200 ] || fail "refresh: $(jget "$tmp/resp" code)"
+jget "$tmp/resp" refreshToken >"$tmp/refresh-token-2"
+pass "POST /auth/refresh: новая пара"
+# Окно повтора (реш. 531, RV-4): ответ потерян, преемник не использован → тот же токен даёт новую пару
+[ "$(api POST /api/v1/auth/refresh "$tmp/refresh1.json")" = 200 ] || fail "повтор refresh в окне не 200: $(jget "$tmp/resp" code)"
+jget "$tmp/resp" refreshToken >"$tmp/refresh-token-3"
+printf '{"refreshToken":"%s"}' "$(cat "$tmp/refresh-token-3")" >"$tmp/refresh2.json"
+pass "повтор refresh в окне 60 с при неиспользованном преемнике → 200 (потерянный ответ)"
+[ "$(api POST /api/v1/auth/refresh "$tmp/refresh2.json")" = 200 ] || fail "refresh новой пары: $(jget "$tmp/resp" code)"
+jget "$tmp/resp" refreshToken >"$tmp/refresh-token-4"
+printf '{"refreshToken":"%s"}' "$(cat "$tmp/refresh-token-4")" >"$tmp/refresh3.json"
+# Преемник уже использован → повтор исходного токена — признак кражи (реш. 239)
+[ "$(api POST /api/v1/auth/refresh "$tmp/refresh1.json")" = 401 ] || fail "повтор refresh после использования преемника не 401"
+[ "$(api POST /api/v1/auth/refresh "$tmp/refresh3.json")" = 401 ] || fail "после повтора погашенного свежий refresh жив"
+pass "повтор refresh после использования преемника → 401 и отзыв всех токенов пользователя"
+if [ -s out/support-password ]; then
+  printf '{"login":"support","password":"%s"}' "$(cat out/support-password)" >"$tmp/login-support.json"
+  [ "$(api POST /api/v1/auth/login "$tmp/login-support.json")" = 200 ] || fail "вход support: $(jget "$tmp/resp" code)"
+  printf '{"refreshToken":"%s"}' "$(jget "$tmp/resp" refreshToken)" >"$tmp/refresh-support.json"
+  jget "$tmp/resp" refreshToken >"$tmp/refresh-token-support"
+  [ "$(api POST /api/v1/auth/logout "$tmp/refresh-support.json")" = 204 ] || fail "logout не 204"
+  [ "$(api POST /api/v1/auth/refresh "$tmp/refresh-support.json")" = 401 ] || fail "refresh после logout не 401"
+  pass "вход support, POST /auth/logout → 204, refresh после выхода → 401"
+else
+  say "SKIP вход support: нет out/support-password (./prepare-stand.sh)"
+fi
+ws_code="$(curl -sS --max-time 10 --cacert "$CA" -o /dev/null -w '%{http_code}' --http1.1 \
+  -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+  -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' "$BASE/api/v1/ws" || echo 000)"
+[ "$ws_code" = 401 ] || fail "upgrade /api/v1/ws без токена → $ws_code, ожидался 401"
+pass "upgrade /api/v1/ws без токена → 401"
+
 # --- 3. ресторан и код регистрации ---
 suffix="$(date +%s)"
-printf '{"code":"SMOKE-%s","name":"Smoke","city":"Тест","timezone":"Europe/Moscow"}' "$suffix" >"$tmp/restaurant.json"
-[ "$(api POST /api/v1/restaurants "$tmp/restaurant.json" auth)" = 201 ] || fail "ресторан: $(cat "$tmp/resp")"
-restaurant_id="$(jget "$tmp/resp" id)"
-pass "ресторан SMOKE-$suffix создан"
+# Один ресторан SMOKE на все прогоны (V-10, реш. 540): удаления ресторанов в API нет, а новый ресторан на каждый
+# прогон копился в списках консоли. Если он уже есть (409), берётся его id; устройство прогона выводится в шаге 9.
+printf '{"code":"SMOKE","name":"Smoke (test-backend.sh)","city":"Тест","timezone":"Europe/Moscow"}' >"$tmp/restaurant.json"
+created="$(api POST /api/v1/restaurants "$tmp/restaurant.json" auth)"
+case "$created" in
+  201) restaurant_id="$(jget "$tmp/resp" id)" ;;
+  409)
+    [ "$(api GET /api/v1/restaurants "" auth)" = 200 ] || fail "список ресторанов: $(cat "$tmp/resp")"
+    restaurant_id="$(python3 -I -c 'import json,sys
+print(next((r["id"] for r in json.load(open(sys.argv[1]))["items"] if r["code"] == "SMOKE"), ""))' "$tmp/resp")"
+    ;;
+  *) fail "ресторан: $(cat "$tmp/resp")" ;;
+esac
+[ -n "$restaurant_id" ] || fail "ресторан SMOKE не найден"
+pass "ресторан SMOKE готов (повторный прогон его не дублирует)"
 printf '{"restaurantId":"%s","role":"kitchen","name":"Smoke-кухня"}' "$restaurant_id" >"$tmp/token.json"
 [ "$(api POST /api/v1/provisioning/tokens "$tmp/token.json" auth)" = 201 ] || fail "код: $(jget "$tmp/resp" code)"
 jget "$tmp/resp" code >"$tmp/provisioning-code"
@@ -228,7 +273,9 @@ pass "выведенная учётка: брокер отказывает в п
 patterns="$tmp/patterns"
 {
   cat out/admin-password out/jwt-secret out/postgres-password out/backend-mqtt-password
-  cat "$tmp/device-password" "$tmp/provisioning-code" "$tmp/access-token" "$tmp/refresh-token"
+  cat "$tmp/device-password" "$tmp/provisioning-code" "$tmp/access-token" "$tmp/refresh-token" \
+    "$tmp/refresh-token-2" "$tmp/refresh-token-3" "$tmp/refresh-token-4"
+  if [ -s "$tmp/refresh-token-support" ]; then cat "$tmp/refresh-token-support" out/support-password; fi
 } | grep -v '^$' >"$patterns"
 leaks="$(docker compose logs --no-color backend migrate 2>/dev/null | grep -cFf "$patterns" || true)"
 own="$(grep -cFf "$patterns" "$log" || true)"

@@ -149,7 +149,7 @@ services:
     profiles: ["dev"]
     command: ["seed", "--restaurants", "/seed/restaurants.yaml", "--users", "/seed/users.yaml"]
     restart: "no"
-    secrets: [postgres-password, admin-password]
+    secrets: [postgres-password, admin-password, support-password]
     volumes:
       - ./seed:/seed:ro
     depends_on:
@@ -165,6 +165,8 @@ services:
     ports:
       - "127.0.0.1:8474:8474"
       - "127.0.0.1:18443:18443"
+      - "127.0.0.1:18444:18444"
+      - "127.0.0.1:18445:18445"
       - "127.0.0.1:18883:18883"
       - "127.0.0.1:18080:18080"
     volumes:
@@ -208,6 +210,7 @@ services:
       - ./certs/out/public/ca.crt:/certs/ca.crt:ro
       - ./out/sim:/var/lib/simulator
       - ../tools/experiments/scenarios:/scenarios:ro
+      - ../tools/incidents/scenarios:/incident-scenarios:ro
       - ../logs/experiments:/results
     networks: [default, control]
 
@@ -232,6 +235,8 @@ secrets:
     file: ./out/jwt-secret
   admin-password:
     file: ./out/admin-password
+  support-password:
+    file: ./out/support-password
 
 networks:
   default: {}
