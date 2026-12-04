@@ -1,5 +1,6 @@
 package ru.restofleet.server.api.shadow
 
+import ru.restofleet.server.api.access.actor
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -27,7 +28,7 @@ fun Route.shadowRoutes(useCases: ShadowUseCases, access: AccessUseCases) {
         permitted(Permission.SHADOW_WRITE) { put {
             val id = call.pathDeviceId()
             val patch = ShadowJson.fromJson(parseJsonObject(call.receiveText()))
-            val updated = useCases.update(id, patch).orThrow()
+            val updated = useCases.update(id, patch, call.actor()).orThrow()
             call.respond(updated.shadow.toDto().copy(published = updated.published))
         } }
     }

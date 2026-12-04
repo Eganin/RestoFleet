@@ -17,10 +17,10 @@ import ru.restofleet.shared.kernel.Outcome
 class SessionLifetimeTest {
     private val w = World()
     private val upsert = UpsertUser(w.users, w.userRestaurants, w.restaurants, w.hasher, w.tx, w.ids, w.clock)
-    private val login = Login(w.users, w.sessionIssuer, w.hasher, w.tx, w.clock)
+    private val login = Login(w.users, w.sessionIssuer, w.hasher, w.tx, w.clock, w.audit)
     private val refresh =
         RefreshSession(w.refreshTokens, w.users, w.sessionIssuer, w.digest, w.tx, w.clock, w.authSettings, w.bus)
-    private val logout = Logout(w.refreshTokens, w.digest, w.tx, w.clock, w.bus)
+    private val logout = Logout(w.refreshTokens, w.digest, w.tx, w.clock, w.bus, w.users, w.audit)
     private val password = "correct horse battery"
 
     private suspend fun signIn(): SessionTokens {

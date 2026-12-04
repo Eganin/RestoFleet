@@ -1,5 +1,9 @@
 package ru.restofleet.server.data.di
 
+import ru.restofleet.server.data.db.ExposedAuditRepository
+import ru.restofleet.server.domain.audit.AuditRepository
+import ru.restofleet.server.domain.audit.AuditTrail
+import ru.restofleet.server.domain.audit.usecase.ListAudit
 import com.zaxxer.hikari.HikariDataSource
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.factoryOf
@@ -162,6 +166,8 @@ val domainModule = module {
     // Кэш ресторанов наблюдателя на 30 с — один на процесс (реш. 612)
     singleOf(::ResolvePrincipal)
     factoryOf(::CheckDeviceAccess)
+    singleOf(::AuditTrail)
+    factoryOf(::ListAudit)
     singleOf(::SessionIssuer)
     factoryOf(::AlertProcessor)
     factoryOf(::ListAlerts)
@@ -200,6 +206,7 @@ val dataModule = module {
     singleOf(::ExposedCommandRepository) { bind<CommandRepository>() }
     singleOf(::ExposedUserRepository) { bind<UserRepository>() }
     singleOf(::ExposedUserRestaurantRepository) { bind<UserRestaurantRepository>() }
+    singleOf(::ExposedAuditRepository) { bind<AuditRepository>() }
     singleOf(::ExposedRefreshTokenRepository) { bind<RefreshTokenRepository>() }
     singleOf(::ExposedAlertRepository) { bind<AlertRepository>() }
     singleOf(::ExposedAlertConditionRepository) { bind<AlertConditionRepository>() }

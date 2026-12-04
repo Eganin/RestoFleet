@@ -1,5 +1,6 @@
 package ru.restofleet.server.api.command
 
+import ru.restofleet.server.api.access.actor
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receiveText
@@ -56,6 +57,7 @@ fun Route.commandRoutes(useCases: CommandUseCases, access: AccessUseCases) {
         }
         val command = useCases.send(
             CommandRequest(id, request.type, ShadowJson.fromJson(request.params), request.ttlSec),
+            call.actor(),
         ).orThrow()
         call.response.header(HttpHeaders.Location, "/api/v1/commands/${command.cmdId}")
         call.respond(HttpStatusCode.Created, command.toDto())

@@ -1,5 +1,6 @@
 package ru.restofleet.server.data.db
 
+import ru.restofleet.server.domain.audit.AuditTrail
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -44,8 +45,9 @@ internal class UseCasesOnPostgresTest : PostgresTest() {
     private val ids = UuidIdGenerator()
     private val secrets = SecureRandomSecrets()
 
+    private val audit = AuditTrail(ExposedAuditRepository(), ids, clock)
     private val issue = IssueProvisioningTokens(
-        tokens, restaurants, secrets, Sha256Digest, settings, TestDatabase.tx, ids, clock,
+        tokens, restaurants, secrets, Sha256Digest, settings, TestDatabase.tx, ids, clock, audit,
     )
     private val provision = ProvisionDevice(
         tokens, restaurants, devices, credentials, shadows, broker, broker, hasher, secrets, Sha256Digest, settings,
@@ -119,7 +121,7 @@ internal class UseCasesOnPostgresTest : PostgresTest() {
     @Test
     fun `command lifecycle on postgres - queued, delivered to a poller once, the rest expires`() {
         val d = givenDevice()
-        val send = SendCommand(devices, commands, broker, TestDatabase.tx, ids, clock)
+        val send = SendCommand(devices, commands, broker, audit, TestDatabase.tx, ids, clock)
         val poll = PollCommands(devices, commands, TestDatabase.tx, clock)
         val expire = ExpireCommands(commands, TestDatabase.tx, clock)
 

@@ -1,5 +1,6 @@
 package ru.restofleet.server.api.access
 
+import ru.restofleet.server.domain.audit.AuditActor
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createRouteScopedPlugin
@@ -101,3 +102,6 @@ suspend fun ApplicationCall.accessibleDevice(access: AccessUseCases): DeviceId {
     access.device(id, scope()).orThrow()
     return id
 }
+
+/** Автор действия для аудита (реш. 615). */
+suspend fun ApplicationCall.actor(): AuditActor = AuditActor.of(requireUser())

@@ -13,6 +13,8 @@
 
 - 05.12 — ДМ2 начата: domain `access/` (`Role`, `Permission`, `AccessPolicy`, `Principal`, `RestaurantScope`, `ResolvePrincipal` с кэшем 30 с, `CheckDeviceAccess`), JWT всех ролей, `permitted(...)` на каждом маршруте, `GET /me`, область наблюдателя (списки, 404 на чужое, сводка, инциденты, WS), закрытие WS при выходе и `revokeAll` (RV-15), V5 (роли, `user_restaurants`, `audit_log`, подтверждения, групповые команды), `UpsertUser` с ролью и ресторанами, seed (support → support, observer), CLI `user`. `EndpointAccessMatrixTest`. Гейт 2.1–2.4: №1 rc=1 (длина строк, Konsist: вложенный класс в use case), №2 rc=0 → коммит. Rulings 642–646.
 
+- 05.12 — ДМ2 2.1–2.4 закоммичены (`a0cbed8`). 2.5 аудит: domain `audit/` (`AuditActor`, `AuditRecord`, `AuditTrail` — запись в транзакции изменения, `ListAudit`), запись в создании и правке ресторана (diff полей), `desired`, командах, тревогах, инцидентах, выпуске кодов (без кода), выводе устройства, входе (успех и отказ — отдельной транзакцией), выходе; `ExposedAuditRepository`, `GET /audit`. Гейт rc=0 → коммит.
+
 **Последний зелёный коммит:** ДМ1 `feat(contract): diploma DTO, MQTT extensions, shadow merge and work schedule`. **Текущий шаг:** ДМ1 закрыта. **Дальше:** ДМ2. **Известные проблемы:** `console/feature/alerts/alerts-data` `AlertsRepositoryTest` «lists load three states in parallel» нестабилен (порядок параллельных запросов; при повторе зелёный) — для B. Тест агента `CommandMapperTest` исключает `unlock_task` до ДМ10 (C снимает, реш. 641).
 
 ## Изменения контракта

@@ -1,5 +1,6 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.domain.audit.usecase.ListAudit
 import ru.restofleet.server.domain.access.usecase.CheckDeviceAccess
 import ru.restofleet.server.domain.access.usecase.ResolvePrincipal
 import ru.restofleet.server.domain.alert.usecase.AcknowledgeAlert
@@ -58,7 +59,11 @@ class ApiUseCases(
     val alerts: AlertUseCases,
     val incidents: IncidentUseCases,
     val realtime: RealtimeUseCases,
+    val audit: AuditUseCases,
 )
+
+/** Журнал аудита (FR-BE-53). */
+class AuditUseCases(val list: ListAudit)
 
 /** WebSocket консоли: хаб рассылки (создаёт composition root вместе с шиной) и часы для `exp`. */
 class RealtimeUseCases(val hub: RealtimeHub, val clock: Clock)

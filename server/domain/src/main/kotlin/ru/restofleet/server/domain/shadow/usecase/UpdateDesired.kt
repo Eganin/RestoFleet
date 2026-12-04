@@ -1,5 +1,9 @@
 package ru.restofleet.server.domain.shadow.usecase
 
+import ru.restofleet.server.domain.audit.AuditActions
+import ru.restofleet.server.domain.audit.AuditActor
+import ru.restofleet.server.domain.audit.AuditObjects
+import ru.restofleet.server.domain.audit.AuditTrail
 import ru.restofleet.server.domain.common.ServerError
 import ru.restofleet.server.domain.common.TransactionRunner
 import ru.restofleet.server.domain.device.DeviceRepository
@@ -25,10 +29,15 @@ class UpdateDesired(
     private val devices: DeviceRepository,
     private val shadows: ShadowRepository,
     private val publisher: MessagePublisher,
+    private val audit: AuditTrail,
     private val tx: TransactionRunner,
     private val clock: Clock,
 ) {
-    suspend operator fun invoke(id: DeviceId, patch: ShadowDocument): Outcome<UpdatedShadow, ServerError> {
+    suspend operator fun invoke(
+        id: DeviceId,
+        patch: ShadowDocument,
+        actor: AuditActor = AuditActor.SYSTEM,
+    ): Outcome<UpdatedShadow, ServerError> {
         val outcome = tx.transactional<Shadow, ServerError> {
             val device = devices.findById(id)
                 ?: return@transactional Outcome.Failure(ServerError.NotFound("device", id.value))
@@ -46,6 +55,10 @@ class UpdateDesired(
                 else -> {
                     val version = current.desiredVersion + 1
                     shadows.updateDesired(id, merged, version, now)
+                    audit.record(
+                        actor, AuditActions.SHADOW_UPDATE, AuditObjects.DEVICE, id.value,
+                        "desired устройства ${id.value}: версия $version", patch,
+                    )
                     Outcome.Success(current.copy(desired = merged, desiredVersion = version, desiredUpdatedAt = now))
                 }
             }

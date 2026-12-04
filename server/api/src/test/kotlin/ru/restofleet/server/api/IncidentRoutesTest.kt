@@ -95,9 +95,9 @@ class IncidentRoutesTest {
 
     @Test
     fun `acknowledge takes the author from the token, conflicts and bad actions`() = kit.run {
-        coEvery { kit.incidents.acknowledge("i-1", "admin", "звоним") } returns
+        coEvery { kit.incidents.acknowledge("i-1", "admin", "звоним", any()) } returns
             Outcome.Success(view.copy(incident = incident.copy(ackBy = "admin", ackAt = 200, comment = "звоним")))
-        coEvery { kit.incidents.acknowledge("i-3", "admin", null) } returns
+        coEvery { kit.incidents.acknowledge("i-3", "admin", null, any()) } returns
             Outcome.Failure(ServerError.Conflict("already_acknowledged"))
 
         val ok = client.patch("/api/v1/incidents/i-1") {

@@ -234,3 +234,17 @@ internal object ProbeAgg1mTable : Table("probe_agg_1m") {
     val refDown = integer("ref_down")
     override val primaryKey = PrimaryKey(restaurantId, target, bucket)
 }
+
+internal object AuditLogTable : Table("audit_log") {
+    val id = javaUUID("id")
+    val ts = timestampWithTimeZone("ts")
+    val userId = javaUUID("user_id").nullable()
+    val login = varchar("login", 64)
+    val role = varchar("role", 16)
+    val action = varchar("action", 64)
+    val objectType = varchar("object_type", 32)
+    val objectId = varchar("object_id", 128).nullable()
+    val summary = varchar("summary", 500)
+    val details = json("details")
+    override val primaryKey = PrimaryKey(id)
+}

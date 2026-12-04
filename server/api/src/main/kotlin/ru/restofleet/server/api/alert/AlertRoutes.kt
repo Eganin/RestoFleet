@@ -1,5 +1,6 @@
 package ru.restofleet.server.api.alert
 
+import ru.restofleet.server.api.access.actor
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.auth.principal
@@ -47,8 +48,8 @@ fun Route.alertRoutes(useCases: AlertUseCases) {
             val action = call.receive<AlertActionDto>()
             val by = call.userLogin()
             val view = when (action.action) {
-                AlertActions.ACKNOWLEDGE -> useCases.acknowledge(id, by, action.comment)
-                AlertActions.RESOLVE -> useCases.resolve(id, by, action.comment)
+                AlertActions.ACKNOWLEDGE -> useCases.acknowledge(id, by, action.comment, call.actor())
+                AlertActions.RESOLVE -> useCases.resolve(id, by, action.comment, call.actor())
                 else -> throw ApiException.validation("action", "unknown")
             }.orThrow()
             call.respond(view.toDto())

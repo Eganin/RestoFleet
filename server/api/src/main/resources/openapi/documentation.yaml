@@ -724,7 +724,6 @@ paths:
     get:
       tags: [access]
       summary: Журнал аудита, новые сначала (FR-BE-53; admin и support)
-      x-planned: true
       parameters:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"

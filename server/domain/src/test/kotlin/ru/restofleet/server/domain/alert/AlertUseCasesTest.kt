@@ -29,8 +29,8 @@ class AlertUseCasesTest {
     private val w = World()
     private val ingest = w.ingestBatch()
     private val status = w.handleStatus()
-    private val ack = AcknowledgeAlert(w.alerts, w.tx, w.bus, w.clock)
-    private val resolve = ResolveAlert(w.alerts, w.tx, w.bus, w.clock)
+    private val ack = AcknowledgeAlert(w.alerts, w.tx, w.bus, w.clock, w.audit)
+    private val resolve = ResolveAlert(w.alerts, w.tx, w.bus, w.clock, w.audit)
     private val list = ListAlerts(w.alerts, w.tx)
     private val d1 = World.deviceId("d-1")
 

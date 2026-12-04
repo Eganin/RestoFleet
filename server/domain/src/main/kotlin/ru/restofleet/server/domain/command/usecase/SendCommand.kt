@@ -1,5 +1,9 @@
 package ru.restofleet.server.domain.command.usecase
 
+import ru.restofleet.server.domain.audit.AuditActions
+import ru.restofleet.server.domain.audit.AuditActor
+import ru.restofleet.server.domain.audit.AuditObjects
+import ru.restofleet.server.domain.audit.AuditTrail
 import ru.restofleet.server.domain.command.Command
 import ru.restofleet.server.domain.command.CommandReasons
 import ru.restofleet.server.domain.command.CommandRepository
@@ -24,11 +28,15 @@ class SendCommand(
     private val devices: DeviceRepository,
     private val commands: CommandRepository,
     private val publisher: MessagePublisher,
+    private val audit: AuditTrail,
     private val tx: TransactionRunner,
     private val ids: IdGenerator,
     private val clock: Clock,
 ) {
-    suspend operator fun invoke(request: CommandRequest): Outcome<Command, ServerError> {
+    suspend operator fun invoke(
+        request: CommandRequest,
+        actor: AuditActor = AuditActor.SYSTEM,
+    ): Outcome<Command, ServerError> {
         when {
             !CommandRequest.TYPE.matches(request.type) -> ServerError.Validation("type", "invalid")
             request.ttlSec !in CommandRequest.TTL_SEC -> ServerError.Validation("ttlSec", "out_of_range")
@@ -55,6 +63,11 @@ class SendCommand(
                 reason = null,
             )
             commands.insert(command)
+            audit.record(
+                actor, AuditActions.COMMAND_SEND, AuditObjects.COMMAND, command.cmdId,
+                "${command.type} → ${request.deviceId.value}",
+                AuditTrail.details("deviceId" to request.deviceId.value, "type" to command.type),
+            )
             Outcome.Success(command)
         }
         return if (stored is Outcome.Success) publish(stored.value) else stored

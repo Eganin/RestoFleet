@@ -1,5 +1,6 @@
 package ru.restofleet.server.api.restaurant
 
+import ru.restofleet.server.api.access.actor
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
@@ -46,13 +47,14 @@ fun Route.restaurantRoutes(useCases: RestaurantUseCases) {
         permitted(Permission.RESTAURANT_WRITE) {
             post {
                 val request = call.receive<CreateRestaurantRequestDto>()
-                val created = useCases.create(request.toDraft()).orThrow()
+                val created = useCases.create(request.toDraft(), call.actor()).orThrow()
                 call.response.header(HttpHeaders.Location, "$RESTAURANTS_PATH/${created.id.value}")
                 call.respond(HttpStatusCode.Created, created.toDto())
             }
             patch("/{id}") {
                 val request = call.receive<UpdateRestaurantRequestDto>()
-                call.respond(useCases.update(RestaurantId(call.pathParam("id")), request.toPatch()).orThrow().toDto())
+                val id = RestaurantId(call.pathParam("id"))
+                call.respond(useCases.update(id, request.toPatch(), call.actor()).orThrow().toDto())
             }
         }
     }

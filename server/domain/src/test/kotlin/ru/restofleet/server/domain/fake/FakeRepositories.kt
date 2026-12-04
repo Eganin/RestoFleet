@@ -1,5 +1,9 @@
 package ru.restofleet.server.domain.fake
 
+import ru.restofleet.server.domain.audit.AuditFilter
+import ru.restofleet.server.domain.audit.AuditRecord
+import ru.restofleet.server.domain.audit.AuditRepository
+
 import ru.restofleet.server.domain.access.UserRestaurantRepository
 
 import ru.restofleet.server.domain.auth.RefreshToken
@@ -434,4 +438,20 @@ class FakeUserRestaurantRepository(private val db: InMemoryDb) : UserRestaurantR
 
     override suspend fun replace(userId: String, restaurantIds: Set<RestaurantId>) =
         db.update { it.copy(userRestaurants = it.userRestaurants + (userId to restaurantIds)) }
+}
+
+class FakeAuditRepository(private val db: InMemoryDb) : AuditRepository {
+    override suspend fun append(record: AuditRecord) = db.update { it.copy(audit = it.audit + record) }
+
+    override suspend fun list(filter: AuditFilter, page: PageRequest): List<AuditRecord> = db.read { s ->
+        s.audit
+            .filter { r -> filter.range.from?.let { r.ts >= it } ?: true }
+            .filter { r -> filter.range.to?.let { r.ts < it } ?: true }
+            .filter { filter.login == null || it.actor.login == filter.login }
+            .filter { filter.action == null || it.action == filter.action }
+            .filter { filter.objectType == null || it.objectType == filter.objectType }
+            .filter { filter.objectId == null || it.objectId == filter.objectId }
+            .sortedWith(compareByDescending<AuditRecord> { it.ts }.thenByDescending { it.id })
+            .drop(page.offset.toInt()).take(page.limit)
+    }
 }

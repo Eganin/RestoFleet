@@ -1,5 +1,6 @@
 package ru.restofleet.server.app.di
 
+import ru.restofleet.server.api.AuditUseCases
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.Koin
 import org.koin.core.module.Module
@@ -101,6 +102,7 @@ fun databaseModules(runtime: RuntimeConfig): List<Module> = listOf(appModule(run
 fun apiUseCases(koin: Koin): ApiUseCases = with(koin) {
     ApiUseCases(
         access = AccessUseCases(get(), get()),
+        audit = AuditUseCases(get()),
         auth = AuthUseCases(get(), get(), get()),
         restaurants = RestaurantUseCases(get(), get(), get(), get()),
         devices = DeviceUseCases(get(), get(), get(), get(), get(), get()),

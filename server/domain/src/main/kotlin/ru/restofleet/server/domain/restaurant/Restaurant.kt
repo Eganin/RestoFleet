@@ -51,3 +51,8 @@ interface RestaurantRepository {
 
 /** Итог upsert: ресторан и был ли он создан. */
 data class UpsertedRestaurant(val restaurant: Restaurant, val created: Boolean)
+
+/** Поля ресторана для аудита правок (реш. 615): «поле → значение». */
+internal fun Restaurant.auditFields(): Map<String, String> = mapOf(
+    "code" to code, "name" to name, "city" to city, "address" to address, "timezone" to timezone,
+)

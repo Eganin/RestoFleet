@@ -1,5 +1,6 @@
 package ru.restofleet.server.api.incident
 
+import ru.restofleet.server.api.access.actor
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -54,7 +55,8 @@ fun Route.incidentRoutes(useCases: IncidentUseCases) {
                 val action = call.receive<IncidentActionDto>()
                 if (action.action != ACKNOWLEDGE) throw ApiException.validation("action", "unknown")
                 val by = call.userLogin()
-                call.respond(useCases.acknowledge(call.pathParam("id"), by, action.comment).orThrow().toDto())
+                val acked = useCases.acknowledge(call.pathParam("id"), by, action.comment, call.actor()).orThrow()
+                call.respond(acked.toDto())
             }
         }
     }

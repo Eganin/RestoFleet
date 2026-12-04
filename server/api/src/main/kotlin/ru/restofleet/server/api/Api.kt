@@ -1,5 +1,6 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.api.access.auditRoute
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
@@ -103,6 +104,7 @@ fun Application.restofleetApi(useCases: ApiUseCases, settings: ApiSettings) {
             // Права и область наблюдателя — у каждого маршрута (`permitted`, реш. 612; EndpointAccessMatrixTest)
             authenticate(AuthProviders.USER) {
                 meRoute()
+                permitted(Permission.AUDIT_READ) { auditRoute(useCases.audit) }
                 restaurantRoutes(useCases.restaurants)
                 deviceRoutes(useCases.devices, useCases.access)
                 shadowRoutes(useCases.shadows, useCases.access)

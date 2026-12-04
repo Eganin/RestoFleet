@@ -1,5 +1,6 @@
 package ru.restofleet.server.api.device
 
+import ru.restofleet.server.api.access.actor
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -64,7 +65,7 @@ fun Route.deviceRoutes(useCases: DeviceUseCases, access: AccessUseCases) {
         }
         permitted(Permission.DEVICE_DECOMMISSION) {
             delete("/{id}") {
-                call.respond(useCases.decommission(call.pathDeviceId()).orThrow().toDto())
+                call.respond(useCases.decommission(call.pathDeviceId(), call.actor()).orThrow().toDto())
             }
         }
     }

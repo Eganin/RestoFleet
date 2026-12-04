@@ -58,6 +58,7 @@ class ApiTestKit(
     val health = mockk<CheckHealth>()
     val alerts = AlertUseCases(mockk(), mockk(), mockk(), mockk())
     val incidents = IncidentUseCases(mockk(), mockk(), mockk())
+    val audit = AuditUseCases(mockk())
     val bus = TestEventBus()
     val clock = TestClock()
     val hub = RealtimeHub(bus, alerts.summary, clock, realtimeSettings) { bus.dropped }
@@ -88,6 +89,7 @@ class ApiTestKit(
     val useCases = ApiUseCases(
         access, auth, restaurants, devices, shadows, commands, provisioning, poll, health, alerts, incidents,
         RealtimeUseCases(hub, clock),
+        audit,
     )
 
     val admin = User("u-1", "admin", "hash", User.ROLE_ADMIN, 0)
