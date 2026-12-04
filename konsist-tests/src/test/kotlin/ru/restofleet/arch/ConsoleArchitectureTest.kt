@@ -13,6 +13,7 @@ import java.io.File
  * - `-ui` без `-data`, Decompose, Ktor и Koin;
  * - ViewModel зависит только от use cases (и роутера);
  * - нет импортов чужой фичи, фича не зависит от другой фичи в `build.gradle.kts`;
+ * - раскладка Desktop (`childPanels`) только в `console:root`;
  * - Koin и `KoinComponent` только в composition root: `<f>-component/…/di`, `console:root`, `console:app-*`.
  * Общие правила слоёв (`ArchitectureTest`) продолжают действовать и для консоли.
  */
@@ -105,6 +106,15 @@ class ConsoleArchitectureTest {
                     !i.name.startsWith("ru.restofleet.console.feature.$own.")
             }
         }
+    }
+
+    @Test
+    fun panelsLayoutLivesOnlyInRoot() {
+        // «Список + карточка» (Decompose `childPanels`, реш. 623, 670) — раскладка Desktop, её место — `console:root`
+        console.filter { "/console/root/src/" !in it.normalizedPath }
+            .assertFalse(testName = "childPanels outside console:root") { f ->
+                f.imports.any { it.name.startsWith("com.arkivanov.decompose.router.panels") }
+            }
     }
 
     @Test

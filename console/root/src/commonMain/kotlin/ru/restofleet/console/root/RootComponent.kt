@@ -15,6 +15,7 @@ import ru.restofleet.console.feature.auth.component.LoginComponentFactory
 import ru.restofleet.console.feature.auth.domain.Logout
 import ru.restofleet.console.feature.auth.domain.ObserveSession
 import ru.restofleet.console.feature.auth.domain.RestoreSession
+import ru.restofleet.console.feature.auth.domain.SyncCurrentUser
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -24,11 +25,12 @@ import kotlin.coroutines.CoroutineContext
 class RootComponent(
     componentContext: ComponentContext,
     private val loginFactory: LoginComponentFactory,
-    private val mainFactory: (ComponentContext, onLogout: () -> Unit) -> MainComponent,
+    private val mainFactory: (ComponentContext, onLogout: () -> Unit) -> MainHost,
     restoreSession: RestoreSession,
     observeSession: ObserveSession,
     private val logout: Logout,
     uiContext: CoroutineContext,
+    private val syncCurrentUser: SyncCurrentUser? = null,
 ) : ComponentContext by componentContext {
     private sealed interface Config {
         data object Loading : Config
@@ -43,7 +45,7 @@ class RootComponent(
 
         class Login(val component: ContentComponent) : Child
 
-        class Main(val component: MainComponent) : Child
+        class Main(val component: MainHost) : Child
     }
 
     private val scope = lifecycle.componentScope(uiContext)
@@ -67,6 +69,8 @@ class RootComponent(
         scope.launch {
             restoreSession()
             observeSession().map { it != null }.distinctUntilChanged().collect { loggedIn ->
+                // Права нужны к моменту показа главного экрана: разделы строятся по ним (реш. 612)
+                syncCurrentUser?.invoke(loggedIn)
                 navigation.replaceAll(if (loggedIn) Config.Main else Config.Login)
             }
         }

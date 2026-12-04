@@ -10,6 +10,9 @@ import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import com.arkivanov.essenty.backhandler.BackCallback
 import com.arkivanov.essenty.lifecycle.doOnDestroy
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import ru.restofleet.console.core.common.PermissionGate
 import ru.restofleet.console.core.decompose.ContentComponent
 
 /**
@@ -22,7 +25,8 @@ class MainComponent(
     private val onLogout: () -> Unit,
     startRealtime: () -> Unit = {},
     stopRealtime: () -> Unit = {},
-) : ComponentContext by componentContext {
+    override val permissions: StateFlow<PermissionGate> = MutableStateFlow(PermissionGate.NONE),
+) : MainHost, ComponentContext by componentContext {
     class Child(val screen: Screen, val component: ContentComponent)
 
     private val navigator = object : MainNavigator {

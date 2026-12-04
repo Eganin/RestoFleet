@@ -29,6 +29,7 @@ kotlin {
             api(projects.console.core.storage)
             implementation(projects.console.core.designsystem)
             implementation(projects.console.core.ui)
+            implementation(projects.shared.protocol)
             implementation(projects.console.feature.auth.authDomain)
             implementation(projects.console.feature.auth.authComponent)
             implementation(projects.console.feature.dashboard.dashboardComponent)

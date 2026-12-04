@@ -28,6 +28,7 @@ dependencies {
     implementation(projects.console.root)
     implementation(projects.console.core.common)
     implementation(projects.console.core.storage)
+    implementation(projects.console.feature.auth.authDomain)
     implementation(libs.decompose)
     implementation(libs.decompose.extensions.compose)
     implementation(libs.ktor.client.okhttp)
@@ -45,6 +46,9 @@ dependencies {
     testImplementation(libs.junit4)
     testImplementation(libs.truth)
     testImplementation(libs.okhttp.tls)
+    testImplementation(libs.ktor.client.mock)
+    testImplementation(projects.console.core.testing)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.compose.mp.ui.test)
 }
 

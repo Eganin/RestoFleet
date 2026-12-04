@@ -76,7 +76,7 @@ class NavigationTest {
             uiContext = Dispatchers.Unconfined,
         )
         val child get() = root.stack.value.active.instance
-        val main get() = (child as RootComponent.Child.Main).component
+        val main get() = (child as RootComponent.Child.Main).component as MainComponent
     }
 
     private val user = AuthSession("https://rf.local", "u")

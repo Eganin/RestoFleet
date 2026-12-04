@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import java.util.Collections
 import ru.restofleet.console.core.common.ConsoleError
 import ru.restofleet.console.core.network.AccessTokenSource
 import ru.restofleet.console.core.network.RefreshOutcome
@@ -39,8 +40,9 @@ class AlertsRepositoryTest {
         override suspend fun refresh(failed: String?) = RefreshOutcome.SessionEnded
     }
 
-    private val log = mutableListOf<String>()
-    private val bodies = mutableListOf<String>()
+    // Три запроса идут параллельно, обработчик MockEngine зовётся из разных потоков: обычный список терял записи
+    private val log: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    private val bodies: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
     private fun TestScope.repo(session: Session = Session(), failState: String? = null): AlertsRepositoryImpl {
         val client = MockHttp.client { req ->

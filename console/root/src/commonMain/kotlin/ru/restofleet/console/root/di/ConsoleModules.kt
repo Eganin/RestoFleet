@@ -12,6 +12,8 @@ import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import ru.restofleet.console.core.common.AppDispatchers
+import ru.restofleet.console.core.common.ObservePermissions
+import ru.restofleet.console.core.common.UserPermissions
 import ru.restofleet.console.core.network.HttpClientFactory
 import ru.restofleet.console.core.network.HttpQualifiers
 import ru.restofleet.console.core.network.KtorRefreshApi
@@ -34,6 +36,8 @@ import ru.restofleet.console.feature.restaurants.component.di.restaurantsModule
 import ru.restofleet.console.feature.shadow.component.di.shadowModule
 import ru.restofleet.console.feature.auth.domain.ObserveSession
 import ru.restofleet.console.feature.auth.domain.RestoreSession
+import ru.restofleet.console.feature.auth.domain.SyncCurrentUser
+import ru.restofleet.console.root.DesktopMainComponent
 import ru.restofleet.console.root.MainComponent
 import ru.restofleet.console.root.RootComponent
 import ru.restofleet.console.root.ScreenFactory
@@ -45,7 +49,9 @@ import kotlin.coroutines.CoroutineContext
 fun coreModule(platform: PlatformDependencies): Module = module {
     single { platform.dispatchers }
     single<Clock> { SystemClock }
-    single { ServerEndpoint() }
+    single { ServerEndpoint(suggested = platform.defaultServer) }
+    single { UserPermissions() }
+    factory { ObservePermissions(get()) }
     single(named(HttpQualifiers.BARE)) {
         HttpClientFactory.bare(platform.engineFactory(), get(), platform.debugLogger)
     }
@@ -95,16 +101,28 @@ fun consoleModules(platform: PlatformDependencies): List<Module> = listOf(
 )
 
 /** Собирает корневой компонент из графа Koin. Единственное место, где компоненты получают зависимости из DI. */
-fun Koin.createRootComponent(context: ComponentContext, uiContext: CoroutineContext): RootComponent {
+fun Koin.createRootComponent(
+    context: ComponentContext,
+    uiContext: CoroutineContext,
+    desktop: Boolean = false,
+): RootComponent {
     val realtime = get<RealtimeClient>()
     val screens = get<ScreenFactory>()
+    val permissions = get<UserPermissions>()
     return RootComponent(
         componentContext = context,
         loginFactory = get<LoginComponentFactory>(),
-        mainFactory = { ctx, onLogout -> MainComponent(ctx, screens, onLogout, realtime::start, realtime::stop) },
+        mainFactory = { ctx, onLogout ->
+            if (desktop) {
+                DesktopMainComponent(ctx, screens, permissions.current, onLogout, uiContext, realtime::start, realtime::stop)
+            } else {
+                MainComponent(ctx, screens, onLogout, realtime::start, realtime::stop, permissions.current)
+            }
+        },
         restoreSession = get<RestoreSession>(),
         observeSession = get<ObserveSession>(),
         logout = get<Logout>(),
         uiContext = uiContext,
+        syncCurrentUser = get<SyncCurrentUser>(),
     )
 }

@@ -23,7 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import ru.restofleet.console.core.common.Rights
 import ru.restofleet.console.core.designsystem.RfSpacing
+import ru.restofleet.console.core.ui.can
 import ru.restofleet.console.core.designsystem.RfTheme
 import ru.restofleet.console.core.ui.EmptyState
 import ru.restofleet.console.core.ui.ErrorState
@@ -48,6 +50,7 @@ fun AlertsContainer(viewModel: AlertsViewModel, modifier: Modifier = Modifier) {
 @Composable
 fun AlertsScreen(state: AlertsUiState, onIntent: (AlertsIntent) -> Unit, modifier: Modifier = Modifier) {
     val colors = RfTheme.colors
+    val manage = can(Rights.ALERT_MANAGE)
     Column(modifier.fillMaxSize()) {
         RfTabs(state.tabs, state.selectedTab, { onIntent(AlertsIntent.User.SelectTab(AlertsTab.entries[it])) })
         state.actionErrorText?.let { Text(it, color = colors.crit, modifier = Modifier.padding(horizontal = RfSpacing.L)) }
@@ -58,12 +61,7 @@ fun AlertsScreen(state: AlertsUiState, onIntent: (AlertsIntent) -> Unit, modifie
             state.emptyText != null -> EmptyState(state.emptyText)
             else -> LazyColumn(Modifier.fillMaxSize()) {
                 items(state.rows, key = { it.id }) { r ->
-                    SwipeActionRow(
-                        rightLabel = "Подтвердить",
-                        leftLabel = "Закрыть",
-                        onSwipeRight = { if (r.canAcknowledge) onIntent(AlertsIntent.User.Acknowledge(r.id)) },
-                        onSwipeLeft = { if (r.canResolve) onIntent(AlertsIntent.User.RequestResolve(r.id)) },
-                    ) {
+                    val content: @Composable () -> Unit = {
                         Row(
                             Modifier.fillMaxWidth().background(colors.bg).clickable { onIntent(AlertsIntent.User.OpenDevice(r.deviceId)) }
                                 .padding(RfSpacing.L),
@@ -77,6 +75,18 @@ fun AlertsScreen(state: AlertsUiState, onIntent: (AlertsIntent) -> Unit, modifie
                             if (r.auto) Text("авто", color = colors.muted, fontSize = 12.sp, modifier = Modifier.padding(end = RfSpacing.S))
                             RuleBadge(r.ruleId, r.tone)
                         }
+                    }
+                    // Без права управлять свайпов нет: строка только открывает устройство
+                    if (manage) {
+                        SwipeActionRow(
+                            rightLabel = "Подтвердить",
+                            leftLabel = "Закрыть",
+                            onSwipeRight = { if (r.canAcknowledge) onIntent(AlertsIntent.User.Acknowledge(r.id)) },
+                            onSwipeLeft = { if (r.canResolve) onIntent(AlertsIntent.User.RequestResolve(r.id)) },
+                            content = content,
+                        )
+                    } else {
+                        content()
                     }
                 }
             }

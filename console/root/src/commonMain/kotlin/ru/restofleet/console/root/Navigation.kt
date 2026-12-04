@@ -32,6 +32,25 @@ sealed interface Screen {
     data object Restaurants : Screen
 
     data object Provisioning : Screen
+
+    // Desktop (реш. 623): корневые экраны секций и новые разделы Д
+    /** Список инцидентов без переключателя (на Desktop у него своя секция). */
+    data object IncidentList : Screen
+
+    /** Список тревог без переключателя. */
+    data object AlertList : Screen
+
+    data object Availability : Screen
+
+    data object Profiles : Screen
+
+    data object Rules : Screen
+
+    /** Отчёты (вкладки «Доступность ресторанов · Проблемные устройства · Бэкенд»). */
+    data object Reports : Screen
+
+    /** Аудит: вкладка отчётов, открытая сразу. */
+    data object Audit : Screen
 }
 
 /** Корневой экран вкладки. */

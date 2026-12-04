@@ -91,6 +91,15 @@ class LoginTest {
     }
 
     @Test
+    fun `suggested server is put into the form`() = runTest {
+        val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher())
+        val vm = LoginViewModel(mockk(), mockk(relaxed = true), scope, suggestedServer = "https://rf.stand.local")
+
+        assertThat(vm.uiState.value.server).isEqualTo("https://rf.stand.local")
+        vm.onDestroy()
+    }
+
+    @Test
     fun `submit success calls router, hides keyboard and clears the password`() = runTest {
         val router = mockk<IAuthRouter>(relaxed = true)
         val (vm, login) = vm(Outcome.Success(AuthSession("https://s", "u")), router)

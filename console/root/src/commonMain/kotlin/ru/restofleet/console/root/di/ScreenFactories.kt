@@ -23,6 +23,7 @@ import ru.restofleet.console.feature.restaurants.component.RestaurantsOutput
 import ru.restofleet.console.feature.shadow.component.ShadowComponentFactory
 import ru.restofleet.console.root.AlertsHostComponent
 import ru.restofleet.console.root.MainNavigator
+import ru.restofleet.console.root.PlaceholderComponent
 import ru.restofleet.console.root.Screen
 import ru.restofleet.console.root.ScreenFactory
 import ru.restofleet.console.root.Tab
@@ -65,6 +66,13 @@ internal fun Scope.screenFactory(): ScreenFactory {
                 if (it == IncidentDetailsOutput.Back) nav.back()
             }
             Screen.Provisioning -> provisioning.create(context) { if (it == ProvisioningOutput.Back) nav.back() }
+            Screen.AlertList -> alerts.create(context) { alertsOutput(it, nav) }
+            Screen.IncidentList -> incidents.create(context) { incidentsOutput(it, nav) }
+            Screen.Availability -> PlaceholderComponent("Доступность")
+            Screen.Profiles -> PlaceholderComponent("Профили")
+            Screen.Rules -> PlaceholderComponent("Правила")
+            Screen.Reports -> PlaceholderComponent("Отчёты")
+            Screen.Audit -> PlaceholderComponent("Аудит")
         }
     }
 }
