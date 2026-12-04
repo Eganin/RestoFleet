@@ -1,5 +1,6 @@
 package ru.restofleet.server.data.db
 
+import ru.restofleet.server.domain.provisioning.DeviceCertificate
 import ru.restofleet.server.domain.device.DeviceRole
 import ru.restofleet.server.domain.command.GroupCommand
 import ru.restofleet.server.domain.command.CommandConfirmation
@@ -210,5 +211,22 @@ internal class ShadowAndCommandRepositoriesTest : PostgresTest() {
         assertThat(tx { confirmations.findForUpdate(confirmation.tokenHash) })
             .isEqualTo(confirmation.copy(usedAt = T0 + 5))
         assertThat(tx { confirmations.findForUpdate("c".repeat(64)) }).isNull()
+    }
+
+    @Test
+    fun `device certificates are replaced on renewal and revoked on decommission`() {
+        val d = givenDevice()
+        val certificates = ExposedDeviceCertificateRepository()
+        val first = DeviceCertificate("01", d.id, T0, T0 + 1_000)
+        val second = DeviceCertificate("02", d.id, T0 + 10, T0 + 2_000)
+
+        tx { certificates.insert(first) }
+        tx { certificates.replaceCurrent(d.id, T0 + 10) }
+        tx { certificates.insert(second) }
+
+        assertThat(tx { certificates.current(d.id) }).isEqualTo(second)
+        assertThat(tx { certificates.revokeAll(d.id, T0 + 20) }).isEqualTo(2)
+        assertThat(tx { certificates.current(d.id) }).isNull()
+        assertThat(tx { certificates.revokeAll(d.id, T0 + 30) }).isEqualTo(0)
     }
 }

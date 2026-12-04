@@ -1,5 +1,6 @@
 package ru.restofleet.server.data.db
 
+import ru.restofleet.server.data.security.DisabledCertificateAuthority
 import ru.restofleet.server.domain.command.CommandConfirmations
 import ru.restofleet.server.domain.audit.AuditTrail
 import com.google.common.truth.Truth.assertThat
@@ -52,7 +53,7 @@ internal class UseCasesOnPostgresTest : PostgresTest() {
     )
     private val provision = ProvisionDevice(
         tokens, restaurants, devices, credentials, shadows, broker, broker, hasher, secrets, Sha256Digest, settings,
-        TestDatabase.tx, ids, clock,
+        TestDatabase.tx, ids, clock, DisabledCertificateAuthority, ExposedDeviceCertificateRepository(), audit,
     )
     private val info = DeviceInfo("Pixel 9a", "Google", "16", 36)
 
@@ -85,7 +86,7 @@ internal class UseCasesOnPostgresTest : PostgresTest() {
         assertThat(token.usedAt).isEqualTo(T0)
         assertThat(token.deviceId).isEqualTo(device.deviceId)
         val id = device.deviceId.value
-        assertThat(broker.calls).containsExactly("create $id", "desired $id v1")
+        assertThat(broker.calls).containsExactly("role ${device.restaurantId.value}", "create $id", "desired $id v1")
             .inOrder()
         assertThat(again).isEqualTo(Outcome.Failure(ServerError.TokenUsed))
     }

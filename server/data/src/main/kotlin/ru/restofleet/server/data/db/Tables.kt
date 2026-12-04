@@ -269,3 +269,13 @@ internal object GroupCommandsTable : Table("group_commands") {
     val createdAt = timestampWithTimeZone("created_at")
     override val primaryKey = PrimaryKey(id)
 }
+
+internal object DeviceCertificatesTable : Table("device_certificates") {
+    val serial = varchar("serial", 40)
+    val deviceId = varchar("device_id", 64)
+    val issuedAt = timestampWithTimeZone("issued_at")
+    val notAfter = timestampWithTimeZone("not_after")
+    val replacedAt = timestampWithTimeZone("replaced_at").nullable()
+    val revokedAt = timestampWithTimeZone("revoked_at").nullable()
+    override val primaryKey = PrimaryKey(serial)
+}

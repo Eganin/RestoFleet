@@ -17,6 +17,9 @@ sealed interface Command {
      * Пользователь VPS (реш. 601, 612): `user --login <l> --role <r> --password-file <f> [--restaurants <code,…>]`.
      * Пароль — только из файла.
      */
+    /** Сверка DynSec с БД (реш. 650): роли ресторанов, роли активных устройств, отключение выведенных. */
+    data object DynsecSync : Command
+
     data class User(
         val login: String,
         val role: String,
@@ -32,7 +35,8 @@ sealed interface Command {
 object Cli {
     const val USAGE = "usage: restofleet-backend [serve | migrate | " +
         "seed --restaurants <file> --users <file> [--secrets-dir <dir>] | " +
-        "user --login <login> --role <admin|support|observer> --password-file <file> [--restaurants <code,...>]]"
+        "user --login <login> --role <admin|support|observer> --password-file <file> [--restaurants <code,...>] | " +
+        "dynsec-sync]"
 
     private val SEED_OPTIONS = setOf("--restaurants", "--users", "--secrets-dir")
     private val USER_OPTIONS = setOf("--login", "--role", "--password-file", "--restaurants")
@@ -42,6 +46,7 @@ object Cli {
         "migrate" -> if (args.size == 1) Outcome.Success(Command.Migrate) else Outcome.Failure(USAGE)
         "seed" -> seed(args.drop(1))
         "user" -> user(args.drop(1))
+        "dynsec-sync" -> if (args.size == 1) Outcome.Success(Command.DynsecSync) else Outcome.Failure(USAGE)
         else -> Outcome.Failure(USAGE)
     }
 

@@ -30,8 +30,9 @@ fi
 
 # 2. Сертификаты
 reissued=0
-if [ ! -s certs/out/server.crt ] || ! openssl x509 -in certs/out/server.crt -noout -ext subjectAltName 2>/dev/null \
-  | grep -q 'DNS:toxiproxy'; then
+# CA устройств (ДМ3, mTLS 8884) появился в Д: стенд П без него получает его при следующей подготовке
+if [ ! -s certs/out/server.crt ] || [ ! -s certs/out/device-ca/device-ca.crt ] \
+  || ! openssl x509 -in certs/out/server.crt -noout -ext subjectAltName 2>/dev/null | grep -q 'DNS:toxiproxy'; then
   ./certs/make-ca.sh "$@" >/dev/null
   reissued=1
   log "серверный сертификат выпущен (CA: certs/out/public/ca.crt)"

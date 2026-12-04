@@ -1,5 +1,12 @@
 package ru.restofleet.server.data.di
 
+import ru.restofleet.server.domain.provisioning.usecase.SyncBrokerAccounts
+import ru.restofleet.server.domain.provisioning.usecase.RenewCertificate
+import ru.restofleet.server.domain.provisioning.DeviceCertificateRepository
+import ru.restofleet.server.domain.provisioning.CertificateAuthority
+import ru.restofleet.server.data.db.ExposedDeviceCertificateRepository
+import ru.restofleet.server.data.security.DisabledCertificateAuthority
+import ru.restofleet.server.data.security.BouncyCastleCertificateAuthority
 import ru.restofleet.server.domain.command.usecase.GetGroupCommand
 import ru.restofleet.server.domain.command.usecase.SendGroupCommand
 import ru.restofleet.server.domain.command.CommandConfirmations
@@ -178,6 +185,8 @@ val domainModule = module {
     factoryOf(::CommandConfirmations)
     factoryOf(::SendGroupCommand)
     factoryOf(::GetGroupCommand)
+    factoryOf(::RenewCertificate)
+    factoryOf(::SyncBrokerAccounts)
     singleOf(::SessionIssuer)
     factoryOf(::AlertProcessor)
     factoryOf(::ListAlerts)
@@ -219,6 +228,7 @@ val dataModule = module {
     singleOf(::ExposedAuditRepository) { bind<AuditRepository>() }
     singleOf(::ExposedGroupCommandRepository) { bind<GroupCommandRepository>() }
     singleOf(::ExposedConfirmationRepository) { bind<ConfirmationRepository>() }
+    singleOf(::ExposedDeviceCertificateRepository) { bind<DeviceCertificateRepository>() }
     singleOf(::ExposedRefreshTokenRepository) { bind<RefreshTokenRepository>() }
     singleOf(::ExposedAlertRepository) { bind<AlertRepository>() }
     singleOf(::ExposedAlertConditionRepository) { bind<AlertConditionRepository>() }
@@ -237,6 +247,12 @@ val dataModule = module {
     single { get<DataConfig>().mqtt.let { HiveMqClient(it, it.caFile?.let(MqttTls::trustOnly)) } }
     single<MessagePublisher> { HiveMqPublisher(get(), get()) }
     single<BrokerAccounts> { DynSecBrokerAccounts(get(), get<DataConfig>().mqtt.requestTimeoutMs) }
+    // CA устройств (реш. 616): без конфигурации — заглушка, ProvisionDevice её не зовёт (mTLS выключен)
+    single<CertificateAuthority> {
+        get<DataConfig>().deviceCa
+            ?.let { BouncyCastleCertificateAuthority.fromPem(it.certificatePem, it.keyPem, it.validityDays) }
+            ?: DisabledCertificateAuthority
+    }
     singleOf(::IngestMetrics)
     single { DeviceMessageDecoder(get<DataConfig>().ingest.maxPayloadBytes) }
     singleOf(::RestPayloadDecoder)

@@ -1,5 +1,6 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.domain.provisioning.usecase.RenewCertificate
 import ru.restofleet.server.domain.command.usecase.GetGroupCommand
 import ru.restofleet.server.domain.command.usecase.SendGroupCommand
 import ru.restofleet.server.domain.audit.usecase.ListAudit
@@ -110,7 +111,11 @@ class AlertUseCases(
     val summary: GetSummary,
 )
 
-class ProvisioningUseCases(val issue: IssueProvisioningTokens, val provision: ProvisionDevice)
+class ProvisioningUseCases(
+    val issue: IssueProvisioningTokens,
+    val provision: ProvisionDevice,
+    val renewCertificate: RenewCertificate,
+)
 
 class PollUseCases(
     val authenticate: AuthenticateDevice,

@@ -17,6 +17,8 @@
 
 - 05.12 — аудит закоммичен (`45edb9d`). 2.6–2.8: подтверждение опасных команд (`CommandConfirmations`, 428 → `X-RF-Confirm`, 412), групповые команды (`SendGroupCommand`, `GetGroupCommand`, broadcast-публикация, `group_commands`), `test-backend.sh` — роли, 428/412, аудит (`bash -n`; прогон — ДМ15/ДМ17, реш. 646). Rulings 647–649. Гейт rc=0 → коммит; ДМ2 закрыта.
 
+- 05.12 — ДМ3: CA устройств — отдельный корень (`make-ca.sh`, `test-make-ca.sh` зелёный локально), листенер 8884 (`require_certificate`, `use_identity_as_username false`), compose (8884, секрет `device-ca-key` только у backend, `RF_PROVISIONING_MTLSPORT`); DynSec-роли ресторанов (`ensureRestaurantRole`, клиент с ролями `device` + `rest-<id>`, снятие при выводе, ACL backend на broadcast), `dynsec-sync` (CLI, `SyncBrokerAccounts`); `CertificateAuthority` → `BouncyCastleCertificateAuthority`, V6 `device_certificates`, CSR при провижининге, `POST /devices/self/certificate`, отзыв при выводе; `test-security.sh` (`bash -n`). Rulings 650–652. Гейт rc=0 → коммит.
+
 **Последний зелёный коммит:** ДМ1 `feat(contract): diploma DTO, MQTT extensions, shadow merge and work schedule`. **Текущий шаг:** ДМ1 закрыта. **Дальше:** ДМ2. **Известные проблемы:** `console/feature/alerts/alerts-data` `AlertsRepositoryTest` «lists load three states in parallel» нестабилен (порядок параллельных запросов; при повторе зелёный) — для B. Тест агента `CommandMapperTest` исключает `unlock_task` до ДМ10 (C снимает, реш. 641).
 
 ## Изменения контракта
@@ -24,6 +26,22 @@
 После коммита ДМ1 контракт меняет только A через Ruling (реш. 611). Записи — «дата · что · Ruling · кого касается».
 
 - —
+
+## ДМ3. Брокер: DynSec-роли ресторанов, mTLS, CA устройств
+
+| Что | Где |
+|---|---|
+| CA устройств — отдельный самоподписанный корень (EC P-256, 5 лет, `pathlen:0`), ключ `device-ca/device-ca.key` (600) — только backend (секрет `device-ca-key`); брокеру — только `device-ca.crt` | `deploy/certs/make-ca.sh`, `test-make-ca.sh` (+ проверки: отдельный корень, ключ не в `broker/`/`public/`, не перевыпускается) |
+| Листенер 8884: `require_certificate true`, `use_identity_as_username false`, `cafile` = CA устройств; 8883 — как было | `deploy/mosquitto/mosquitto.conf`, `docker-compose.yml` |
+| Роли ресторанов `rest-<id>`, клиент с ролями `device` + `rest-<id>`, снятие при выводе, ACL backend на broadcast, `dynsec-sync` | `DynSecBrokerAccounts`, `SyncBrokerAccounts`, CLI `dynsec-sync`, `dynsec-roles.sh` |
+| `CertificateAuthority` → `BouncyCastleCertificateAuthority` (P-256, подпись CSR, `CN = deviceId`, `clientAuth`, 90 сут), `device_certificates` (V6), CSR при провижининге (`certificate`, `mtls` в ответе), `RenewCertificate` + `POST /devices/self/certificate`, отзыв при выводе | `server/domain/.../provisioning/`, `server/data/.../security/`, `ProvisioningRoutes` |
+| Конфиг: `provisioning.mtlsPort` (включает mTLS), `mtls.caCertFile`, `mtls.caKeyFile`, `mtls.validityDays` | `application.yaml`, `AppConfig`, `RuntimeConfig` |
+| Проверки стенда | `deploy/test-security.sh` (`bash -n`; прогон — ДМ15/ДМ17) |
+| Общая фикстура CSR для агента (ДМ11) | `docs/protocol/fixtures/csr-p256.pem` (ключ не сохранялся) |
+
+**Тесты:** `CertificatesAndBrokerRolesTest` (CSR → сертификат и mTLS, без CSR и при выключенном mTLS — без сертификата, неверный CSR откатывает провижининг, продление раз в час и замена, отзыв при выводе, `dynsec-sync` с отказами), `BouncyCastleCertificateAuthorityTest` (цепочка, подпись CA, `CN`, EKU, срок, 128 бит; фикстура агента; ключ SEC1 от `openssl`; таблица отказов: пусто, мусор, сертификат вместо CSR, RSA, P-384, битая подпись), `RestaurantBroadcastTest` (Testcontainers: устройство ресторана A получает broadcast A, B — нет; публикация устройства в broadcast — 0x87; идемпотентность ролей; после снятия роли и отключения — отказ), `MtlsRoutesTest`, конфиг mTLS и `dynsec-sync` в `CliAndConfigTest`, `device_certificates` в Testcontainers.
+
+**Отклонения:** роль ресторана создаётся при провижининге и `dynsec-sync`, а не при создании ресторана (реш. 650); `test-security.sh` и `test-make-ca.sh` на стенде не прогонялись внутри вехи (реш. 646, `test-make-ca.sh` прогнан локально — зелёный).
 
 ## ДМ2. Роли, доступ, аудит, опасные и групповые команды
 

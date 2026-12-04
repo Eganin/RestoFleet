@@ -18,6 +18,7 @@ data class AppConfig(
     val mqtt: MqttSection,
     val jwt: JwtSection,
     val provisioning: ProvisioningSection = ProvisioningSection(),
+    val mtls: MtlsSection = MtlsSection(),
     val polling: PollingSection = PollingSection(),
     val auth: AuthSection = AuthSection(),
     val rateLimit: RateLimitSection = RateLimitSection(),
@@ -61,6 +62,15 @@ data class ProvisioningSection(
     val brokerHost: String = "10.0.2.2",
     val brokerPort: Int = 8883,
     val tokenTtlHours: Long = 24,
+    /** Порт mTLS-листенера для агентов (реш. 616, 630); не задан — mTLS выключен (CSR игнорируется). */
+    val mtlsPort: Int? = null,
+)
+
+/** CA устройств: сертификат, ключ (секрет `device-ca-key`, только у backend) и срок выпуска (реш. 616). */
+data class MtlsSection(
+    val caCertFile: String = "/certs/device-ca.crt",
+    val caKeyFile: String = "/run/secrets/device-ca-key",
+    val validityDays: Long = 90,
 )
 
 data class PollingSection(val staleAfterMs: Long = 90_000)

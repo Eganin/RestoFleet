@@ -1,5 +1,7 @@
 package ru.restofleet.server.domain.fake
 
+import ru.restofleet.server.domain.provisioning.DeviceCertificateRepository
+import ru.restofleet.server.domain.provisioning.DeviceCertificate
 import ru.restofleet.server.domain.command.CommandConfirmation
 import ru.restofleet.server.domain.command.ConfirmationRepository
 import ru.restofleet.server.domain.command.GroupCommand
@@ -479,5 +481,36 @@ class FakeConfirmationRepository(private val db: InMemoryDb) : ConfirmationRepos
 
     override suspend fun markUsed(tokenHash: String, at: Long) = db.update { s ->
         s.copy(confirmations = s.confirmations + (tokenHash to s.confirmations.getValue(tokenHash).copy(usedAt = at)))
+    }
+}
+
+class FakeDeviceCertificateRepository(private val db: InMemoryDb) : DeviceCertificateRepository {
+    override suspend fun insert(certificate: DeviceCertificate) =
+        db.update { it.copy(certificates = it.certificates + certificate) }
+
+    override suspend fun current(deviceId: DeviceId): DeviceCertificate? = db.read { s ->
+        s.certificates.filter { it.deviceId == deviceId && it.replacedAt == null && it.revokedAt == null }
+            .maxByOrNull { it.issuedAt }
+    }
+
+    override suspend fun replaceCurrent(deviceId: DeviceId, at: Long) = db.update { s ->
+        s.copy(
+            certificates = s.certificates.map {
+                val current = it.deviceId == deviceId && it.replacedAt == null && it.revokedAt == null
+                if (current) it.copy(replacedAt = at) else it
+            },
+        )
+    }
+
+    override suspend fun revokeAll(deviceId: DeviceId, at: Long): Int {
+        val n = db.read { s -> s.certificates.count { it.deviceId == deviceId && it.revokedAt == null } }
+        db.update { s ->
+            s.copy(
+                certificates = s.certificates.map {
+                    if (it.deviceId == deviceId && it.revokedAt == null) it.copy(revokedAt = at) else it
+                },
+            )
+        }
+        return n
     }
 }

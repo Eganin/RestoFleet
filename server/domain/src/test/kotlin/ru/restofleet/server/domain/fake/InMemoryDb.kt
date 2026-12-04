@@ -1,5 +1,6 @@
 package ru.restofleet.server.domain.fake
 
+import ru.restofleet.server.domain.provisioning.DeviceCertificate
 import ru.restofleet.server.domain.alert.Alert
 import ru.restofleet.server.domain.audit.AuditRecord
 import ru.restofleet.server.domain.command.CommandConfirmation
@@ -48,6 +49,7 @@ data class DbState(
     val audit: List<AuditRecord> = emptyList(),
     val groups: Map<String, GroupCommand> = emptyMap(),
     val confirmations: Map<String, CommandConfirmation> = emptyMap(),
+    val certificates: List<DeviceCertificate> = emptyList(),
 )
 
 /**

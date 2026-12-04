@@ -1,5 +1,6 @@
 package ru.restofleet.server.data.scenario
 
+import ru.restofleet.server.data.support.createTestDevice
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +56,7 @@ class HiveMqIngestTest {
         runBlocking {
             admin.connect()
             admin.subscribe(listOf(DynSecBrokerAccounts.RESPONSE_TOPIC))
-            check(DynSecBrokerAccounts(admin, 5_000).createDevice(id, password) is Outcome.Success)
+            check(DynSecBrokerAccounts(admin, 5_000).createTestDevice(id, password) is Outcome.Success)
             admin.disconnect()
         }
         val restaurant = Samples.restaurant()

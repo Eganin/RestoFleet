@@ -1,5 +1,6 @@
 package ru.restofleet.server.data.mqtt
 
+import ru.restofleet.server.domain.restaurant.RestaurantId
 import com.google.common.truth.Truth.assertThat
 import com.hivemq.client.mqtt.mqtt5.message.connect.connack.Mqtt5ConnAckReasonCode
 import kotlinx.coroutines.runBlocking
@@ -41,7 +42,7 @@ internal class DynSecBrokerAccountsTest : BrokerTest() {
         val accounts = accounts(backend())
         val (id, _) = provisionedDevice(accounts)
 
-        assertThat(runBlocking { accounts.createDevice(id, "another") })
+        assertThat(runBlocking { accounts.createDevice(id, "another", RestaurantId(Samples.uuid())) })
             .isEqualTo(Outcome.Failure(ServerError.BrokerUnavailable("create_client")))
     }
 
@@ -75,7 +76,7 @@ internal class DynSecBrokerAccountsTest : BrokerTest() {
     @Test
     fun `no connection or no response is reported as broker unavailable`() {
         val disconnected = HiveMqClient(TestBroker.backendConfig(), trust = null)
-        assertThat(runBlocking { accounts(disconnected).createDevice(Samples.deviceId(), "pw") })
+        assertThat(runBlocking { accounts(disconnected).createDevice(Samples.deviceId(), "pw", RestaurantId("r")) })
             .isEqualTo(Outcome.Failure(ServerError.BrokerUnavailable("create_client")))
 
         // Подключён, но не подписан на ответы DynSec: ответа не дождаться

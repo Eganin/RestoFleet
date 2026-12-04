@@ -51,7 +51,7 @@ class AuditTrailTest {
     )
     private val decommission = DecommissionDevice(
         w.devices, w.credentials, w.sessions, w.commands, w.alerts, w.conditions, w.broker, w.publisher, w.cache,
-        w.tx, w.clock, w.audit,
+        w.tx, w.clock, w.audit, w.certificates,
     )
     private val upsertUser = UpsertUser(w.users, w.userRestaurants, w.restaurants, w.hasher, w.tx, w.ids, w.clock)
     private val login = Login(w.users, w.sessionIssuer, w.hasher, w.tx, w.clock, w.audit)

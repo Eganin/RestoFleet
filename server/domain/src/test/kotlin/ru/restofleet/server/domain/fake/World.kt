@@ -49,6 +49,8 @@ class World {
     /** Свои id: записи аудита не сдвигают id сущностей, которые проверяют старые тесты. */
     val audit = AuditTrail(auditLog, SequentialIds(), clock)
     val groups = FakeGroupCommandRepository(db)
+    val authority = FakeCertificateAuthority()
+    val certificates = FakeDeviceCertificateRepository(db)
     val confirmationLog = FakeConfirmationRepository(db)
     val confirmations by lazy { CommandConfirmations(confirmationLog, secrets, digest, audit, clock) }
     val broker = FakeBrokerAccounts()

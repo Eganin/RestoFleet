@@ -64,6 +64,7 @@ class EndpointAccessMatrixTest {
         "POST /api/v1/poll/telemetry" to Access.Device,
         "GET /api/v1/poll/commands" to Access.Device,
         "POST /api/v1/poll/commands/result" to Access.Device,
+        "POST /api/v1/devices/self/certificate" to Access.Device,
         "GET /api/v1/me" to Access.Authenticated,
         "GET /api/v1/audit" to Access.Needs(Permission.AUDIT_READ),
         "GET /api/v1/restaurants" to Access.Needs(RESTAURANT_READ),
