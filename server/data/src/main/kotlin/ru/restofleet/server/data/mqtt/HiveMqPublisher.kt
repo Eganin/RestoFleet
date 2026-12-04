@@ -1,5 +1,7 @@
 package ru.restofleet.server.data.mqtt
 
+import ru.restofleet.shared.protocol.dto.BroadcastCommandDto
+import ru.restofleet.server.domain.command.GroupCommand
 import com.hivemq.client.mqtt.datatypes.MqttQos
 import com.hivemq.client.mqtt.mqtt5.message.publish.Mqtt5Publish
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -58,6 +60,24 @@ class HiveMqPublisher(private val client: HiveMqClient, private val clock: Clock
         return send(publish)
     }
 
+    override suspend fun publishGroupCommand(group: GroupCommand, expiresAt: Long): Outcome<Unit, BrokerUnavailable> {
+        val dto = BroadcastCommandDto(
+            groupId = group.id,
+            type = group.type,
+            params = ShadowJson.toJson(group.params),
+            expiresAt = expiresAt,
+            roles = group.roles.map { it.code }.sorted(),
+        )
+        val seconds = ((expiresAt - clock.nowMillis() + MS_PER_SEC - 1) / MS_PER_SEC).coerceAtLeast(1)
+        val publish = Mqtt5Publish.builder()
+            .topic(Topics.restaurantBroadcast(group.restaurantId.value))
+            .qos(MqttQos.AT_LEAST_ONCE)
+            .payload(RfJson.encodeToString(BroadcastCommandDto.serializer(), dto).toByteArray())
+            .messageExpiryInterval(seconds)
+            .build()
+        return send(publish)
+    }
+
     private fun retained(topic: String, payload: ByteArray): Mqtt5Publish = Mqtt5Publish.builder()
         .topic(topic)
         .qos(MqttQos.AT_LEAST_ONCE)
@@ -71,3 +91,5 @@ class HiveMqPublisher(private val client: HiveMqClient, private val clock: Clock
         return Outcome.Failure(BrokerUnavailable("publish"))
     }
 }
+
+private const val MS_PER_SEC = 1_000L

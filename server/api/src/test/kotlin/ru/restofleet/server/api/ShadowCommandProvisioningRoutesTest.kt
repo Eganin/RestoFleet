@@ -56,7 +56,7 @@ class ShadowCommandProvisioningRoutesTest {
     @Test
     fun `put sends the body as a merge patch and reports publication`() = kit.run {
         val patch = slot<ShadowDocument>()
-        coEvery { kit.shadows.update(id, capture(patch)) } returns
+        coEvery { kit.shadows.update(id, capture(patch), any()) } returns
             Outcome.Success(UpdatedShadow(Samples.shadow.copy(desiredVersion = 3), published = false))
 
         val response = client.put("/api/v1/devices/d-1/shadow") {
@@ -73,7 +73,7 @@ class ShadowCommandProvisioningRoutesTest {
 
     @Test
     fun `shadow errors are 400 with the path of the field, 410 for a decommissioned device`() = kit.run {
-        coEvery { kit.shadows.update(id, any()) } returns
+        coEvery { kit.shadows.update(id, any(), any()) } returns
             Outcome.Failure(ServerError.Validation("telemetry.intervalSec", "out_of_range")) andThen
             Outcome.Failure(ServerError.DeviceDecommissioned("d-1"))
 
@@ -91,13 +91,13 @@ class ShadowCommandProvisioningRoutesTest {
         assertThat(gone.errorCode()).isEqualTo("device_decommissioned")
         assertThat(notObject.json()["reason"]!!.jsonPrimitive.content).isEqualTo("not_an_object")
         assertThat(nul.json()["reason"]!!.jsonPrimitive.content).isEqualTo("nul_char")
-        coVerify(exactly = 2) { kit.shadows.update(id, any()) }
+        coVerify(exactly = 2) { kit.shadows.update(id, any(), any()) }
     }
 
     @Test
     fun `command is created with defaults and a location, then read by id`() = kit.run {
         val request = slot<CommandRequest>()
-        coEvery { kit.commands.send(capture(request)) } returns Outcome.Success(Samples.command)
+        coEvery { kit.commands.send(capture(request), any()) } returns Outcome.Success(Samples.command)
         coEvery { kit.commands.get("c-1") } returns Outcome.Success(Samples.command)
         coEvery { kit.commands.get("c-404") } returns Outcome.Failure(ServerError.NotFound("command", "c-404"))
 
@@ -115,7 +115,7 @@ class ShadowCommandProvisioningRoutesTest {
     @Test
     fun `command params and ttl reach the use case, broker failure is 503, bad body 400`() = kit.run {
         val request = slot<CommandRequest>()
-        coEvery { kit.commands.send(capture(request)) } returns
+        coEvery { kit.commands.send(capture(request), any()) } returns
             Outcome.Failure(ServerError.BrokerUnavailable("publish"))
 
         val down = client.post("/api/v1/devices/d-1/commands") {
@@ -134,11 +134,11 @@ class ShadowCommandProvisioningRoutesTest {
     @Test
     fun `codes are issued one or many, never cached, roles are checked`() = kit.run {
         val token1 = IssuedToken("t-1", "CODE-ONE", restaurantId, DeviceRole.HALL, "Зал-1", 99_000)
-        coEvery { kit.provisioning.issue(IssueTokensRequest(restaurantId, DeviceRole.HALL, "Зал-1", 1)) } returns
+        coEvery { kit.provisioning.issue(IssueTokensRequest(restaurantId, DeviceRole.HALL, "Зал-1", 1), any()) } returns
             Outcome.Success(listOf(token1))
-        coEvery { kit.provisioning.issue(IssueTokensRequest(restaurantId, DeviceRole.KITCHEN, null, 2)) } returns
+        coEvery { kit.provisioning.issue(IssueTokensRequest(restaurantId, DeviceRole.KITCHEN, null, 2), any()) } returns
             Outcome.Success(listOf(token1, token1.copy(id = "t-2")))
-        coEvery { kit.provisioning.issue(match { it.count == 0 }) } returns
+        coEvery { kit.provisioning.issue(match { it.count == 0 }, any()) } returns
             Outcome.Failure(ServerError.Validation("count", "out_of_range"))
 
         val one = client.post("/api/v1/provisioning/tokens") {

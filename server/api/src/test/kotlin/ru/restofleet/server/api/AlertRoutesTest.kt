@@ -99,9 +99,9 @@ class AlertRoutesTest {
 
     @Test
     fun `acknowledge and resolve take the author from the token`() = kit.run {
-        coEvery { kit.alerts.acknowledge("a-1", "admin", "смотрим") } returns
+        coEvery { kit.alerts.acknowledge("a-1", "admin", "смотрим", any()) } returns
             Outcome.Success(view.copy(alert = alert.copy(state = AlertState.ACKNOWLEDGED, ackBy = "admin")))
-        coEvery { kit.alerts.resolve("a-1", "admin", "готово") } returns
+        coEvery { kit.alerts.resolve("a-1", "admin", "готово", any()) } returns
             Outcome.Success(view.copy(alert = alert.copy(state = AlertState.RESOLVED, resolvedBy = "admin")))
 
         val acked = act("a-1", """{"action":"acknowledge","comment":"смотрим"}""")
@@ -113,11 +113,11 @@ class AlertRoutesTest {
 
     @Test
     fun `action errors map to 400 404 409`() = kit.run {
-        coEvery { kit.alerts.resolve("a-1", "admin", null) } returns
+        coEvery { kit.alerts.resolve("a-1", "admin", null, any()) } returns
             Outcome.Failure(ServerError.Validation("comment", "required"))
-        coEvery { kit.alerts.resolve("a-2", "admin", "x") } returns
+        coEvery { kit.alerts.resolve("a-2", "admin", "x", any()) } returns
             Outcome.Failure(ServerError.NotFound("alert", "a-2"))
-        coEvery { kit.alerts.acknowledge("a-3", "admin", null) } returns
+        coEvery { kit.alerts.acknowledge("a-3", "admin", null, any()) } returns
             Outcome.Failure(ServerError.Conflict("already_resolved"))
 
         val noComment = act("a-1", """{"action":"resolve"}""")

@@ -1,5 +1,9 @@
 package ru.restofleet.server.domain.provisioning.usecase
 
+import ru.restofleet.server.domain.audit.AuditActions
+import ru.restofleet.server.domain.audit.AuditActor
+import ru.restofleet.server.domain.audit.AuditObjects
+import ru.restofleet.server.domain.audit.AuditTrail
 import ru.restofleet.server.domain.common.SecretDigest
 import ru.restofleet.server.domain.common.SecretGenerator
 import ru.restofleet.server.domain.common.ServerError
@@ -28,8 +32,12 @@ class IssueProvisioningTokens(
     private val tx: TransactionRunner,
     private val ids: IdGenerator,
     private val clock: Clock,
+    private val audit: AuditTrail,
 ) {
-    suspend operator fun invoke(request: IssueTokensRequest): Outcome<List<IssuedToken>, ServerError> {
+    suspend operator fun invoke(
+        request: IssueTokensRequest,
+        actor: AuditActor = AuditActor.SYSTEM,
+    ): Outcome<List<IssuedToken>, ServerError> {
         val name = request.name?.trim()?.takeIf { it.isNotEmpty() }
         when {
             request.count !in 1..ProvisioningSettings.MAX_BATCH -> ServerError.Validation("count", "out_of_range")
@@ -60,6 +68,15 @@ class IssueProvisioningTokens(
                         deviceId = null,
                     )
                 },
+            )
+            // Без кода: в аудите только кто, куда и сколько (реш. 615)
+            audit.record(
+                actor, AuditActions.PROVISIONING_ISSUE, AuditObjects.PROVISIONING_TOKEN, issued.singleOrNull()?.id,
+                "Коды регистрации: ${request.count} (${request.role.code})",
+                AuditTrail.details(
+                    "restaurantId" to request.restaurantId.value, "role" to request.role.code,
+                    "count" to request.count.toString(),
+                ),
             )
             Outcome.Success(issued)
         }

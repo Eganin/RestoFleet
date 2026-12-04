@@ -1,6 +1,8 @@
 package ru.restofleet.server.domain.device
 
+import ru.restofleet.server.domain.restaurant.RestaurantId
 import ru.restofleet.server.domain.command.Command
+import ru.restofleet.server.domain.command.GroupCommand
 import ru.restofleet.server.domain.common.ServerError
 import ru.restofleet.server.domain.shadow.DesiredState
 import ru.restofleet.shared.kernel.DeviceId
@@ -12,7 +14,30 @@ import ru.restofleet.shared.kernel.Outcome
  * успех.
  */
 interface BrokerAccounts {
-    suspend fun createDevice(id: DeviceId, password: String): Outcome<Unit, ServerError.BrokerUnavailable>
+    /** Клиент `clientid = deviceId` с ролями `device` и `rest-<restaurantId>` (подписка на broadcast, реш. 614). */
+    suspend fun createDevice(
+        id: DeviceId,
+        password: String,
+        restaurantId: RestaurantId,
+    ): Outcome<Unit, ServerError.BrokerUnavailable>
+
+    /**
+     * Роль ресторана `rest-<id>` (FR-BR-04, 05): подписка и получение `rf/v1/rest/<id>/broadcast`, публикации нет.
+     * Идемпотентно: существующая роль и её ACL — не ошибка.
+     */
+    suspend fun ensureRestaurantRole(restaurantId: RestaurantId): Outcome<Unit, ServerError.BrokerUnavailable>
+
+    /** Выдать устройству роль ресторана (сверка `dynsec-sync`); уже выданная — не ошибка. */
+    suspend fun addRestaurantRole(
+        id: DeviceId,
+        restaurantId: RestaurantId,
+    ): Outcome<Unit, ServerError.BrokerUnavailable>
+
+    /** Снять роль ресторана (вывод устройства); отсутствующая — не ошибка. */
+    suspend fun removeRestaurantRole(
+        id: DeviceId,
+        restaurantId: RestaurantId,
+    ): Outcome<Unit, ServerError.BrokerUnavailable>
 
     /** Отключает учётку и разрывает текущую сессию (FR-BE-04). */
     suspend fun disableDevice(id: DeviceId): Outcome<Unit, ServerError.BrokerUnavailable>
@@ -34,4 +59,10 @@ interface MessagePublisher {
      * `Message Expiry Interval` до [Command.expiresAt] (FR-BE-40).
      */
     suspend fun publishCommand(command: Command): Outcome<Unit, ServerError.BrokerUnavailable>
+
+    /**
+     * Групповая команда — **одна** публикация в `rf/v1/rest/{id}/broadcast` (QoS 1, Message Expiry до [expiresAt],
+     * реш. 614); устройства отвечают на свои `cmd/res`.
+     */
+    suspend fun publishGroupCommand(group: GroupCommand, expiresAt: Long): Outcome<Unit, ServerError.BrokerUnavailable>
 }

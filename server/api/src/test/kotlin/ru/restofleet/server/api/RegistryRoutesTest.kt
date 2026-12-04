@@ -43,9 +43,10 @@ class RegistryRoutesTest {
     fun `restaurants are listed, created with location, read and patched`() = kit.run {
         val draft = slot<RestaurantDraft>()
         coEvery { kit.restaurants.list() } returns listOf(Samples.restaurant)
-        coEvery { kit.restaurants.create(capture(draft)) } returns Outcome.Success(Samples.restaurant)
+        coEvery { kit.restaurants.create(capture(draft), any()) } returns Outcome.Success(Samples.restaurant)
         coEvery { kit.restaurants.get(RestaurantId(Samples.RESTAURANT_ID)) } returns Outcome.Success(Samples.restaurant)
-        coEvery { kit.restaurants.update(RestaurantId(Samples.RESTAURANT_ID), RestaurantPatch(name = "Новое")) } returns
+        val id = RestaurantId(Samples.RESTAURANT_ID)
+        coEvery { kit.restaurants.update(id, RestaurantPatch(name = "Новое"), any()) } returns
             Outcome.Success(Samples.restaurant.copy(name = "Новое"))
 
         val list = client.get("/api/v1/restaurants") { bearer(token) }
@@ -71,9 +72,9 @@ class RegistryRoutesTest {
 
     @Test
     fun `restaurant domain errors map to 400 409 404 with field and reason`() = kit.run {
-        coEvery { kit.restaurants.create(match { it.code == "bad code" }) } returns
+        coEvery { kit.restaurants.create(match { it.code == "bad code" }, any()) } returns
             Outcome.Failure(ServerError.Validation("code", "invalid_format"))
-        coEvery { kit.restaurants.create(match { it.code == "TAKEN" }) } returns
+        coEvery { kit.restaurants.create(match { it.code == "TAKEN" }, any()) } returns
             Outcome.Failure(ServerError.Conflict("restaurant_code_taken"))
         coEvery { kit.restaurants.get(RestaurantId("missing")) } returns
             Outcome.Failure(ServerError.NotFound("restaurant", "missing"))
@@ -103,7 +104,7 @@ class RegistryRoutesTest {
         assertThat(nul.status).isEqualTo(HttpStatusCode.BadRequest)
         assertThat(nul.json()["reason"]!!.jsonPrimitive.content).isEqualTo("nul_char")
         assertThat(missing.status).isEqualTo(HttpStatusCode.BadRequest)
-        coVerify(exactly = 0) { kit.restaurants.create(any()) }
+        coVerify(exactly = 0) { kit.restaurants.create(any(), any()) }
     }
 
     @Test
@@ -150,9 +151,9 @@ class RegistryRoutesTest {
     @Test
     fun `decommission returns the device and whether retained messages were cleared`() = kit.run {
         val gone = Samples.device.copy(status = DeviceStatus.DECOMMISSIONED, decommissionedAt = 9_000)
-        coEvery { kit.devices.decommission(id) } returns
+        coEvery { kit.devices.decommission(id, any()) } returns
             Outcome.Success(DecommissionResult(gone, retainedCleared = false))
-        coEvery { kit.devices.decommission(DeviceId.parse("d-2")!!) } returns
+        coEvery { kit.devices.decommission(DeviceId.parse("d-2")!!, any()) } returns
             Outcome.Failure(ServerError.BrokerUnavailable("disable_client"))
 
         val ok = client.delete("/api/v1/devices/d-1") { bearer(token) }

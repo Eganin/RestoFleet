@@ -7,6 +7,8 @@ data class DataConfig(
     val ingest: IngestConfig = IngestConfig(),
     /** TTL кэша Basic-проверки устройства (реш. 213). */
     val deviceAuthCacheTtlMs: Long = DEFAULT_AUTH_CACHE_TTL_MS,
+    /** CA устройств для mTLS (реш. 616); `null` — mTLS выключен. */
+    val deviceCa: DeviceCaConfig? = null,
 ) {
     companion object {
         const val DEFAULT_AUTH_CACHE_TTL_MS = 5L * 60 * 1000
@@ -90,4 +92,9 @@ data class IngestConfig(
         /** ≈ 2 мин живой телеметрии 5 000 устройств (раз в 30 с), ≈ 20 МБ при 1 КБ (реш. 468). */
         const val DEFAULT_MAX_QUEUED_QOS0: Int = 20_000
     }
+}
+
+/** CA устройств: PEM сертификата и ключа (секрет `device-ca-key`), срок выпуска. [toString] ключ не раскрывает. */
+data class DeviceCaConfig(val certificatePem: String, val keyPem: String, val validityDays: Long = 90) {
+    override fun toString(): String = "DeviceCaConfig(certificatePem=<pem>, keyPem=***, validityDays=$validityDays)"
 }

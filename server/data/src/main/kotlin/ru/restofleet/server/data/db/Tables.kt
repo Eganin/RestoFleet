@@ -17,6 +17,7 @@ internal object RestaurantsTable : Table("restaurants") {
     val timezone = varchar("timezone", 64)
     val createdAt = timestampWithTimeZone("created_at")
     val updatedAt = timestampWithTimeZone("updated_at")
+    val workHours = json("work_hours").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -123,7 +124,7 @@ internal object EventsTable : Table("events") {
 }
 
 internal object CommandsTable : Table("commands") {
-    val cmdId = varchar("cmd_id", 64)
+    val cmdId = varchar("cmd_id", 160)
     val deviceId = varchar("device_id", 64)
     val type = varchar("type", 64)
     val params = json("params")
@@ -134,6 +135,7 @@ internal object CommandsTable : Table("commands") {
     val finishedAt = timestampWithTimeZone("finished_at").nullable()
     val result = json("result").nullable()
     val reason = text("reason").nullable()
+    val groupId = varchar("group_id", 64).nullable()
     override val primaryKey = PrimaryKey(cmdId)
 }
 
@@ -144,6 +146,12 @@ internal object UsersTable : Table("users") {
     val role = varchar("role", 16)
     val createdAt = timestampWithTimeZone("created_at")
     override val primaryKey = PrimaryKey(id)
+}
+
+internal object UserRestaurantsTable : Table("user_restaurants") {
+    val userId = javaUUID("user_id")
+    val restaurantId = javaUUID("restaurant_id")
+    override val primaryKey = PrimaryKey(userId, restaurantId)
 }
 
 internal object RefreshTokensTable : Table("refresh_tokens") {
@@ -226,4 +234,49 @@ internal object ProbeAgg1mTable : Table("probe_agg_1m") {
     val targetDown = integer("target_down")
     val refDown = integer("ref_down")
     override val primaryKey = PrimaryKey(restaurantId, target, bucket)
+}
+
+internal object AuditLogTable : Table("audit_log") {
+    val id = javaUUID("id")
+    val ts = timestampWithTimeZone("ts")
+    val userId = javaUUID("user_id").nullable()
+    val login = varchar("login", 64)
+    val role = varchar("role", 16)
+    val action = varchar("action", 64)
+    val objectType = varchar("object_type", 32)
+    val objectId = varchar("object_id", 128).nullable()
+    val summary = varchar("summary", 500)
+    val details = json("details")
+    override val primaryKey = PrimaryKey(id)
+}
+
+internal object CommandConfirmationsTable : Table("command_confirmations") {
+    val tokenHash = varchar("token_hash", 64)
+    val userId = javaUUID("user_id")
+    val target = varchar("target", 128)
+    val payloadHash = varchar("payload_hash", 64)
+    val expiresAt = timestampWithTimeZone("expires_at")
+    val usedAt = timestampWithTimeZone("used_at").nullable()
+    override val primaryKey = PrimaryKey(tokenHash)
+}
+
+internal object GroupCommandsTable : Table("group_commands") {
+    val id = varchar("id", 64)
+    val restaurantId = javaUUID("restaurant_id")
+    val type = varchar("type", 64)
+    val params = json("params")
+    val roles = array<String>("roles")
+    val createdBy = varchar("created_by", 64)
+    val createdAt = timestampWithTimeZone("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+internal object DeviceCertificatesTable : Table("device_certificates") {
+    val serial = varchar("serial", 40)
+    val deviceId = varchar("device_id", 64)
+    val issuedAt = timestampWithTimeZone("issued_at")
+    val notAfter = timestampWithTimeZone("not_after")
+    val replacedAt = timestampWithTimeZone("replaced_at").nullable()
+    val revokedAt = timestampWithTimeZone("revoked_at").nullable()
+    override val primaryKey = PrimaryKey(serial)
 }

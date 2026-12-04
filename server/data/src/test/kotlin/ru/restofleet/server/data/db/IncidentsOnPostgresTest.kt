@@ -1,5 +1,6 @@
 package ru.restofleet.server.data.db
 
+import ru.restofleet.server.domain.audit.AuditTrail
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -185,7 +186,8 @@ internal class IncidentsOnPostgresTest : PostgresTest() {
         givenFleet(restaurantCount = 4)
         tickAt(30_000) { fleet.keys.forEach { report(it, apiDown = it == fleet.keys.first()) } }
         val incident = open().single()
-        val acknowledge = AcknowledgeIncident(incidents, restaurants, bus, TestDatabase.tx, clock)
+        val audit = AuditTrail(ExposedAuditRepository(), UuidIdGenerator(), clock)
+        val acknowledge = AcknowledgeIncident(incidents, restaurants, bus, TestDatabase.tx, clock, audit)
         val racing = object : IncidentRepository by incidents {
             override suspend fun open(): List<Incident> = incidents.open().also {
                 // Другой поток — другое соединение: чтение тика блокировок не берёт, подтверждение не ждёт

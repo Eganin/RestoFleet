@@ -22,14 +22,27 @@ openssl x509 -in "$tmp/ca.crt" -noout -ext basicConstraints | grep -q "CA:TRUE" 
 cmp -s "$tmp/ca.crt" "$tmp/public/ca.crt" || fail "public/ca.crt differs from ca.crt"
 [ ! -e "$tmp/public/ca.key" ] || fail "private key leaked into public/"
 # Брокеру монтируется только out/broker: ключа CA там быть не должно
-[ "$(cd "$tmp/broker" && ls | sort | tr '\n' ' ')" = "ca.crt server.crt server.key " ] || fail "broker/ must contain exactly ca.crt server.crt server.key"
+[ "$(cd "$tmp/broker" && ls | sort | tr '\n' ' ')" = "ca.crt device-ca.crt server.crt server.key " ] \
+  || fail "broker/ must contain exactly ca.crt device-ca.crt server.crt server.key"
+# CA устройств (ДМ3, реш. 616, 630): отдельный корень, ключ 600 только в device-ca/, ни в broker/, ни в public/
+openssl x509 -in "$tmp/device-ca/device-ca.crt" -noout -ext basicConstraints | grep -q "CA:TRUE" || fail "device-ca is not a CA"
+openssl x509 -in "$tmp/device-ca/device-ca.crt" -noout -ext basicConstraints | grep -q "pathlen:0" || fail "device-ca pathlen"
+[ "$(stat -f '%Lp' "$tmp/device-ca/device-ca.key" 2>/dev/null || stat -c '%a' "$tmp/device-ca/device-ca.key")" = "600" ] \
+  || fail "device-ca.key permissions are not 600"
+[ "$(ls "$tmp/public" | grep -c '\.key$' || true)" = 0 ] || fail "keys in public/"
+[ ! -e "$tmp/broker/device-ca.key" ] && [ ! -e "$tmp/public/device-ca.key" ] || fail "device CA key leaked"
+! openssl verify -CAfile "$tmp/device-ca/device-ca.crt" "$tmp/server.crt" >/dev/null 2>&1 \
+  || fail "stand certificate is trusted by the device CA (must be separate roots)"
 [ "$(stat -f '%Lp' "$tmp/server.key" 2>/dev/null || stat -c '%a' "$tmp/server.key")" = "600" ] || fail "server.key permissions are not 600"
 cmp -s "$tmp/server.crt" "$tmp/broker/server.crt" || fail "broker/server.crt is stale"
 
 ca_before="$(openssl x509 -in "$tmp/ca.crt" -noout -fingerprint -sha256)"
+dca_before="$(openssl x509 -in "$tmp/device-ca/device-ca.crt" -noout -fingerprint -sha256)"
 srv_before="$(openssl x509 -in "$tmp/server.crt" -noout -serial)"
 OUT_DIR="$tmp" "$here/make-ca.sh" 192.168.50.7 >/dev/null
 [ "$ca_before" = "$(openssl x509 -in "$tmp/ca.crt" -noout -fingerprint -sha256)" ] || fail "CA was re-issued on second run"
+[ "$dca_before" = "$(openssl x509 -in "$tmp/device-ca/device-ca.crt" -noout -fingerprint -sha256)" ] \
+  || fail "device CA was re-issued on second run"
 [ "$srv_before" != "$(openssl x509 -in "$tmp/server.crt" -noout -serial)" ] || fail "server cert was not re-issued"
 openssl verify -CAfile "$tmp/ca.crt" "$tmp/server.crt" | grep -q ': OK$' || fail "re-issued server.crt not signed by the same CA"
 

@@ -1,5 +1,9 @@
 package ru.restofleet.server.domain.alert.usecase
 
+import ru.restofleet.server.domain.audit.AuditActions
+import ru.restofleet.server.domain.audit.AuditActor
+import ru.restofleet.server.domain.audit.AuditObjects
+import ru.restofleet.server.domain.audit.AuditTrail
 import ru.restofleet.server.domain.alert.Alert
 import ru.restofleet.server.domain.alert.AlertRepository
 import ru.restofleet.server.domain.alert.AlertState
@@ -23,6 +27,7 @@ internal suspend fun changeAlert(
     tx: TransactionRunner,
     bus: EventBus,
     id: String,
+    record: suspend (Alert) -> Unit,
     transition: (Alert) -> Outcome<Alert, ServerError>,
 ): Outcome<AlertView, ServerError> {
     val result = tx.transactional<AlertView, ServerError> {
@@ -31,6 +36,7 @@ internal suspend fun changeAlert(
             is Outcome.Failure -> next
             is Outcome.Success -> {
                 alerts.update(next.value)
+                record(next.value)
                 Outcome.Success(alerts.views(listOf(id)).single())
             }
         }
@@ -56,13 +62,26 @@ class AcknowledgeAlert(
     private val tx: TransactionRunner,
     private val bus: EventBus,
     private val clock: Clock,
+    private val audit: AuditTrail,
 ) {
-    suspend operator fun invoke(id: String, by: String, comment: String?): Outcome<AlertView, ServerError> {
+    suspend operator fun invoke(
+        id: String,
+        by: String,
+        comment: String?,
+        actor: AuditActor = AuditActor.ofLogin(by),
+    ): Outcome<AlertView, ServerError> {
         val text = when (val checked = checkComment(comment, required = false)) {
             is Outcome.Failure -> return checked
             is Outcome.Success -> checked.value
         }
-        return changeAlert(alerts, tx, bus, id) { alert ->
+        val record: suspend (Alert) -> Unit = { alert ->
+            audit.record(
+                actor, AuditActions.ALERT_ACKNOWLEDGE, AuditObjects.ALERT, alert.id,
+                "Тревога ${alert.rule.code} ${alert.deviceId.value} подтверждена",
+                AuditTrail.details("comment" to text),
+            )
+        }
+        return changeAlert(alerts, tx, bus, id, record) { alert ->
             when (alert.state) {
                 AlertState.OPEN -> Outcome.Success(
                     alert.copy(state = AlertState.ACKNOWLEDGED, ackBy = by, ackAt = clock.nowMillis(), comment = text),
@@ -83,13 +102,25 @@ class ResolveAlert(
     private val tx: TransactionRunner,
     private val bus: EventBus,
     private val clock: Clock,
+    private val audit: AuditTrail,
 ) {
-    suspend operator fun invoke(id: String, by: String, comment: String?): Outcome<AlertView, ServerError> {
+    suspend operator fun invoke(
+        id: String,
+        by: String,
+        comment: String?,
+        actor: AuditActor = AuditActor.ofLogin(by),
+    ): Outcome<AlertView, ServerError> {
         val text = when (val checked = checkComment(comment, required = true)) {
             is Outcome.Failure -> return checked
             is Outcome.Success -> checked.value
         }
-        return changeAlert(alerts, tx, bus, id) { alert ->
+        val record: suspend (Alert) -> Unit = { alert ->
+            audit.record(
+                actor, AuditActions.ALERT_RESOLVE, AuditObjects.ALERT, alert.id,
+                "Тревога ${alert.rule.code} ${alert.deviceId.value} закрыта", AuditTrail.details("comment" to text),
+            )
+        }
+        return changeAlert(alerts, tx, bus, id, record) { alert ->
             if (alert.state == AlertState.RESOLVED) {
                 Outcome.Failure(ServerError.Conflict("already_resolved"))
             } else {

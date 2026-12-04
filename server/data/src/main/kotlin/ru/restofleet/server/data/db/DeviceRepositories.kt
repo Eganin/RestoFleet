@@ -75,6 +75,7 @@ internal class ExposedDeviceRepository : DeviceRepository {
             filter.agentVersion?.let { DevicesTable.agentVersion eq it },
             filter.query?.let(::matches),
             hasProblems().takeIf { filter.problemsOnly },
+            filter.restaurantIds?.let { ids -> DevicesTable.restaurantId inList ids.uuids() },
         )
         return DevicesTable.join(RestaurantsTable, JoinType.INNER, DevicesTable.restaurantId, RestaurantsTable.id)
             .selectAll()
@@ -200,18 +201,20 @@ internal class ExposedFleetQueries : FleetQueries {
         .where { notDecommissioned() and (DevicesTable.lastSeenAt greaterEq seenSince.toTimestamp()) }
         .map { it.toDevice() }
 
-    override suspend fun counts(offlineSince: Long): DeviceCounts {
+    override suspend fun counts(offlineSince: Long, restaurantIds: Set<RestaurantId>?): DeviceCounts {
         val n = DevicesTable.id.count()
+        val scope = restaurantIds?.let { ids -> DevicesTable.restaurantId inList ids.uuids() }
         val rows = DevicesTable.select(DevicesTable.restaurantId, DevicesTable.status, n)
-            .where { notDecommissioned() }
+            .where { scope?.let { notDecommissioned() and it } ?: notDecommissioned() }
             .groupBy(DevicesTable.restaurantId, DevicesTable.status)
             .map { row ->
                 val restaurant = RestaurantId(row[DevicesTable.restaurantId].toString())
                 Triple(restaurant, row[DevicesTable.status], row[n].toInt())
             }
         val recent = DevicesTable.select(n).where {
-            (DevicesTable.status eq DeviceStatus.OFFLINE.code) and
+            val offline = (DevicesTable.status eq DeviceStatus.OFFLINE.code) and
                 (DevicesTable.lastSeenAt greaterEq offlineSince.toTimestamp())
+            scope?.let { offline and it } ?: offline
         }.single()[n].toInt()
         return DeviceCounts(
             total = rows.sumOf { it.third },

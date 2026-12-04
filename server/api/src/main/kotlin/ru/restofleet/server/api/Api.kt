@@ -1,5 +1,7 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.api.provisioning.certificateRoute
+import ru.restofleet.server.api.access.auditRoute
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
@@ -20,6 +22,9 @@ import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.pingPeriod
 import io.ktor.server.websocket.timeout
 import org.slf4j.event.Level
+import ru.restofleet.server.api.access.ResolverKey
+import ru.restofleet.server.api.access.meRoute
+import ru.restofleet.server.api.access.permitted
 import ru.restofleet.server.api.alert.alertRoutes
 import ru.restofleet.server.api.auth.AuthFailureBudget
 import ru.restofleet.server.api.auth.AuthProviders
@@ -40,6 +45,7 @@ import ru.restofleet.server.api.provisioning.tokenRoutes
 import ru.restofleet.server.api.restaurant.restaurantRoutes
 import ru.restofleet.server.api.shadow.shadowRoutes
 import ru.restofleet.server.api.ws.realtimeRoute
+import ru.restofleet.server.domain.access.Permission
 import ru.restofleet.shared.protocol.RfJson
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -74,6 +80,7 @@ fun Application.restofleetApi(useCases: ApiUseCases, settings: ApiSettings) {
         masking = false
     }
     useCases.realtime.hub.start(this)
+    attributes.put(ResolverKey, useCases.access.resolve)
     install(RequestBodyLimit) { bodyLimit { settings.maxBodyBytes } }
     installCallLogging()
     installErrorHandling()
@@ -93,17 +100,25 @@ fun Application.restofleetApi(useCases: ApiUseCases, settings: ApiSettings) {
             // Лимит снаружи аутентификации: исчерпанный клиент получает 429 до проверки пароля (bcrypt)
             rateLimit(RateLimits.POLL_AUTH) {
                 install(authFailureCounter(pollAuthFailures) { call -> call.clientKey() })
-                authenticate(AuthProviders.DEVICE) { pollRoutes(useCases.poll) }
+                authenticate(AuthProviders.DEVICE) {
+                    pollRoutes(useCases.poll)
+                    certificateRoute(useCases.provisioning)
+                }
             }
-            authenticate(AuthProviders.ADMIN) {
+            // Права и область наблюдателя — у каждого маршрута (`permitted`, реш. 612; EndpointAccessMatrixTest)
+            authenticate(AuthProviders.USER) {
+                meRoute()
+                permitted(Permission.AUDIT_READ) { auditRoute(useCases.audit) }
                 restaurantRoutes(useCases.restaurants)
-                deviceRoutes(useCases.devices)
-                shadowRoutes(useCases.shadows)
-                commandRoutes(useCases.commands)
-                tokenRoutes(useCases.provisioning)
+                deviceRoutes(useCases.devices, useCases.access)
+                shadowRoutes(useCases.shadows, useCases.access)
+                commandRoutes(useCases.commands, useCases.access)
+                permitted(Permission.PROVISIONING_ISSUE) { tokenRoutes(useCases.provisioning) }
                 alertRoutes(useCases.alerts)
                 incidentRoutes(useCases.incidents)
-                realtimeRoute(useCases.realtime.hub, useCases.realtime.clock)
+                permitted(Permission.SUMMARY_READ) {
+                    realtimeRoute(useCases.realtime.hub, useCases.realtime.clock, useCases.access)
+                }
             }
         }
     }

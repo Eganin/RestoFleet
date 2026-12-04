@@ -713,7 +713,6 @@ paths:
     get:
       tags: [access]
       summary: Текущий пользователь, роль и права (реш. 612)
-      x-planned: true
       responses:
         "200":
           description: Пользователь
@@ -725,7 +724,6 @@ paths:
     get:
       tags: [access]
       summary: Журнал аудита, новые сначала (FR-BE-53; admin и support)
-      x-planned: true
       parameters:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
@@ -757,7 +755,6 @@ paths:
     post:
       tags: [commands]
       summary: Групповая команда устройствам ресторана (FR-BE-42, реш. 614; опасная — admin и подтверждение)
-      x-planned: true
       requestBody:
         required: true
         content:
@@ -783,7 +780,6 @@ paths:
     get:
       tags: [commands]
       summary: Групповая команда и счётчики статусов
-      x-planned: true
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
@@ -1072,7 +1068,6 @@ paths:
     post:
       tags: [provisioning]
       summary: Продление сертификата устройства для mTLS (Basic устройства, не чаще раза в час; реш. 616)
-      x-planned: true
       security:
         - deviceBasic: []
       requestBody:
@@ -1088,6 +1083,7 @@ paths:
               schema: { $ref: "#/components/schemas/Certificate" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { description: "renew_too_soon — не чаще раза в час; mtls_disabled — mTLS выключен", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "410": { $ref: "#/components/responses/Gone" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
 

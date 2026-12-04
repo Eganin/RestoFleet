@@ -20,6 +20,14 @@ dependencies {
     testImplementation(libs.truth)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Общая фикстура валидации ресторана (реш. 620, 636): разбор JsonElement без плагина сериализации
+    testImplementation(libs.kotlinx.serialization.json)
+}
+
+tasks.withType<Test>().configureEach {
+    val fixtures = rootProject.layout.projectDirectory.dir("docs/protocol/fixtures")
+    inputs.dir(fixtures).withPropertyName("protocolFixtures")
+    systemProperty("fixturesDir", fixtures.asFile.absolutePath)
 }
 
 kover {

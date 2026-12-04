@@ -1,5 +1,7 @@
 package ru.restofleet.server.domain.restaurant
 
+import ru.restofleet.shared.shadow.WorkSchedule
+
 /** Идентификатор ресторана (UUID строкой). */
 @JvmInline
 value class RestaurantId(val value: String)
@@ -11,10 +13,12 @@ data class Restaurant(
     val name: String,
     val city: String,
     val address: String,
-    /** IANA-зона, например `Europe/Moscow` (рабочие часы — Д). */
+    /** IANA-зона, например `Europe/Moscow`. */
     val timezone: String,
     val createdAt: Long,
     val updatedAt: Long,
+    /** Рабочие часы (FR-CN-15, реш. 620, 631); `null` — открыт всегда. */
+    val workHours: WorkSchedule? = null,
 )
 
 /** Поля нового ресторана (`POST /restaurants`, seed). */
@@ -24,15 +28,16 @@ data class RestaurantDraft(
     val city: String,
     val address: String,
     val timezone: String,
+    val workHours: WorkSchedule? = null,
 )
 
-/** Частичное изменение (`PATCH /restaurants/{id}`): `null` — поле не меняется. */
+/** Частичное изменение (`PATCH /restaurants/{id}`): `null` — поле не меняется; код неизменяем (реш. 620). */
 data class RestaurantPatch(
-    val code: String? = null,
     val name: String? = null,
     val city: String? = null,
     val address: String? = null,
     val timezone: String? = null,
+    val workHours: WorkSchedule? = null,
 )
 
 /** Порт хранилища ресторанов. Только внутри транзакции ([ru.restofleet.server.domain.common.TransactionRunner]). */
@@ -51,3 +56,11 @@ interface RestaurantRepository {
 
 /** Итог upsert: ресторан и был ли он создан. */
 data class UpsertedRestaurant(val restaurant: Restaurant, val created: Boolean)
+
+/** Поля ресторана для аудита правок (реш. 615): «поле → значение». */
+internal fun Restaurant.auditFields(): Map<String, String> = mapOf(
+    "code" to code, "name" to name, "city" to city, "address" to address, "timezone" to timezone,
+    "workHours" to (workHours?.days?.toSortedMap()?.entries?.joinToString("; ") { (day, intervals) ->
+        "$day " + intervals.joinToString(",") { "${it.from}-${it.to}" }
+    } ?: ""),
+)

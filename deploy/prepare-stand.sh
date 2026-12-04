@@ -2,7 +2,7 @@
 # Подготовка стенда «с нуля» (КМ2b, план 2.4) — идемпотентно, секреты не печатаются:
 #   1. deploy/.env с паролем admin DynSec (если файла нет);
 #   2. CA и серверный сертификат (если нет или в SAN нет toxiproxy — тогда перевыпуск, CA не меняется);
-#   3. секреты deploy/out/{postgres-password,jwt-secret,admin-password,support-password} (600; существующие не трогаются);
+#   3. секреты deploy/out/{postgres-password,jwt-secret,admin-password,support-password,observer-password} (600; существующие не трогаются);
 #   4. DynSec: admin (dynsec-init), брокер, роли device/backend-service и учётка backend (mosquitto/dynsec-dev.sh);
 #   5. образ бэкенда: ./gradlew :server:app:installDist + docker compose build backend.
 # После него весь стенд поднимается одной командой: docker compose --profile dev up -d --wait
@@ -30,8 +30,9 @@ fi
 
 # 2. Сертификаты
 reissued=0
-if [ ! -s certs/out/server.crt ] || ! openssl x509 -in certs/out/server.crt -noout -ext subjectAltName 2>/dev/null \
-  | grep -q 'DNS:toxiproxy'; then
+# CA устройств (ДМ3, mTLS 8884) появился в Д: стенд П без него получает его при следующей подготовке
+if [ ! -s certs/out/server.crt ] || [ ! -s certs/out/device-ca/device-ca.crt ] \
+  || ! openssl x509 -in certs/out/server.crt -noout -ext subjectAltName 2>/dev/null | grep -q 'DNS:toxiproxy'; then
   ./certs/make-ca.sh "$@" >/dev/null
   reissued=1
   log "серверный сертификат выпущен (CA: certs/out/public/ca.crt)"
@@ -52,6 +53,7 @@ secret postgres-password 32
 secret jwt-secret 48
 secret admin-password 24
 secret support-password 24
+secret observer-password 24
 
 # 4. DynSec
 docker compose --profile init run --rm dynsec-init >/dev/null

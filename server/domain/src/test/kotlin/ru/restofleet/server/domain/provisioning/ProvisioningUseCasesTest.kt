@@ -20,11 +20,11 @@ import ru.restofleet.shared.shadow.ShadowValue
 class ProvisioningUseCasesTest {
     private val w = World()
     private val issue = IssueProvisioningTokens(
-        w.tokens, w.restaurants, w.secrets, w.digest, w.provisioningSettings, w.tx, w.ids, w.clock,
+        w.tokens, w.restaurants, w.secrets, w.digest, w.provisioningSettings, w.tx, w.ids, w.clock, w.audit,
     )
     private val provision = ProvisionDevice(
         w.tokens, w.restaurants, w.devices, w.credentials, w.shadows, w.broker, w.publisher, w.hasher, w.secrets,
-        w.digest, w.provisioningSettings, w.tx, w.ids, w.clock,
+        w.digest, w.provisioningSettings, w.tx, w.ids, w.clock, w.authority, w.certificates, w.audit,
     )
 
     private fun request(code: String) = ProvisionRequest(code, World.INFO, "1.2.0")
@@ -166,7 +166,7 @@ class ProvisioningUseCasesTest {
         val settings = w.provisioningSettings.copy(desired = DesiredDefaults(mapOf(DeviceRole.HALL to kitchen)))
         val byRole = ProvisionDevice(
             w.tokens, w.restaurants, w.devices, w.credentials, w.shadows, w.broker, w.publisher, w.hasher, w.secrets,
-            w.digest, settings, w.tx, w.ids, w.clock,
+            w.digest, settings, w.tx, w.ids, w.clock, w.authority, w.certificates, w.audit,
         )
         issueOne()
         val device = (byRole(request("CODE1")) as Outcome.Success).value

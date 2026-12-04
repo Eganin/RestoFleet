@@ -1,5 +1,9 @@
 package ru.restofleet.server.data.db
 
+import ru.restofleet.server.domain.provisioning.DeviceCertificate
+import ru.restofleet.server.domain.device.DeviceRole
+import ru.restofleet.server.domain.command.GroupCommand
+import ru.restofleet.server.domain.command.CommandConfirmation
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -178,5 +182,51 @@ internal class ShadowAndCommandRepositoriesTest : PostgresTest() {
         assertThat(second).isEmpty()
         assertThat(tx { commands.find(foreign.cmdId) }!!.status).isEqualTo(CommandStatus.QUEUED)
         assertThat(tx { commands.find(stale.cmdId) }!!.status).isEqualTo(CommandStatus.QUEUED)
+    }
+
+    @Test
+    fun `group command rows carry the group id and long member ids, confirmations are one time rows`() {
+        val restaurant = givenRestaurant()
+        val d = givenDevice(restaurant)
+        val groups = ExposedGroupCommandRepository()
+        val confirmations = ExposedConfirmationRepository()
+        val group = GroupCommand(
+            "g-${Samples.uuid()}", restaurant.id, "ping", ShadowDocument.EMPTY, setOf(DeviceRole.KITCHEN), "admin", T0,
+        )
+        val member = Samples.command(d.id, cmdId = group.cmdIdFor(d.id)).copy(groupId = group.id)
+        val user = Samples.uuid()
+        val confirmation =
+            CommandConfirmation("a".repeat(64), user, "device:${d.id.value}", "b".repeat(64), T0 + 120_000)
+
+        tx { groups.insert(group) }
+        tx { commands.insert(member) }
+        tx { commands.insert(Samples.command(d.id)) }
+        tx { confirmations.insert(confirmation) }
+        tx { confirmations.markUsed(confirmation.tokenHash, T0 + 5) }
+
+        assertThat(tx { groups.find(group.id) }).isEqualTo(group)
+        assertThat(tx { groups.find("g-none") }).isNull()
+        assertThat(member.cmdId.length).isGreaterThan(64)
+        assertThat(tx { commands.listByGroup(group.id) }).containsExactly(member)
+        assertThat(tx { confirmations.findForUpdate(confirmation.tokenHash) })
+            .isEqualTo(confirmation.copy(usedAt = T0 + 5))
+        assertThat(tx { confirmations.findForUpdate("c".repeat(64)) }).isNull()
+    }
+
+    @Test
+    fun `device certificates are replaced on renewal and revoked on decommission`() {
+        val d = givenDevice()
+        val certificates = ExposedDeviceCertificateRepository()
+        val first = DeviceCertificate("01", d.id, T0, T0 + 1_000)
+        val second = DeviceCertificate("02", d.id, T0 + 10, T0 + 2_000)
+
+        tx { certificates.insert(first) }
+        tx { certificates.replaceCurrent(d.id, T0 + 10) }
+        tx { certificates.insert(second) }
+
+        assertThat(tx { certificates.current(d.id) }).isEqualTo(second)
+        assertThat(tx { certificates.revokeAll(d.id, T0 + 20) }).isEqualTo(2)
+        assertThat(tx { certificates.current(d.id) }).isNull()
+        assertThat(tx { certificates.revokeAll(d.id, T0 + 30) }).isEqualTo(0)
     }
 }

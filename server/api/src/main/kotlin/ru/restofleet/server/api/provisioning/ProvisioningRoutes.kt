@@ -1,5 +1,9 @@
 package ru.restofleet.server.api.provisioning
 
+import ru.restofleet.shared.protocol.rest.CertificateRenewRequestDto
+import ru.restofleet.shared.protocol.rest.CertificateDto
+import ru.restofleet.server.api.auth.device
+import ru.restofleet.server.api.access.actor
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -31,13 +35,15 @@ import ru.restofleet.shared.protocol.rest.console.ItemsDto
 fun Route.tokenRoutes(useCases: ProvisioningUseCases) {
     post("/provisioning/tokens") {
         val request = call.receive<IssueTokenRequestDto>()
-        val issued = useCases.issue(issue(request.restaurantId, request.role, request.name, 1)).orThrow()
+        val request1 = issue(request.restaurantId, request.role, request.name, 1)
+        val issued = useCases.issue(request1, call.actor()).orThrow()
         call.noStore()
         call.respond(HttpStatusCode.Created, issued.single().toDto())
     }
     post("/provisioning/tokens:batch") {
         val request = call.receive<IssueTokensBatchRequestDto>()
-        val issued = useCases.issue(issue(request.restaurantId, request.role, request.name, request.count)).orThrow()
+        val batch = issue(request.restaurantId, request.role, request.name, request.count)
+        val issued = useCases.issue(batch, call.actor()).orThrow()
         call.noStore()
         call.respond(HttpStatusCode.Created, ItemsDto(issued.map { it.toDto() }))
     }
@@ -62,6 +68,9 @@ private const val MAX_CODE = 64
 private const val MAX_MODEL = 100
 private const val MAX_OS = 32
 private const val MAX_VERSION = 64
+
+/** PEM PKCS#10 ключа P-256 — около 500 символов; запас на атрибуты. */
+private const val MAX_CSR = 4_096
 private val API_LEVEL = 1..1_000
 
 private fun issue(restaurantId: String, role: String, name: String?, count: Int) = IssueTokensRequest(
@@ -86,6 +95,7 @@ private fun ProvisionRequestDto.toDomain(): ProvisionRequest {
             apiLevel = info.apiLevel,
         ),
         agentVersion = requireText("agentVersion", agentVersion, MAX_VERSION),
+        csr = csr?.let { requireText("csr", it, MAX_CSR) },
     )
 }
 
@@ -97,4 +107,19 @@ private fun ProvisionedDevice.toDto() = ProvisionResponseDto(
     mqtt = MqttEndpointDto(broker.host, broker.port),
     restaurantCode = restaurantCode,
     restaurantName = restaurantName,
+    certificate = certificate,
+    mtls = mtls?.let { MqttEndpointDto(it.host, it.port) },
 )
+
+/**
+ * Продление сертификата устройства (Basic `deviceId:password`, реш. 616): новый CSR → новый сертификат; не чаще раза
+ * в час (409 `renew_too_soon`), выведенному — 410. Ответ — только сертификат (секрета нет).
+ */
+fun Route.certificateRoute(useCases: ProvisioningUseCases) {
+    post("/devices/self/certificate") {
+        val request = call.receive<CertificateRenewRequestDto>()
+        val csr = requireText("csr", request.csr, MAX_CSR)
+        val issued = withContext(Dispatchers.Default) { useCases.renewCertificate(call.device(), csr) }.orThrow()
+        call.respond(HttpStatusCode.Created, CertificateDto(issued.pemChain, issued.notAfter))
+    }
+}

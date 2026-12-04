@@ -24,7 +24,7 @@ class DeviceUseCasesTest {
     private val get = GetDevice(w.devices, w.telemetry, w.sessions, w.restaurants, w.alerts, w.tx)
     private val decommission = DecommissionDevice(
         w.devices, w.credentials, w.sessions, w.commands, w.alerts, w.conditions, w.broker, w.publisher, w.cache, w.tx,
-        w.clock,
+        w.clock, w.audit, w.certificates,
     )
 
     private suspend fun listed(filter: DeviceFilter, page: PageRequest = PageRequest.of()) =

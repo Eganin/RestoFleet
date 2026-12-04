@@ -1,5 +1,10 @@
 package ru.restofleet.server.domain.device.usecase
 
+import ru.restofleet.server.domain.provisioning.DeviceCertificateRepository
+import ru.restofleet.server.domain.audit.AuditActions
+import ru.restofleet.server.domain.audit.AuditActor
+import ru.restofleet.server.domain.audit.AuditObjects
+import ru.restofleet.server.domain.audit.AuditTrail
 import ru.restofleet.server.domain.alert.AlertConditionRepository
 import ru.restofleet.server.domain.alert.AlertRepository
 import ru.restofleet.server.domain.command.CommandReasons
@@ -41,8 +46,13 @@ class DecommissionDevice(
     private val cache: DeviceCredentialCache,
     private val tx: TransactionRunner,
     private val clock: Clock,
+    private val audit: AuditTrail,
+    private val certificates: DeviceCertificateRepository,
 ) {
-    suspend operator fun invoke(id: DeviceId): Outcome<DecommissionResult, ServerError> {
+    suspend operator fun invoke(
+        id: DeviceId,
+        actor: AuditActor = AuditActor.SYSTEM,
+    ): Outcome<DecommissionResult, ServerError> {
         val outcome = tx.transactional<Device, ServerError> {
             val device = devices.findById(id)
                 ?: return@transactional Outcome.Failure(ServerError.NotFound("device", id.value))
@@ -57,9 +67,15 @@ class DecommissionDevice(
                     } else {
                         devices.decommission(id, now)
                         credentials.revoke(id, now)
+                        // mTLS: сертификаты отзываются; вход по ним всё равно невозможен — клиент DynSec отключён
+                        certificates.revokeAll(id, now)
                         sessions.closeOpen(id, now, SessionCloseReason.DECOMMISSIONED)
                         alerts.active(listOf(id)).forEach { alerts.autoResolve(it.id, now) }
                         conditions.active(listOf(id)).forEach { conditions.delete(it.key) }
+                        audit.record(
+                            actor, AuditActions.DEVICE_DECOMMISSION, AuditObjects.DEVICE, id.value,
+                            "Устройство ${id.value} выведено",
+                        )
                         Outcome.Success(device.copy(status = DeviceStatus.DECOMMISSIONED, decommissionedAt = now))
                     }
                 }
@@ -68,6 +84,8 @@ class DecommissionDevice(
         return when (outcome) {
             is Outcome.Failure -> outcome
             is Outcome.Success -> {
+                // Подписка на broadcast ресторана больше не нужна; сбой не мешает выводу (клиент уже отключён)
+                broker.removeRestaurantRole(id, outcome.value.restaurantId)
                 cache.invalidate(id)
                 val cleared = publisher.clearRetained(id) is Outcome.Success
                 Outcome.Success(DecommissionResult(outcome.value, cleared))

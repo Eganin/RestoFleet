@@ -1,5 +1,8 @@
 package ru.restofleet.server.data.mqtt
 
+import ru.restofleet.shared.protocol.Topics
+import ru.restofleet.shared.kernel.flatMap
+import ru.restofleet.server.domain.restaurant.RestaurantId
 import com.hivemq.client.mqtt.datatypes.MqttQos
 import com.hivemq.client.mqtt.mqtt5.message.publish.Mqtt5Publish
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -42,23 +45,71 @@ class DynSecBrokerAccounts(
         client.onControlMessage { topic, payload -> if (topic == RESPONSE_TOPIC) onResponse(payload) }
     }
 
-    override suspend fun createDevice(id: DeviceId, password: String): Outcome<Unit, BrokerUnavailable> =
-        execute("createClient", tolerateNotFound = false) {
+    override suspend fun createDevice(
+        id: DeviceId,
+        password: String,
+        restaurantId: RestaurantId,
+    ): Outcome<Unit, BrokerUnavailable> =
+        execute("createClient") {
             put("username", id.value)
             put("password", password)
             put("clientid", id.value)
-            put("roles", JsonArray(listOf(buildJsonObject { put("rolename", DEVICE_ROLE) })))
+            put(
+                "roles",
+                JsonArray(
+                    listOf(DEVICE_ROLE, restaurantRole(restaurantId)).map { buildJsonObject { put("rolename", it) } },
+                ),
+            )
         }
 
     override suspend fun disableDevice(id: DeviceId): Outcome<Unit, BrokerUnavailable> =
-        execute("disableClient", tolerateNotFound = true) { put("username", id.value) }
+        execute("disableClient", tolerate = NOT_FOUND) { put("username", id.value) }
 
     override suspend fun deleteDevice(id: DeviceId): Outcome<Unit, BrokerUnavailable> =
-        execute("deleteClient", tolerateNotFound = true) { put("username", id.value) }
+        execute("deleteClient", tolerate = NOT_FOUND) { put("username", id.value) }
 
+    /**
+     * Роль `rest-<id>` (реш. 614): подписка и получение только `rf/v1/rest/<id>/broadcast`; публиковать туда
+     * устройство не может (по умолчанию всё запрещено, P5). Повтор — «уже существует» не ошибка.
+     */
+    override suspend fun ensureRestaurantRole(restaurantId: RestaurantId): Outcome<Unit, BrokerUnavailable> {
+        val role = restaurantRole(restaurantId)
+        val topic = Topics.restaurantBroadcast(restaurantId.value)
+        return execute("createRole", tolerate = EXISTS) { put("rolename", role) }
+            .flatMap { acl(role, "subscribePattern", topic) }
+            .flatMap { acl(role, "publishClientReceive", topic) }
+    }
+
+    /** DynSec отвечает «Internal error» на повторное добавление роли: сначала снять, потом выдать (идемпотентно). */
+    override suspend fun addRestaurantRole(id: DeviceId, restaurantId: RestaurantId): Outcome<Unit, BrokerUnavailable> =
+        removeRestaurantRole(id, restaurantId).flatMap {
+            execute("addClientRole") {
+                put("username", id.value)
+                put("rolename", restaurantRole(restaurantId))
+            }
+        }
+
+    override suspend fun removeRestaurantRole(
+        id: DeviceId,
+        restaurantId: RestaurantId,
+    ): Outcome<Unit, BrokerUnavailable> =
+        execute("removeClientRole", tolerate = NOT_FOUND) {
+            put("username", id.value)
+            put("rolename", restaurantRole(restaurantId))
+        }
+
+    private suspend fun acl(role: String, type: String, topic: String): Outcome<Unit, BrokerUnavailable> =
+        execute("addRoleACL", tolerate = EXISTS) {
+            put("rolename", role)
+            put("acltype", type)
+            put("topic", topic)
+            put("allow", true)
+        }
+
+    /** [tolerate] — фрагмент текста ошибки DynSec, который считается успехом («not found», «already exists»). */
     private suspend fun execute(
         command: String,
-        tolerateNotFound: Boolean,
+        tolerate: String? = null,
         fields: JsonObjectBuilder.() -> Unit,
     ): Outcome<Unit, BrokerUnavailable> {
         val correlation = ids.newId()
@@ -66,7 +117,7 @@ class DynSecBrokerAccounts(
         pending[correlation] = waiter
         val problem = try {
             client.publish(request(command, correlation, fields))?.let { "not sent ($it)" }
-                ?: responseError(waiter, tolerateNotFound)
+                ?: responseError(waiter, tolerate)
         } finally {
             pending.remove(correlation)
         }
@@ -102,10 +153,10 @@ class DynSecBrokerAccounts(
     }
 
     /** `null` — команда выполнена (или «не найдено» там, где это успех). */
-    private suspend fun responseError(waiter: CompletableDeferred<JsonObject>, tolerateNotFound: Boolean): String? {
+    private suspend fun responseError(waiter: CompletableDeferred<JsonObject>, tolerate: String?): String? {
         val response = withTimeoutOrNull(timeoutMs) { waiter.await() } ?: return "no response in $timeoutMs ms"
         val error = (response["error"] as? JsonPrimitive)?.content
-        return error?.takeUnless { tolerateNotFound && it.contains(NOT_FOUND, ignoreCase = true) }
+        return error?.takeUnless { tolerate != null && it.contains(tolerate, ignoreCase = true) }
     }
 
     private fun onResponse(payload: ByteArray) {
@@ -127,10 +178,18 @@ class DynSecBrokerAccounts(
         const val RESPONSE_TOPIC = "\$CONTROL/dynamic-security/v1/response"
         const val DEVICE_ROLE = "device"
         private const val NOT_FOUND = "not found"
+        private const val EXISTS = "already"
+        private const val RESTAURANT_ROLE_PREFIX = "rest-"
+
+        fun restaurantRole(restaurantId: RestaurantId): String = "$RESTAURANT_ROLE_PREFIX${restaurantId.value}"
         private val OPERATIONS = mapOf(
             "createClient" to "create_client",
             "disableClient" to "disable_client",
             "deleteClient" to "delete_client",
+            "createRole" to "create_role",
+            "addRoleACL" to "create_role",
+            "addClientRole" to "add_client_role",
+            "removeClientRole" to "remove_client_role",
         )
     }
 }

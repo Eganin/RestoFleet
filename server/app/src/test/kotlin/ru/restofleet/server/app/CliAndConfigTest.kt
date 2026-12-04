@@ -1,5 +1,6 @@
 package ru.restofleet.server.app
 
+import ru.restofleet.server.domain.provisioning.BrokerEndpoint
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -25,6 +26,12 @@ class CliAndConfigTest {
             .isEqualTo(Command.Seed("r.yaml", "u.yaml", null))
         val reordered = listOf("seed", "--users", "u.yaml", "--restaurants", "r.yaml", "--secrets-dir", "/s")
         assertThat(Cli.parse(reordered).getOrNull()).isEqualTo(Command.Seed("r.yaml", "u.yaml", "/s"))
+        // Пользователь VPS (реш. 601, 612): пароль только файлом
+        val user =
+            listOf("user", "--login", "obs", "--role", "observer", "--password-file", "/p", "--restaurants", "A, B")
+        assertThat(Cli.parse(user).getOrNull()).isEqualTo(Command.User("obs", "observer", "/p", listOf("A", "B")))
+        assertThat(Cli.parse(listOf("user", "--login", "a", "--role", "admin", "--password-file", "/p")).getOrNull())
+            .isEqualTo(Command.User("a", "admin", "/p", emptyList()))
 
         listOf(
             listOf("serve", "now"),
@@ -33,6 +40,8 @@ class CliAndConfigTest {
             listOf("seed", "--restaurants", "r.yaml", "--users"),
             listOf("seed", "--restaurants", "r.yaml", "--users", "u.yaml", "--password", "x"),
             listOf("drop-database"),
+            listOf("user", "--login", "a", "--role", "admin"),
+            listOf("user", "--login", "a", "--role", "admin", "--password-file", "/p", "--password", "x"),
         ).forEach { assertThat(Cli.parse(it).errorOrNull()).isEqualTo(Cli.USAGE) }
     }
 
@@ -102,6 +111,28 @@ class CliAndConfigTest {
         assertThat(serve.auth.sessionMaxMillis).isEqualTo(7 * 86_400_000L)
         assertThat(serve.auth.reuseGraceMillis).isEqualTo(60_000L)
         assertThat(serve.data.toString()).doesNotContain("secret-of")
+    }
+
+    @Test
+    fun `mtls is enabled by the listener port and then reads the device CA, broker sync uses its own client id`() {
+        val off = RuntimeConfig.forServe(AppConfigLoader.load(emptyMap())) { "x".repeat(40) }
+        val paths = mutableListOf<String>()
+        val on = RuntimeConfig.forServe(AppConfigLoader.load(mapOf("RF_PROVISIONING_MTLSPORT" to "8884"))) { path ->
+            paths += path
+            "pem-of-$path".padEnd(40, 'x')
+        }
+        val sync = RuntimeConfig.forBrokerSync(AppConfigLoader.load(emptyMap())) { "x".repeat(40) }
+
+        assertThat(off.data.deviceCa).isNull()
+        assertThat(off.provisioning.mtls).isNull()
+        assertThat(paths).containsAtLeast("/certs/device-ca.crt", "/run/secrets/device-ca-key")
+        assertThat(on.provisioning.mtls).isEqualTo(BrokerEndpoint("10.0.2.2", 8884))
+        assertThat(on.data.deviceCa!!.validityDays).isEqualTo(90)
+        assertThat(on.data.toString()).doesNotContain("pem-of-/run/secrets/device-ca-key")
+        assertThat(sync.data.mqtt.clientId).isEqualTo("backend-sync")
+        assertThat(sync.api).isNull()
+        assertThat(Cli.parse(listOf("dynsec-sync")).getOrNull()).isEqualTo(Command.DynsecSync)
+        assertThat(Cli.parse(listOf("dynsec-sync", "now")).getOrNull()).isNull()
     }
 
     @Test

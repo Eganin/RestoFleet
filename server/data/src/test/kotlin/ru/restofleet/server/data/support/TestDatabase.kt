@@ -47,7 +47,8 @@ object TestDatabase {
     private val TABLES = listOf(
         "refresh_tokens", "users", "commands", "events", "probe_results", "telemetry", "shadows", "device_sessions",
         "provisioning_tokens", "device_credentials", "alerts", "alert_conditions", "probe_states", "probe_agg_1m",
-        "incidents", "devices", "restaurants",
+        "incidents", "devices", "restaurants", "audit_log", "user_restaurants", "command_confirmations",
+        "group_commands", "device_certificates", "param_profiles", "alert_rules", "device_apps",
     )
 
     /** Пустые таблицы перед каждым тестом. */
