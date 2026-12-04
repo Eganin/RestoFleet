@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.restofleet.agent.domain.error.ProvisionError
 import ru.restofleet.agent.domain.model.Registration
+import ru.restofleet.agent.domain.model.Vendor
 import ru.restofleet.agent.domain.usecase.GetPermissions
 import ru.restofleet.agent.domain.usecase.Provision
 import ru.restofleet.agent.domain.usecase.ProvisionFromQr
@@ -39,8 +40,14 @@ class SetupViewModel(
     scope: CoroutineScope = defaultScope(),
     /** Регистрация по QR (FR-AG-11); `null` — сканер недоступен. */
     private val provisionFromQr: ProvisionFromQr? = null,
+    /** Производитель устройства для инструкции «автозапуск и батарея» (AG-04). */
+    vendor: Vendor = Vendor.OTHER,
 ) : BaseMviViewModel<SetupSession, SetupUiState, SetupIntent, SetupAction, SetupEffect>(
-    store = MviStore(SetupSession(labAvailable = labAvailable), SetupReducer(), SetupUiStateMapper()::map),
+    store = MviStore(
+        SetupSession(labAvailable = labAvailable, vendor = vendor),
+        SetupReducer(),
+        SetupUiStateMapper()::map,
+    ),
     scope = scope,
 ) {
     init {

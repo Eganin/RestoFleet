@@ -36,7 +36,9 @@ class ApplyDesiredShadow(
     suspend operator fun invoke(d: DesiredShadow) {
         val decision = VersionDecision.of(store.appliedVersion(), d.version)
         if (decision == VersionDecision.IGNORE_OLDER) return
-        val check = validateDesired(d.telemetryIntervalSec, d.watchedApps, d.probes, ProbeTarget::id, ProbeTarget::url)
+        val check = validateDesired(
+            d.telemetryIntervalSec, d.watchedApps, d.probes, ProbeTarget::id, ProbeTarget::url, { it.kind.code },
+        )
         // Неверный интервал поле не меняет: берётся интервал прежней тени (Ruling 279, решение 177)
         val interval = check.telemetryIntervalSec
             ?: store.load()?.telemetryIntervalSec

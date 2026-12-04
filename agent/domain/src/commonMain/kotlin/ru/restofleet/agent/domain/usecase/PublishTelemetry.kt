@@ -8,12 +8,14 @@ import ru.restofleet.shared.kernel.Clock
 
 /**
  * Отправляет снимок телеметрии: QoS 0 без retain, пока есть связь; без связи [PublishOrBuffer] кладёт его в outbox
- * (досылка QoS 1, ТЗ 7.1).
+ * (досылка QoS 1, ТЗ 7.1). После постановки [compactor] сворачивает старую телеметрию, если буфер заполнен > 80 %
+ * (AG-77).
  */
 class PublishTelemetry(
     private val publish: PublishOrBuffer,
     private val encoder: PayloadEncoder,
     private val clock: Clock,
+    private val compactor: TelemetryCompactor? = null,
 ) {
     suspend operator fun invoke(snapshot: TelemetrySnapshot) {
         publish(
@@ -24,6 +26,7 @@ class PublishTelemetry(
                 createdAt = clock.nowMillis(),
             ),
         )
+        compactor?.invoke()
     }
 
     private companion object {

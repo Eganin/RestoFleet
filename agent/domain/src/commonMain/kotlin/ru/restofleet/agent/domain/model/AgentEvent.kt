@@ -63,8 +63,14 @@ sealed interface AgentEvent {
      * Только debug (проверка M7): последовательность из [seq] 1..N в пачке [batchId]. Сервер такие события
      * игнорирует; в release они не создаются.
      */
+    /** Перемещение или падение устройства (AG-45): не чаще раза в 5 мин на вид (`MotionLimiter`). */
+    data class Motion(override val ts: Long, val kind: MotionKind) : AgentEvent
+
     data class DebugSeq(override val ts: Long, val seq: Int, val batchId: String) : AgentEvent
 }
 
 /** Метрика порога: заряд ниже `batteryLowPct`, температура батареи выше `tempHighC`, тепловой статус от `SEVERE`. */
 enum class ThresholdMetric { BATTERY_LOW, TEMP_HIGH, THERMAL }
+
+/** Вид движения (AG-45): значимое перемещение (`TYPE_SIGNIFICANT_MOTION`) или свободное падение по акселерометру. */
+enum class MotionKind(val code: String) { SIGNIFICANT("significant"), FREE_FALL("free_fall") }

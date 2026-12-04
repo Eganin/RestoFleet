@@ -9,6 +9,13 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import ru.restofleet.agent.domain.usecase.TelemetryCompactor
+import ru.restofleet.agent.domain.usecase.PublishMotion
+import ru.restofleet.agent.domain.port.WatchedApps
+import ru.restofleet.agent.domain.model.MotionKind
+import ru.restofleet.agent.data.outbox.JsonTelemetryAggregator
+import ru.restofleet.agent.data.collectors.MotionEvent
+import ru.restofleet.agent.data.collectors.MotionCollector
 import ru.restofleet.agent.data.collectors.NetworkChangeObserver
 import ru.restofleet.agent.data.collectors.PackageEventsObserver
 import ru.restofleet.agent.data.deviceadmin.DeviceOwnerRole
@@ -43,6 +50,7 @@ import ru.restofleet.agent.domain.port.LocalTimeSource
 import ru.restofleet.agent.domain.port.MessagePublisher
 import ru.restofleet.agent.domain.port.PayloadEncoder
 import ru.restofleet.agent.domain.port.ShadowStore
+import ru.restofleet.agent.domain.port.TelemetryAggregator
 import ru.restofleet.agent.domain.probe.ProbeStates
 import ru.restofleet.agent.domain.schedule.WorkingHours
 import ru.restofleet.agent.domain.usecase.ApplyDesiredShadow
@@ -142,7 +150,11 @@ val mqttModule: Module = module {
     // бином: в release-графе нет ручных команд DO (реш. 140, 704)
     single { ReapplyDevicePolicy(get(), get()) }
     single { RefreshDeviceOwnerMode(get(), GrantSelfPermissions(get(), get(), get(), get()), get()) }
-    single { PublishTelemetry(get(), get(), get()) }
+    // AG-77: при заполнении буфера > 80 % старая телеметрия сворачивается по часам
+    single<TelemetryAggregator> { JsonTelemetryAggregator() }
+    single { TelemetryCompactor(get(), get()) }
+    single { PublishTelemetry(get(), get(), get(), get()) }
+    single { PublishMotion(get(), get()) }
     single { PublishEvent(get(), get(), get()) }
     single { PublishPackageChange(get(), get()) }
     single { EvaluateThresholds(get(), get(), get()) }
@@ -165,11 +177,21 @@ val mqttModule: Module = module {
             scope = get(SESSION_SCOPE),
             networkChanges = { get<NetworkChangeObserver>().changes() },
             packageEvents = { watched -> get<PackageEventsObserver>().events(watched) },
-            watched = get(),
+            // AG-46: смена desired.watchedApps переподписывает ресивер пакетов без перезапуска
+            watchedChanges = {
+                get<ShadowStore>().observe().map { get<WatchedApps>().packages() }
+            },
             publishEvent = get(),
             publishPackageChange = get(),
             clock = get(),
             log = { Log.i(TAG, it) },
+            // AG-45: перемещение и падение, не чаще раза в 5 мин на вид
+            motionEvents = {
+                get<MotionCollector>().motionEvents().map {
+                    if (it == MotionEvent.FREE_FALL) MotionKind.FREE_FALL else MotionKind.SIGNIFICANT
+                }
+            },
+            onMotion = { get<PublishMotion>()(it) },
         )
     }
     single { PublishProbeResult(get(), get(), get()) }

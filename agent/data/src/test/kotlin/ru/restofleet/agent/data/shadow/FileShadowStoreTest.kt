@@ -11,6 +11,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import ru.restofleet.agent.domain.model.DesiredShadow
 import ru.restofleet.agent.domain.model.KioskSpec
+import ru.restofleet.agent.domain.model.ProbeKind
 import ru.restofleet.agent.domain.model.ProbeTarget
 import ru.restofleet.agent.domain.model.Thresholds
 import ru.restofleet.shared.shadow.WorkInterval
@@ -52,6 +53,7 @@ class FileShadowStoreTest {
             timezone = "Europe/Moscow",
             kiosk = KioskSpec(true, "com.android.chrome", "https://kitchen.example/"),
             allowedApps = listOf("com.android.chrome"),
+            probes = shadow.probes + ProbeTarget("gw", "", 2_000, kind = ProbeKind.GATEWAY),
         )
         FileShadowStore(file()).save(diploma)
 

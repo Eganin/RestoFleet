@@ -3,6 +3,7 @@ package ru.restofleet.agent.data.mqtt.mapping
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import ru.restofleet.agent.domain.model.KioskSpec
+import ru.restofleet.agent.domain.model.ProbeKind
 import ru.restofleet.agent.domain.model.ProbeTarget
 import ru.restofleet.agent.domain.model.Thresholds
 import ru.restofleet.shared.kernel.Outcome
@@ -102,6 +103,16 @@ class ShadowMapperTest {
                 ),
             ),
         )
+    }
+
+    @Test
+    fun gatewayTargetIsKeptAndTcpIsSkipped() {
+        // AG-36: цель gateway без url проходит в домен; tcp агент не проверяет
+        val shadow = ShadowMapper.fromDto(Fixtures.decode("shadow-desired-diploma", ShadowDesiredDto.serializer()))
+
+        assertThat(shadow.probes.map { it.id to it.kind })
+            .containsExactly("api" to ProbeKind.HTTP, "gw" to ProbeKind.GATEWAY)
+        assertThat(shadow.probes.last().url).isEmpty()
     }
 
     @Test

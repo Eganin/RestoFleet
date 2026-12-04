@@ -10,6 +10,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import ru.restofleet.agent.domain.model.DesiredShadow
 import ru.restofleet.agent.domain.model.KioskSpec
+import ru.restofleet.agent.domain.model.ProbeKind
 import ru.restofleet.agent.domain.model.ProbeTarget
 import ru.restofleet.agent.domain.model.Thresholds
 import ru.restofleet.agent.domain.port.ShadowStore
@@ -117,12 +118,18 @@ class FileShadowStore(private val file: File) : ShadowStore {
         val reference: Boolean,
         /** С КМ3 (реш. 219); файл тени MVP поля не имеет — `null`. */
         val expectedStatus: Int? = null,
+        /** С Д (AG-36): `http` | `gateway`; файл тени П поля не имеет — `http`. */
+        val kind: String = ProbeKind.HTTP.code,
     ) {
-        fun toDomain() = ProbeTarget(id, url, timeoutMs, intervalSec, failThreshold, reference, expectedStatus)
+        fun toDomain() = ProbeTarget(
+            id, url, timeoutMs, intervalSec, failThreshold, reference, expectedStatus,
+            ProbeKind.entries.firstOrNull { it.code == kind } ?: ProbeKind.HTTP,
+        )
 
         companion object {
-            fun from(p: ProbeTarget) =
-                StoredProbe(p.id, p.url, p.timeoutMs, p.intervalSec, p.failThreshold, p.reference, p.expectedStatus)
+            fun from(p: ProbeTarget) = StoredProbe(
+                p.id, p.url, p.timeoutMs, p.intervalSec, p.failThreshold, p.reference, p.expectedStatus, p.kind.code,
+            )
         }
     }
 }

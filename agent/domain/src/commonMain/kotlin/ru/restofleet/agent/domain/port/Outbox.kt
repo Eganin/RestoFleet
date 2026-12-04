@@ -19,4 +19,16 @@ interface Outbox {
     suspend fun remove(ids: List<Long>)
 
     suspend fun size(): Int
+
+    /** Вместимость очереди (переполнение вытесняет телеметрию); по ней срабатывает `TelemetryCompactor`. */
+    val capacity: Int get() = Int.MAX_VALUE
+
+    /**
+     * Заменяет записи [ids] одной [m] на месте самой старой из них (AG-77): порядок досылки сохраняется. По умолчанию —
+     * удалить и поставить в конец.
+     */
+    suspend fun replace(ids: List<Long>, m: OutgoingMessage) {
+        remove(ids)
+        enqueue(m)
+    }
 }

@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 import ru.restofleet.agent.domain.error.ProvisionError
+import ru.restofleet.agent.domain.model.Vendor
 import ru.restofleet.agent.presentation.R
 import ru.restofleet.agent.presentation.common.StringSpec
 import ru.restofleet.agent.presentation.setup.viewmodel.mapper.SetupUiStateMapper
@@ -37,6 +38,22 @@ class SetupUiStateMapperTest {
             ProvisionError.InvalidQr("unsupported_version") to StringSpec(R.string.setup_error_qr_version),
         )
         cases.forEach { (error, text) -> assertWithMessage(error.code).that(error.toStringSpec()).isEqualTo(text) }
+    }
+
+    @Test
+    fun vendorInstructionFollowsTheManufacturerAndEndsWithTheNote() {
+        val first = mapOf(
+            Vendor.XIAOMI to R.string.setup_vendor_xiaomi_autostart,
+            Vendor.SAMSUNG to R.string.setup_vendor_samsung_battery,
+            Vendor.HUAWEI to R.string.setup_vendor_huawei_launch,
+            Vendor.OTHER to R.string.setup_vendor_other_background,
+        )
+        first.forEach { (vendor, res) ->
+            val steps = SetupUiStateMapper().map(SetupSession(vendor = vendor)).vendorSteps
+            assertWithMessage("$vendor").that(steps.first()).isEqualTo(StringSpec(res))
+            assertWithMessage("$vendor").that(steps.last()).isEqualTo(StringSpec(R.string.setup_vendor_note))
+            assertWithMessage("$vendor").that(steps).hasSize(3)
+        }
     }
 
     @Test

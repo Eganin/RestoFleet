@@ -123,6 +123,15 @@ class JsonPayloadEncoderTest {
     }
 
     @Test
+    fun reportedEchoesGatewayTargetsWithTheirType() {
+        val shadow = ShadowMapper.fromDto(Fixtures.decode("shadow-desired-diploma", ShadowDesiredDto.serializer()))
+
+        val reported = json(encoder.reported(shadow, 7, emptyList()))
+
+        assertThat(reported["probes"]).isEqualTo((Fixtures.json("shadow-desired-diploma") as JsonObject)["probes"])
+    }
+
+    @Test
     fun reportedWithoutDiplomaFieldsOmitsThem() {
         val reported = json(encoder.reported(DesiredShadow(3, 30, emptyList(), emptyList()), 7, emptyList()))
 

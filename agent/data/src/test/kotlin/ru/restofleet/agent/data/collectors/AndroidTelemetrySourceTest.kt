@@ -14,6 +14,10 @@ import ru.restofleet.agent.data.platform.ApiLevel
 import ru.restofleet.agent.domain.model.ThermalStatus
 import ru.restofleet.agent.domain.model.UnavailableReason
 import ru.restofleet.agent.domain.model.AppVersion
+import ru.restofleet.agent.domain.model.HardwareTemps
+import ru.restofleet.agent.domain.model.LightLevel
+import ru.restofleet.agent.domain.model.NetworkState
+import ru.restofleet.agent.domain.model.NetworkType
 import ru.restofleet.agent.domain.model.Reading
 import ru.restofleet.shared.kernel.Clock
 import kotlin.coroutines.CoroutineContext
@@ -50,6 +54,38 @@ class AndroidTelemetrySourceTest {
         source.apps(emptyList())
 
         assertThat(dispatches).isEqualTo(6)
+    }
+
+    private fun withNetwork(type: NetworkType, ssid: String?): AndroidTelemetrySource {
+        val network = io.mockk.mockk<NetworkCollector> {
+            io.mockk.every { read() } returns Reading.Available(NetworkState(type, -60, true))
+        }
+        return AndroidTelemetrySource(
+            BatteryCollector(context), ThermalCollector(context, api, "release-keys"), network,
+            ResourceCollector(context), ForegroundAppCollector(context, Clock { 0L }, apiLevel = api),
+            AppVersionsCollector(context), countingIo,
+            ssid = { ssid },
+            lightSensor = { Reading.Available(LightLevel(5f)) },
+            temps = { Reading.Available(HardwareTemps(listOf(40f), emptyList(), emptyList())) },
+        )
+    }
+
+    @Test
+    fun wifiCarriesTheSsidOnlyWhenItIsKnown() = runTest {
+        assertThat((withNetwork(NetworkType.WIFI, "Kitchen").network() as Reading.Available).value.ssid)
+            .isEqualTo("Kitchen")
+        assertThat((withNetwork(NetworkType.WIFI, null).network() as Reading.Available).value.ssid).isNull()
+        assertThat((withNetwork(NetworkType.CELLULAR, "x").network() as Reading.Available).value.ssid).isNull()
+    }
+
+    @Test
+    fun lightAndTemperaturesComeFromTheirSourcesAndDefaultToAbsent() = runTest {
+        val wired = withNetwork(NetworkType.WIFI, null)
+
+        assertThat(wired.light()).isEqualTo(Reading.Available(LightLevel(5f)))
+        assertThat((wired.hardwareTemps() as Reading.Available).value.cpuC).containsExactly(40f)
+        assertThat(source.light()).isEqualTo(Reading.Unavailable(UnavailableReason.NoSensor))
+        assertThat(source.hardwareTemps()).isEqualTo(Reading.Unavailable(UnavailableReason.RequiresDeviceOwner))
     }
 
     @Test

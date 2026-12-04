@@ -8,7 +8,7 @@ import ru.restofleet.agent.domain.port.Outbox
 /** Outbox на Room. Переполнение вытесняет самые старые записи самого низкого приоритета (сначала телеметрию). */
 internal class RoomOutbox(
     private val db: AgentDatabase,
-    private val capacity: Int = DEFAULT_CAPACITY,
+    override val capacity: Int = DEFAULT_CAPACITY,
 ) : Outbox {
     private val dao = db.outboxDao()
 
@@ -38,6 +38,15 @@ internal class RoomOutbox(
     }
 
     override suspend fun size(): Int = dao.count()
+
+    /** AG-77: записи [ids] заменяются одной с id самой старой — порядок досылки не меняется; одна транзакция. */
+    override suspend fun replace(ids: List<Long>, m: OutgoingMessage) {
+        if (ids.isEmpty()) return
+        db.withTransaction {
+            ids.chunked(DELETE_CHUNK).forEach { dao.delete(it) }
+            dao.insert(m.toEntity().copy(id = ids.min()))
+        }
+    }
 
     companion object {
         const val DEFAULT_CAPACITY = 10_000

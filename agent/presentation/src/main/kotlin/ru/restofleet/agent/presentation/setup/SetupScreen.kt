@@ -28,6 +28,7 @@ import ru.restofleet.agent.presentation.setup.view.section.PermissionsSection
 import ru.restofleet.agent.presentation.setup.viewmodel.SetupIntent
 import ru.restofleet.agent.presentation.setup.viewmodel.SetupIntent.User
 import ru.restofleet.agent.domain.port.QrCodeReader
+import ru.restofleet.agent.presentation.common.SettingsTarget
 import ru.restofleet.agent.presentation.setup.scan.QrScanner
 import ru.restofleet.agent.presentation.setup.viewmodel.SetupUiState
 import ru.restofleet.agent.presentation.setup.viewmodel.mapper.SetupUiStateMapper
@@ -62,6 +63,16 @@ fun SetupScreen(uiState: SetupUiState, onIntent: (SetupIntent) -> Unit, qrReader
 private fun PermissionsStep(uiState: SetupUiState, onIntent: (SetupIntent) -> Unit) {
     Text(stringResource(R.string.setup_permissions_hint), style = MaterialTheme.typography.bodyMedium)
     PermissionsSection(uiState.permissions) { onIntent(User.OpenSettings(it)) }
+    Text(stringResource(R.string.setup_vendor_title), style = MaterialTheme.typography.titleSmall)
+    uiState.vendorSteps.forEach { Text(it.text(), style = MaterialTheme.typography.bodyMedium) }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TextButton(onClick = { onIntent(User.OpenSettings(SettingsTarget.APP_DETAILS)) }) {
+            Text(stringResource(R.string.setup_vendor_open_app))
+        }
+        TextButton(onClick = { onIntent(User.OpenSettings(SettingsTarget.BATTERY_OPTIMIZATION)) }) {
+            Text(stringResource(R.string.setup_vendor_open_battery))
+        }
+    }
     Button(onClick = { onIntent(User.Next) }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.setup_next))
     }

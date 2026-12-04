@@ -65,7 +65,7 @@ class JsonPayloadEncoder : PayloadEncoder {
             probes = s.probes.map {
                 ProbeTargetDto(
                     id = it.id,
-                    type = "http",
+                    type = it.kind.code,
                     url = it.url,
                     intervalSec = it.intervalSec,
                     timeoutMs = it.timeoutMs,

@@ -8,9 +8,10 @@
 
 - 05.12 — старт потока: worktree чистый (кроме чужого `AGENTS.md`), коммитов потока нет, ДМ3 в `stage/3-diploma` ещё нет. Начата ДМ10.
 - 05.12 — ДМ10 в рабочей копии: `unlock_task`, `DeviceOwnerCommandsTest` (48 строк), `KioskPolicy` (17 строк), `ApplyDevicePolicy`, рабочие часы (`WorkingHours`, `LocalTimeSource`), `RefreshDeviceOwnerMode`, broadcast ресторана; модульные тесты агента зелёные. Rulings 700–704. Гейт №1 — rc=1 (detekt: сложность/длина строк; Konsist: у use case `ApplyDesiredShadow` второй публичный метод → вынесен `ReapplyDevicePolicy`); гейт №2 — rc=0 (172 с). Коммит ДМ10 `a189997`.
-- 05.12 — ДМ11 в рабочей копии: спайк 11.0 удался (`KeystoreClientKeyTest` — живое рукопожатие с `requireClientAuth`), CSR без BouncyCastle, два слота ключа, учётка v4, выбор листенера, продление, QR (CameraX + ZXing, `DEV_PROVISION_QR`), CA флота и `staging` с R8 (сборка зелёная). Rulings 705–709. CameraX 1.5.3, ZXing 3.5.4, BouncyCastle 1.87 (test) резолвятся. Гейт ДМ11 №1 — rc=1 (Konsist: `RenewalOutcome` в пакете `usecase` → перенесён в `certificate`), №2 — rc=0 (243 с). Коммит ДМ11.
+- 05.12 — ДМ11 в рабочей копии: спайк 11.0 удался (`KeystoreClientKeyTest` — живое рукопожатие с `requireClientAuth`), CSR без BouncyCastle, два слота ключа, учётка v4, выбор листенера, продление, QR (CameraX + ZXing, `DEV_PROVISION_QR`), CA флота и `staging` с R8 (сборка зелёная). Rulings 705–709. CameraX 1.5.3, ZXing 3.5.4, BouncyCastle 1.87 (test) резолвятся. Гейт ДМ11 №1 — rc=1 (Konsist: `RenewalOutcome` в пакете `usecase` → перенесён в `certificate`), №2 — rc=0 (243 с). Коммит ДМ11 `9791233`.
+- 05.12 — ДМ12: AG-77 (`TelemetryCompactor`, `Outbox.replace`, свёртка с `aggregated`), AG-46 (переподписка ресивера пакетов, версии из тени), AG-36 (`RoutingProbeExecutor`, цели `gateway`), AG-04 (инструкции по `Vendor`), SSID/освещённость/температуры/`motion`. Rulings 710–714. Гейт ДМ12 №1 — rc=0 (243 с). Коммит ДМ12.
 
-**Последний зелёный коммит:** ДМ11 `feat(agent): QR provisioning, mTLS client key and fleet CA`. **Текущий шаг:** ДМ12. **Дальше:** ДМ11 → ДМ12 → ДМ13. **Известные проблемы:** —
+**Последний зелёный коммит:** ДМ12 `feat(agent): buffer compaction, sensors, gateway probes and vendor guide`. **Текущий шаг:** ДМ13 (ДМ3 в `stage/3-diploma` ещё нет — сначала независимая часть). **Дальше:** ДМ11 → ДМ12 → ДМ13. **Известные проблемы:** —
 
 ## ДМ10. Device Owner, тень AG-52, групповые команды
 
@@ -43,4 +44,22 @@
 **Метрики:** гейт №2 rc=0; тестов агента — 1524, упавших 0; `koverVerifyCi` зелёный; `assembleStaging` (R8) и `verifyStagingNoDebugSurface` зелёные.
 
 **Не проверено (ДМ17):** AndroidKeyStore → HiveMQ на устройстве (нужен ДМ3: выпуск сертификата и листенер 8884); сканирование камерой (эмулятор — только `DEV_PROVISION_QR`); staging в рантайме (R8: HiveMQ/Netty сохранены целиком).
+
+## ДМ12. Телеметрия, события, буфер, мастер
+
+Порядок — обратный порядку отбрасывания разд. 8.
+
+| Пункт | Что сделано | Где |
+|---|---|---|
+| 12.1 AG-77 | Порядок досылки (события, `reported`, итоги команд, статус → пробы → телеметрия) — табличный тест `RoomOutbox`; `TelemetryCompactor`: буфер > 80 % → часовые свёртки на месте самой старой записи (`Outbox.replace`, одна транзакция Room), текущий час и не-телеметрия не трогаются; `JsonTelemetryAggregator` (средние + `aggregated`, `samples`) | `usecase/TelemetryCompactor.kt`, `outbox/JsonTelemetryAggregator.kt`, `RoomOutbox.replace` (реш. 710) |
+| 12.2 AG-46 | `EventPump` переподписывает ресивер пакетов при смене «статический ∪ `desired.watchedApps`»; версии в телеметрии — тот же список на каждом тике | `EventPump`, `TelemetryTick`, `LifecycleModule` (реш. 712) |
+| 12.3 AG-36 | `ProbeTarget.kind`; цели `gateway` в тени, файле тени, `reported`; `RoutingProbeExecutor` → `GatewayProbe` (EPERM → `local_network_denied`) | `model/Probe.kt`, `probes/RoutingProbeExecutor.kt` (реш. 713) |
+| 12.4 AG-04 | `Vendor.of(Build.MANUFACTURER)` → шаги «автозапуск/батарея» и примечание в мастере, кнопки «Сведения о приложении» (`SettingsTarget.APP_DETAILS`) и «Оптимизация батареи» | `model/Vendor.kt`, `SetupUiStateMapper.vendorSteps` (реш. 714) |
+| 12.5 | SSID (Wi-Fi + геолокация), освещённость, температуры под DO — необязательные поля телеметрии; `motion` через `PublishMotion` (≤ 1 раз в 5 мин на вид) | `AndroidTelemetrySource`, `TelemetryMapper`, `usecase/PublishMotion.kt` (реш. 711) |
+
+**Тесты:** `TelemetryCompactorTest`, `JsonTelemetryAggregatorTest`, `RoomOutboxTest` (+2: таблица порядка, замена на месте), `PublishTelemetryAndEventTest` (+1), `EventPumpTest` (+2), `RoutingProbeExecutorTest`, `VendorTest`, `PublishMotionTest` (таблица частоты), `CollectTelemetryOptionalTest`, `AndroidTelemetrySourceTest` (+2), `TelemetryMapperTest` (фикстура `telemetry-diploma-sensors`), `EventMapperTest` (фикстура `event-motion`), `ShadowMapperTest`/`JsonPayloadEncoderTest`/`FileShadowStoreTest` (цель `gateway`), `SetupUiStateMapperTest` (+1), `SettingsIntentsTest`.
+
+**Метрики:** гейт rc=0; тестов агента — 1551; `koverVerifyCi` зелёный — правила модулей агента: domain ≥ 90 %, data ≥ 90 % (выше порога приёмки 80 %).
+
+**Не проверено (ДМ17):** датчики и `motion` на устройстве (эмулятор — заглушки), расход батареи акселерометром; SSID на реальном Wi-Fi; свёртка буфера при длинном офлайне.
 

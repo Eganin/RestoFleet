@@ -29,6 +29,7 @@ import ru.restofleet.agent.data.platform.FreeFallDetector
 import ru.restofleet.agent.data.probes.GatewayProbe
 import ru.restofleet.agent.data.probes.NetworkAvailability
 import ru.restofleet.agent.data.probes.OkHttpProbeExecutor
+import ru.restofleet.agent.data.probes.RoutingProbeExecutor
 import ru.restofleet.agent.data.probes.ProbeChecksFactory
 import ru.restofleet.agent.data.probes.productionProbeClient
 import ru.restofleet.agent.domain.capability.CapabilityCheck
@@ -89,9 +90,13 @@ val checksModule: Module = module {
     single(PROBE_HTTP_CLIENT) { productionProbeClient() }
     single { NetworkAvailability(androidContext()) }
     single { GatewayProbe(androidContext(), clock = get()) }
+    // Цели `gateway` (AG-36) — TCP к шлюзу сети устройства, остальное — HTTPS
     single<ProbeExecutor> {
         val availability = get<NetworkAvailability>()
-        OkHttpProbeExecutor(get(PROBE_HTTP_CLIENT), get(), availability::isAvailable)
+        val gateway = get<GatewayProbe>()
+        RoutingProbeExecutor(OkHttpProbeExecutor(get(PROBE_HTTP_CLIENT), get(), availability::isAvailable)) {
+            gateway.probe(timeoutMs = it)
+        }
     }
     single<List<CapabilityCheck>>(PROBE_CHECKS) {
         val gateway = get<GatewayProbe>()

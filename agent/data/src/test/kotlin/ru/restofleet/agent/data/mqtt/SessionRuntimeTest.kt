@@ -56,7 +56,9 @@ class SessionRuntimeTest {
             mockk<FlushOutbox>(), MemoryOutbox(),
         )
         val pump = EventPump(scope, { kotlinx.coroutines.flow.emptyFlow() }, { kotlinx.coroutines.flow.emptyFlow() },
-            { emptySet() }, publishEvent, PublishPackageChange(publishEvent, Clock { 1 }), Clock { 1 })
+            { kotlinx.coroutines.flow.flowOf(emptySet()) }, publishEvent,
+            PublishPackageChange(publishEvent, Clock { 1 }), Clock { 1 },
+        )
         return SessionRuntime(supervisor, pump, probeLoop(scope), publishEvent, Clock { 42 }) { refresh() }
     }
 

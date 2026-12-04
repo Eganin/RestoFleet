@@ -1,6 +1,7 @@
 package ru.restofleet.agent.di
 
 import android.content.ComponentName
+import android.os.Build
 import androidx.work.WorkManager
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,7 @@ import ru.restofleet.agent.domain.port.CapabilityReportWriter
 import ru.restofleet.agent.domain.port.CheckResultJournal
 import ru.restofleet.agent.domain.port.CheckResultPublisher
 import ru.restofleet.agent.domain.port.DeviceInfoSource
+import ru.restofleet.agent.domain.model.Vendor
 import ru.restofleet.agent.domain.usecase.ConfigureBrokerCredentials
 import ru.restofleet.agent.domain.usecase.ExecuteCommand
 import ru.restofleet.agent.domain.usecase.ExportCapabilityReport
@@ -132,6 +134,7 @@ val appModule: Module = module {
             labAvailable = getOrNull<LabScreen>() != null,
             io = get(AGENT_DISPATCHER),
             provisionFromQr = get(),
+            vendor = Vendor.of(Build.MANUFACTURER),
         )
     }
     factory { params ->
