@@ -1,0 +1,9 @@
+{
+  "applied": 7,
+  "total": 9,
+  "pending": [
+    { "deviceId": "d-01J9ZK2M4Q", "name": "Кухня 1", "reason": "offline" },
+    { "deviceId": "d-01J9ZK2M4R", "reason": "errors" }
+  ],
+  "errors": [ "kiosk:requires_device_owner" ]
+}

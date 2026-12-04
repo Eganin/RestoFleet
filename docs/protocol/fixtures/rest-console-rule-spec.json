@@ -1,0 +1,7 @@
+{
+  "ruleId": "R-02",
+  "title": "Низкий заряд",
+  "params": [ { "key": "batteryLowPct", "type": "int", "min": 5.0, "max": 50.0, "default": 20.0 } ],
+  "supportsDuration": true,
+  "supportsWorkHours": true
+}

@@ -34,4 +34,7 @@ object RestPaths {
     const val POLL_TELEMETRY = "$API_PREFIX/poll/telemetry"
     const val POLL_COMMANDS = "$API_PREFIX/poll/commands"
     const val POLL_COMMAND_RESULT = "$API_PREFIX/poll/commands/result"
+
+    /** Продление сертификата устройства (Basic `deviceId:password`, реш. 616). */
+    const val SELF_CERTIFICATE = "$API_PREFIX/devices/self/certificate"
 }

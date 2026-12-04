@@ -13,6 +13,35 @@ import kotlinx.serialization.descriptors.elementNames
 import org.junit.Test
 import ru.restofleet.server.domain.command.CommandRequest
 import ru.restofleet.shared.protocol.dto.DeviceInfoDto
+import ru.restofleet.shared.protocol.dto.WorkHoursDto
+import ru.restofleet.shared.protocol.dto.WorkIntervalDto
+import ru.restofleet.shared.protocol.rest.CertificateDto
+import ru.restofleet.shared.protocol.rest.CertificateRenewRequestDto
+import ru.restofleet.shared.protocol.rest.ProvisionRequestDto
+import ru.restofleet.shared.protocol.rest.ProvisionResponseDto
+import ru.restofleet.shared.protocol.rest.console.AlertRuleDto
+import ru.restofleet.shared.protocol.rest.console.AlertRuleWriteDto
+import ru.restofleet.shared.protocol.rest.console.AppliedReportDto
+import ru.restofleet.shared.protocol.rest.console.AuditRecordDto
+import ru.restofleet.shared.protocol.rest.console.AvailabilityBucketDto
+import ru.restofleet.shared.protocol.rest.console.AvailabilityDto
+import ru.restofleet.shared.protocol.rest.console.AvailabilityIncidentDto
+import ru.restofleet.shared.protocol.rest.console.BackendAvailabilityRowDto
+import ru.restofleet.shared.protocol.rest.console.CommandConfirmationDto
+import ru.restofleet.shared.protocol.rest.console.GroupCommandDto
+import ru.restofleet.shared.protocol.rest.console.GroupCommandRequestDto
+import ru.restofleet.shared.protocol.rest.console.MeDto
+import ru.restofleet.shared.protocol.rest.console.ParamProfileDto
+import ru.restofleet.shared.protocol.rest.console.ParamProfilePutDto
+import ru.restofleet.shared.protocol.rest.console.PendingDeviceDto
+import ru.restofleet.shared.protocol.rest.console.ProblemDeviceRowDto
+import ru.restofleet.shared.protocol.rest.console.ReportDto
+import ru.restofleet.shared.protocol.rest.console.ResolvedDesiredDto
+import ru.restofleet.shared.protocol.rest.console.ResolvedLayerDto
+import ru.restofleet.shared.protocol.rest.console.RestaurantAvailabilityDto
+import ru.restofleet.shared.protocol.rest.console.RestaurantAvailabilityRowDto
+import ru.restofleet.shared.protocol.rest.console.RuleParamSpecDto
+import ru.restofleet.shared.protocol.rest.console.RuleSpecDto
 import ru.restofleet.shared.protocol.rest.ApiErrorDto
 import ru.restofleet.shared.protocol.rest.console.AlertActionDto
 import ru.restofleet.shared.protocol.rest.console.AlertDto
@@ -142,6 +171,38 @@ class ConsoleContractTest {
             "WsTelemetry" to WsTelemetryDto.serializer(),
             "WsResync" to WsResyncDto.serializer(),
             "WsDeviceRef" to WsDeviceRefDto.serializer(),
+            // Контракт Д (ДМ1, реш. 611)
+            "ProvisionRequest" to ProvisionRequestDto.serializer(),
+            "ProvisionResponse" to ProvisionResponseDto.serializer(),
+            "CertificateRenewRequest" to CertificateRenewRequestDto.serializer(),
+            "Certificate" to CertificateDto.serializer(),
+            "WorkHours" to WorkHoursDto.serializer(),
+            "WorkInterval" to WorkIntervalDto.serializer(),
+            "Me" to MeDto.serializer(),
+            "AuditRecord" to AuditRecordDto.serializer(),
+            "CommandConfirmation" to CommandConfirmationDto.serializer(),
+            "GroupCommandRequest" to GroupCommandRequestDto.serializer(),
+            "GroupCommand" to GroupCommandDto.serializer(),
+            "ParamProfile" to ParamProfileDto.serializer(),
+            "ParamProfilePut" to ParamProfilePutDto.serializer(),
+            "AppliedReport" to AppliedReportDto.serializer(),
+            "PendingDevice" to PendingDeviceDto.serializer(),
+            "ResolvedDesired" to ResolvedDesiredDto.serializer(),
+            "ResolvedLayer" to ResolvedLayerDto.serializer(),
+            "RuleSpec" to RuleSpecDto.serializer(),
+            "RuleParamSpec" to RuleParamSpecDto.serializer(),
+            "AlertRule" to AlertRuleDto.serializer(),
+            "AlertRuleWrite" to AlertRuleWriteDto.serializer(),
+            "Availability" to AvailabilityDto.serializer(),
+            "RestaurantAvailability" to RestaurantAvailabilityDto.serializer(),
+            "AvailabilityBucket" to AvailabilityBucketDto.serializer(),
+            "AvailabilityIncident" to AvailabilityIncidentDto.serializer(),
+            "RestaurantAvailabilityRow" to RestaurantAvailabilityRowDto.serializer(),
+            "ProblemDeviceRow" to ProblemDeviceRowDto.serializer(),
+            "BackendAvailabilityRow" to BackendAvailabilityRowDto.serializer(),
+            "RestaurantsReport" to ReportDto.serializer(RestaurantAvailabilityRowDto.serializer()),
+            "ProblemDevicesReport" to ReportDto.serializer(ProblemDeviceRowDto.serializer()),
+            "BackendReport" to ReportDto.serializer(BackendAvailabilityRowDto.serializer()),
         )
     }
 }

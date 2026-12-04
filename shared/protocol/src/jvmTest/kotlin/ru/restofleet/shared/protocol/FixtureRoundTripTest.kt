@@ -55,6 +55,30 @@ import ru.restofleet.shared.protocol.rest.console.TokenResponseDto
 import ru.restofleet.shared.protocol.rest.console.ws.WsClientMessage
 import ru.restofleet.shared.protocol.rest.console.ws.WsServerMessage
 import ru.restofleet.shared.protocol.rest.console.ws.WsTypes
+import ru.restofleet.shared.protocol.dto.BroadcastCommandDto
+import ru.restofleet.shared.protocol.dto.MotionEventDto
+import ru.restofleet.shared.protocol.dto.MotionKinds
+import ru.restofleet.shared.protocol.dto.WorkHoursDto
+import ru.restofleet.shared.protocol.rest.CertificateDto
+import ru.restofleet.shared.protocol.rest.CertificateRenewRequestDto
+import ru.restofleet.shared.protocol.rest.console.AlertRuleDto
+import ru.restofleet.shared.protocol.rest.console.AlertRuleWriteDto
+import ru.restofleet.shared.protocol.rest.console.AppliedReportDto
+import ru.restofleet.shared.protocol.rest.console.AuditRecordDto
+import ru.restofleet.shared.protocol.rest.console.AvailabilityDto
+import ru.restofleet.shared.protocol.rest.console.BackendAvailabilityRowDto
+import ru.restofleet.shared.protocol.rest.console.CommandConfirmationDto
+import ru.restofleet.shared.protocol.rest.console.GroupCommandDto
+import ru.restofleet.shared.protocol.rest.console.GroupCommandRequestDto
+import ru.restofleet.shared.protocol.rest.console.MeDto
+import ru.restofleet.shared.protocol.rest.console.ParamProfileDto
+import ru.restofleet.shared.protocol.rest.console.ParamProfilePutDto
+import ru.restofleet.shared.protocol.rest.console.ProblemDeviceRowDto
+import ru.restofleet.shared.protocol.rest.console.ReportDto
+import ru.restofleet.shared.protocol.rest.console.ResolvedDesiredDto
+import ru.restofleet.shared.protocol.rest.console.RestaurantAvailabilityRowDto
+import ru.restofleet.shared.protocol.rest.console.RuleSpecDto
+import kotlinx.serialization.Serializable
 import java.io.File
 import kotlin.test.assertFailsWith
 
@@ -106,6 +130,29 @@ class FixtureRoundTripTest {
         "rest-console-issue-tokens-batch-request" to IssueTokensBatchRequestDto.serializer(),
         "ws-" to WsServerMessage.serializer(),
         "ws-client-" to WsClientMessage.serializer(),
+        // Контракт Д (ДМ1, реш. 611)
+        "broadcast-command" to BroadcastCommandDto.serializer(),
+        "rest-device-certificate-renew-request" to CertificateRenewRequestDto.serializer(),
+        "rest-device-certificate" to CertificateDto.serializer(),
+        "rest-console-me" to MeDto.serializer(),
+        "rest-console-audit-record" to AuditRecordDto.serializer(),
+        "rest-console-audit-page" to ItemsDto.serializer(AuditRecordDto.serializer()),
+        "rest-console-command-confirmation" to CommandConfirmationDto.serializer(),
+        "rest-console-command-group-member" to CommandDto.serializer(),
+        "rest-console-group-command-request" to GroupCommandRequestDto.serializer(),
+        "rest-console-group-command" to GroupCommandDto.serializer(),
+        "rest-console-param-profile-put" to ParamProfilePutDto.serializer(),
+        "rest-console-param-profile" to ParamProfileDto.serializer(),
+        "rest-console-applied-report" to AppliedReportDto.serializer(),
+        "rest-console-resolved-desired" to ResolvedDesiredDto.serializer(),
+        "rest-console-rule-spec" to RuleSpecDto.serializer(),
+        "rest-console-alert-rule-write" to AlertRuleWriteDto.serializer(),
+        "rest-console-alert-rule" to AlertRuleDto.serializer(),
+        "rest-console-availability" to AvailabilityDto.serializer(),
+        "rest-console-report-restaurants" to ReportDto.serializer(RestaurantAvailabilityRowDto.serializer()),
+        "rest-console-report-problem-devices" to ReportDto.serializer(ProblemDeviceRowDto.serializer()),
+        "rest-console-report-backend" to ReportDto.serializer(BackendAvailabilityRowDto.serializer()),
+        "restaurant-validation-cases" to RestaurantValidationCases.serializer(),
     )
 
     private val fixtures: List<File>
@@ -293,8 +340,63 @@ class FixtureRoundTripTest {
         assertThat(dto.expiresAt).isNull()
     }
 
+    @Test
+    fun diplomaFieldsAreOptionalForPracticeMessages() {
+        // Обратная совместимость: тень и телеметрия П без полей Д читаются, новые поля пусты
+        val desired = RfJson.decodeFromString(
+            ShadowDesiredDto.serializer(), File(fixturesDir, "shadow-desired.json").readText(),
+        )
+        assertThat(listOf(desired.workHours, desired.timezone, desired.kiosk, desired.allowedApps)).containsExactly(
+            null, null, null, null,
+        )
+        val telemetry = RfJson.decodeFromString(
+            TelemetryDto.serializer(), File(fixturesDir, "telemetry-kitchen.json").readText(),
+        )
+        assertThat(telemetry.light).isNull()
+        assertThat(telemetry.hwTemps).isNull()
+        val provision = RfJson.decodeFromString(
+            ProvisionResponseDto.serializer(), File(fixturesDir, "rest-provision-response.json").readText(),
+        )
+        assertThat(provision.certificate).isNull()
+        assertThat(provision.mtls).isNull()
+    }
+
+    @Test
+    fun motionEventDecodesTyped() {
+        val event = RfJson.decodeFromString(EventDto.serializer(), File(fixturesDir, "event-motion.json").readText())
+        assertThat(event).isEqualTo(MotionEventDto(ts = 1795000010000, kind = MotionKinds.FREE_FALL))
+    }
+
+    @Test
+    fun restaurantValidationCasesAgreeWithWorkSchedule() {
+        // Случаи рабочих часов общей фикстуры (реш. 636) совпадают с WorkSchedule.validate из shared:shadow
+        val cases = RfJson.decodeFromString(
+            RestaurantValidationCases.serializer(), File(fixturesDir, "restaurant-validation-cases.json").readText(),
+        )
+        assertThat(cases.cases.map { it.name }).containsNoDuplicates()
+        cases.cases.filter { it.patch.containsKey("workHours") }.forEach { case ->
+            val hours = RfJson.decodeFromJsonElement(WorkHoursDto.serializer(), case.patch.getValue("workHours"))
+            val first = hours.toSchedule().validate().firstOrNull()
+            assertWithMessage(case.name).that(first?.field).isEqualTo(case.field)
+            assertWithMessage(case.name).that(first?.code).isEqualTo(case.reason)
+        }
+        assertThat(cases.cases.count { it.field == null }).isAtLeast(MIN_VALID_CASES)
+    }
+
+    /** Формат `restaurant-validation-cases.json`: `base` + `patch` → первая ошибка или успех. */
+    @Serializable
+    private data class RestaurantValidationCases(
+        val comment: String,
+        val base: JsonObject,
+        val cases: List<Case>,
+    ) {
+        @Serializable
+        data class Case(val name: String, val patch: JsonObject, val field: String? = null, val reason: String? = null)
+    }
+
     private companion object {
-        const val MIN_FIXTURES = 39
+        const val MIN_VALID_CASES = 5
+        const val MIN_FIXTURES = 70
         val ENVELOPE_KEYS = setOf("v", "type")
     }
 

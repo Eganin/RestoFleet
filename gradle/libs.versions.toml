@@ -49,6 +49,12 @@ compose-multiplatform = "1.12.2"
 compose-multiplatform-material3 = "1.9.0"
 decompose = "3.6.2"
 datastore = "1.2.1"
+# Д — бэкенд (A): подпись CSR устройств (ДМ3, реш. 616); резолв проверен в ДМ1 (05.12.2026)
+bouncycastle = "1.87"
+# Д — консоль (B): QR в core:ui (expect/actual, ДМ7)
+zxing = "3.5.4"
+# Д — агент (C): QR — zxing (общая версия выше), камера (ДМ11, реш. 624); последняя 1.5.x, резолв — поток C
+camerax = "1.5.3"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -148,6 +154,15 @@ ktor-client-logging = { module = "io.ktor:ktor-client-logging", version.ref = "k
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 androidx-datastore-preferences-core = { module = "androidx.datastore:datastore-preferences-core", version.ref = "datastore" }
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
+# Д — бэкенд (A): только server:data (Konsist) и testImplementation агента (реш. 616)
+bouncycastle-bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
+bouncycastle-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+# Д — консоль (B)
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+# Д — агент (C)
+camerax-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+camerax-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+camerax-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
@@ -164,3 +179,6 @@ detekt = { id = "dev.detekt", version.ref = "detekt" }
 # П — бэкенд (поток A): новых плагинов нет
 # Консоль (поток B); компилятор Compose — уже имеющийся kotlin-compose
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
+# Д — бэкенд (A): новых плагинов нет
+# Д — консоль (B)
+# Д — агент (C)

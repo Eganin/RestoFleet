@@ -1,0 +1,1 @@
+{ "ruleId": "R-04", "scope": "role", "ref": "kitchen", "enabled": true, "params": { "fgAbsentMin": 15.0 }, "durationSec": 120, "workHoursOnly": true, "expectedVersion": 1 }

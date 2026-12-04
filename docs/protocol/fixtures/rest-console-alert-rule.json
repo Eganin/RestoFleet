@@ -1,0 +1,13 @@
+{
+  "id": "ar-01J9ZK",
+  "ruleId": "R-04",
+  "scope": "restaurant",
+  "ref": "6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e601",
+  "enabled": true,
+  "params": { "fgAbsentMin": 15.0 },
+  "durationSec": 60,
+  "workHoursOnly": true,
+  "version": 2,
+  "updatedAt": 1795000000000,
+  "updatedBy": "admin"
+}

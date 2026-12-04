@@ -1,0 +1,1 @@
+{ "type": "show_message", "params": { "text": "Смена меню в 16:00" }, "roles": [ "kitchen" ], "ttlSec": 600 }

@@ -32,7 +32,14 @@ object CommandTypes {
     /** Device Owner: `pkg`, необязательный `url`. */
     const val LOCK_TASK = "lock_task"
 
+    /** Device Owner, без параметров: выход из киоска (`stopLockTask`, реш. 625). */
+    const val UNLOCK_TASK = "unlock_task"
+
     val ALL: Set<String> = setOf(
         PING, SHOW_MESSAGE, COLLECT_DIAGNOSTICS, LAUNCH_APP, RUN_PROBE, BEEP, REBOOT, INSTALL_UPDATE, LOCK_TASK,
+        UNLOCK_TASK,
     )
+
+    /** Опасные команды (FR-BE-43, реш. 613): только admin и с подтверждением `X-RF-Confirm`. */
+    val DANGEROUS: Set<String> = setOf(REBOOT, INSTALL_UPDATE, LOCK_TASK, UNLOCK_TASK)
 }

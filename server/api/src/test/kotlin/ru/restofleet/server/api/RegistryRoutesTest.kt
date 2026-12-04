@@ -54,9 +54,10 @@ class RegistryRoutesTest {
             json("""{"code":"MSK-01","name":"Кафе","city":"Москва","timezone":"Europe/Moscow"}""")
         }
         val one = client.get("/api/v1/restaurants/${Samples.RESTAURANT_ID}") { bearer(token) }
+        // Код неизменяем (реш. 620): `code` в PATCH игнорируется, в RestaurantPatch его нет
         val patched = client.patch("/api/v1/restaurants/${Samples.RESTAURANT_ID}") {
             bearer(token)
-            json("""{"name":"Новое"}""")
+            json("""{"code":"OTHER","name":"Новое"}""")
         }
 
         assertThat(list.json()["items"]!!.jsonArray.single().jsonObject["code"]!!.jsonPrimitive.content)

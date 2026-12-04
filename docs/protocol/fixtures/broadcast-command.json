@@ -1,0 +1,7 @@
+{
+  "groupId": "g-01J9ZF",
+  "type": "show_message",
+  "params": { "text": "Смена меню в 16:00", "level": "info" },
+  "expiresAt": 1793866100000,
+  "roles": [ "kitchen", "assembly" ]
+}

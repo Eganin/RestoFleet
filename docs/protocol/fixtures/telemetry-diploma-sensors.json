@@ -1,0 +1,10 @@
+{
+  "ts": 1795000000000,
+  "seq": 42,
+  "battery": { "level": 64, "charging": false, "plugged": "none", "tempC": 33.1 },
+  "net": { "type": "wifi", "rssi": -58, "validated": true, "ssid": "Kitchen-5G" },
+  "foregroundApp": "com.android.chrome",
+  "apps": [],
+  "light": { "lux": 320.5 },
+  "hwTemps": { "cpuC": [ 41.5, 42.0 ], "skinC": [ 31.2 ], "batteryC": [ 33.1 ] }
+}

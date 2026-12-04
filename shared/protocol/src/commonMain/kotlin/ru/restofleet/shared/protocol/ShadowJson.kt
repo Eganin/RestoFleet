@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import ru.restofleet.shared.shadow.ShadowDocument
+import ru.restofleet.shared.shadow.ShadowLayer
 import ru.restofleet.shared.shadow.ShadowValue
 import kotlin.math.abs
 
@@ -29,6 +30,37 @@ object ShadowJson {
     /** Разбор JSON-объекта; не объект — [IllegalArgumentException]. */
     fun decode(text: String): ShadowDocument =
         fromJson(RfJson.parseToJsonElement(text) as? JsonObject ?: throw IllegalArgumentException("not a JSON object"))
+
+    /**
+     * Частичный слой профиля (реш. 618): явный `null` в объекте — удаление ключа нижнего слоя
+     * ([ShadowLayer.removed]); остальное — как [fromJson]. `null` внутри массива пропускается.
+     */
+    fun layerFromJson(json: JsonObject): ShadowLayer {
+        val removed = mutableSetOf<List<String>>()
+        collectNulls(json, emptyList(), removed)
+        return ShadowLayer(fromJson(json), removed)
+    }
+
+    /** Обратное [layerFromJson]: удалённые пути — явные `null`. */
+    fun layerToJson(layer: ShadowLayer): JsonObject =
+        layer.removed.fold(toJson(layer.document)) { json, path -> putNull(json, path) }
+
+    private fun collectNulls(json: JsonObject, prefix: List<String>, into: MutableSet<List<String>>) {
+        json.forEach { (key, value) ->
+            when (value) {
+                JsonNull -> into += prefix + key
+                is JsonObject -> collectNulls(value, prefix + key, into)
+                else -> Unit
+            }
+        }
+    }
+
+    private fun putNull(json: JsonObject, path: List<String>): JsonObject {
+        val head = path.first()
+        if (path.size == 1) return JsonObject(json + (head to JsonNull))
+        val child = json[head] as? JsonObject ?: JsonObject(emptyMap())
+        return JsonObject(json + (head to putNull(child, path.drop(1))))
+    }
 
     fun toElement(value: ShadowValue): JsonElement = when (value) {
         is ShadowValue.Num -> number(value.value)

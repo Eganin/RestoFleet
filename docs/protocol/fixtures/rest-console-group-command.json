@@ -1,0 +1,10 @@
+{
+  "id": "g-01J9ZF",
+  "restaurantId": "6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e601",
+  "type": "show_message",
+  "roles": [ "kitchen" ],
+  "createdAt": 1795000000000,
+  "createdBy": "support",
+  "total": 3,
+  "counts": { "succeeded": 2, "delivered": 1 }
+}

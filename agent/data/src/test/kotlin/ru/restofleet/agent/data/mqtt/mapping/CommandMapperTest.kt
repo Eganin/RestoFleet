@@ -68,8 +68,9 @@ class CommandMapperTest {
 
     @Test
     fun everyProtocolCommandTypeIsKnownToTheAgent() {
-        // Ни один тип из CommandTypes не должен отвечать unknown_type
-        CommandTypes.ALL.forEach { type ->
+        // Ни один тип из CommandTypes не должен отвечать unknown_type. `unlock_task` — контракт Д (ДМ1), агент получает
+        // его в ДМ10 (поток C): до тех пор отвечает `unsupported`; исключение снимает ДМ10 (реш. 641)
+        (CommandTypes.ALL - PLANNED_IN_DM10).forEach { type ->
             val c = CommandMapper.fromDto(
                 CommandRequestDto(cmdId = "c", type = type, params = JsonObject(emptyMap()), expiresAt = 1),
             )
@@ -247,5 +248,9 @@ class CommandMapperTest {
         assertThat(result.responseTopic).isEqualTo("rt")
         assertThat(result.correlationData).isEqualTo(byteArrayOf(7))
         assertThat(result.expiresAt).isEqualTo(42)
+    }
+
+    private companion object {
+        val PLANNED_IN_DM10 = setOf(CommandTypes.UNLOCK_TASK)
     }
 }

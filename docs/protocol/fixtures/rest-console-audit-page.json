@@ -1,0 +1,5 @@
+{
+  "items": [
+    { "id": "a-01J9ZJ", "ts": 1795000030000, "login": "unknown-user", "role": "", "action": "auth.login_failed", "objectType": "user", "summary": "Неудачный вход", "details": {} }
+  ]
+}

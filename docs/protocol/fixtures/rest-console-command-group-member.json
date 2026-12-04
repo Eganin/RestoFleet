@@ -1,0 +1,10 @@
+{
+  "cmdId": "g-01J9ZF:d-01J9ZK2M4Q",
+  "deviceId": "d-01J9ZK2M4Q",
+  "type": "show_message",
+  "params": { "text": "Смена меню в 16:00" },
+  "status": "queued",
+  "createdAt": 1795000000000,
+  "expiresAt": 1795000600000,
+  "groupId": "g-01J9ZF"
+}

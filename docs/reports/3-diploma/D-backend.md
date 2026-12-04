@@ -1,0 +1,95 @@
+# Поток A — контракт, бэкенд, брокер (этап Д)
+
+Исполнитель — поток A (реш. 609), основная рабочая копия, ветка `stage/3-diploma`. План — `docs/superpowers/plans/2026-11-23-diploma.md`, вехи ДМ1–ДМ5. Решения потока — `decisions.md`, раздел «Поток A» (630–669).
+
+## Прогресс
+
+Раздел ведётся по ходу работы, чтобы после обрыва API можно было продолжить с последнего пункта.
+
+- 05.12 — прошлый запуск потока упал на 503 без коммитов; рабочая копия чистая (кроме чужого `AGENTS.md`), ДМ1 начата заново.
+- 05.12 — 1.0 спайк mTLS + DynSec (≈ 3 мин работы, `/tmp/rf-mtls-spike`, вне git): вариант 2 «сертификат + пароль DynSec» (реш. 630).
+- 05.12 — 1.1–1.5 в рабочей копии: `shared:shadow` (`WorkSchedule`, `ShadowMerge`/`ShadowLayer`, `ProbeTypes`), `shared:protocol` (MQTT и REST DTO Д, `ProvisioningQr`, пути), 34 новых фикстуры, `openapi.yaml` 2.0.0-diploma (21 операция `x-planned`), toml, Konsist. Модульные тесты и detekt зелёные. Rulings 630–640.
+- 05.12 — гейт ДМ1 №1 — rc=1 (4 мин 54 с): `CommandMapperTest` агента (`unlock_task` ещё не известен агенту → исключение до ДМ10) и нестабильный `AlertsRepositoryTest` консоли (повтор зелёный). Реш. 641. Гейт №2 — rc=0, коммит ДМ1.
+
+**Последний зелёный коммит:** ДМ1 `feat(contract): diploma DTO, MQTT extensions, shadow merge and work schedule`. **Текущий шаг:** ДМ1 закрыта. **Дальше:** ДМ2. **Известные проблемы:** `console/feature/alerts/alerts-data` `AlertsRepositoryTest` «lists load three states in parallel» нестабилен (порядок параллельных запросов; при повторе зелёный) — для B. Тест агента `CommandMapperTest` исключает `unlock_task` до ДМ10 (C снимает, реш. 641).
+
+## Изменения контракта
+
+После коммита ДМ1 контракт меняет только A через Ruling (реш. 611). Записи — «дата · что · Ruling · кого касается».
+
+- —
+
+## ДМ1. Контракт, спайк mTLS, зависимости
+
+### 1.0 Протокол спайка mTLS + DynSec
+
+Каталог `/tmp/rf-mtls-spike` (700, вне git, тестовые ключи не выводились), брокер `eclipse-mosquitto:2.1.2-alpine` (mosquitto 2.1.2, libssl3 3.5.9) в отдельной docker-сети без публикации портов, клиенты — `mosquitto_pub/sub` в контейнере того же образа (MQTT 5). PKI (OpenSSL 3.6.4, EC P-256): корень стенда → `device-ca` (`pathlen:0`) → клиент `CN=d-spike-01` (EKU `clientAuth`); отдельно — чужой корень и клиент с тем же CN. DynSec: роль `device` с ACL по `%u` (`rf/v1/dev/%u/#`), по умолчанию всё запрещено. Листенеры: 8883 — TLS + пароль (как на стенде), 8884 — `cafile` = цепочка (корень + `device-ca`), `require_certificate true`.
+
+**Вариант 1 — `use_identity_as_username true`, без пароля**
+
+| Проверка | Результат |
+|---|---|
+| (а) сертификат `CN=d-spike-01`, без пароля | CONNACK 0, username = CN |
+| (а) публикация в свой `rf/v1/dev/d-spike-01/telemetry` | PUBACK 0, подписчик-админ получил |
+| (а) публикация в чужой `rf/v1/dev/d-other/telemetry` | PUBACK 135 (Denied PUBLISH) |
+| (а) CN, которого нет в DynSec | **CONNACK 0**, прав нет (PUBACK 135) |
+| (а) логин/пароль вместе с сертификатом | игнорируются, username = CN |
+| **(б)** `disableClient` при активной сессии | сессия выкинута («administrative action») |
+| **(б)** повторный вход после `disableClient` | **CONNACK 0, PUBACK 0 — не выполнено** |
+| (б) `enableClient` | доступ на месте |
+| (в) сертификат чужого CA | TLS-отказ `unknown ca` |
+| (в) без сертификата | TLS-отказ `certificate required` |
+| (г) 8883, верный пароль / неверный / отключённый клиент | CONNACK 0 / 135 / 135 |
+
+Причина: при `use_identity_as_username true` брокер не вызывает basic-auth DynSec — флаг `disabled`, пароль и привязка clientid не проверяются, а ACL роли продолжают действовать.
+
+**Вариант 2 — `use_identity_as_username false`, сертификат + логин и пароль DynSec**
+
+| Проверка | Результат |
+|---|---|
+| сертификат + верный пароль | CONNACK 0, PUBACK 0 |
+| сертификат без логина / с неверным паролем | Not authorized |
+| пароль без сертификата | TLS-отказ `certificate required` |
+| чужой CA + верный пароль | TLS-отказ `unknown ca` |
+| **после `disableClient`** | **CONNACK 135 — выполнено** |
+| после `enableClient` | CONNACK 0 |
+| сертификат `CN=d-spike-01` + логин другого устройства | CONNACK 0 — брокер CN с логином не связывает |
+| сертификат только с EKU `serverAuth` | TLS-отказ `unsupported certificate` |
+
+**Подводные камни для ДМ3.** (1) В `cafile` нужна цепочка до корня: с одним промежуточным `device-ca` отказ и своим клиентам. (2) Если в `cafile` лежит корень стенда, 8884 принимает любой его сертификат с `clientAuth` — поэтому `device-ca` делается отдельным корнем, и в `cafile` 8884 лежит только он (реш. 630). (3) CN ≠ логин брокер не ловит — привязку держит сервер при выпуске (CN = `deviceId`), компенсации — пароль DynSec, отзыв, срок 90 сут. (4) При `disableClient` активная сессия рвётся сразу. (5) `tls_version tlsv1.2` — минимум; фактически согласуется TLS 1.3.
+
+**Ruling 630:** вариант 2. Блокера нет, mTLS остаётся в объёме.
+
+### 1.1–1.5 Что вошло в контракт
+
+| Что | Где |
+|---|---|
+| Рабочие часы `WorkSchedule` (`isOpen`, `validate`), `WeekDay`, `WorkInterval`, `WorkScheduleError` | `shared/shadow/.../WorkSchedule.kt` (реш. 620, 631) |
+| Слияние слоёв `ShadowMerge.merge/diff`, слой `ShadowLayer` (удаления — пути) | `shared/shadow/.../ShadowMerge.kt` (реш. 618, 632) |
+| Типы целей `ProbeTypes`, `gateway` без `url` в `validateDesired` | `shared/shadow/.../ProbeTypes.kt`, `DesiredValidation.kt` (реш. 633) |
+| MQTT: `unlock_task`, `CommandTypes.DANGEROUS`, `groupId`, broadcast `rf/v1/rest/{id}/broadcast` + `BroadcastCommandDto`, `GroupCommandIds`; `desired`/`reported` — `workHours`, `timezone`, `kiosk`, `allowedApps`; телеметрия `light`, `hwTemps`; событие `motion` | `shared/protocol/.../{CommandTypes,Topics}.kt`, `dto/*` (реш. 614, 637) |
+| Слой профиля в JSON (`null` → удаление) | `ShadowJson.layerFromJson/layerToJson` |
+| REST: `MeDto`, `PermissionCodes`, `UserRoleCodes`; `AuditRecordDto`, `AuditActions`, `AuditObjectTypes`; `CommandConfirmationDto`, `GroupCommandRequestDto`, `GroupCommandDto`, `CommandDto.groupId`; `WorkHoursDto` в ресторанах, `code` убран из PATCH; профили (`ParamProfileDto`, `ParamProfilePutDto`, `AppliedReportDto`, `ResolvedDesiredDto`); правила (`RuleSpecDto`, `AlertRuleDto`, `AlertRuleWriteDto`); доступность и отчёты (`AvailabilityDto`, `ReportDto<T>` и строки); `RuleIds.R10…R12`, `IncidentKinds.DEGRADATION` | `shared/protocol/.../rest/console/*` (реш. 612–615, 618–620, 634, 635, 640) |
+| Провижининг: `csr` в запросе, `certificate` и `mtls` в ответе, `CertificateRenewRequestDto`, `CertificateDto`, `RestPaths.SELF_CERTIFICATE`; QR `ProvisioningQr` | `shared/protocol/.../rest/{ProvisionDto,ProvisioningQr}.kt` (реш. 616, 624, 639) |
+| Пути консоли Д и заголовок `X-RF-Confirm` | `ConsolePaths` |
+| Фикстуры: 33 новых (сообщения и поля Д) + `restaurant-validation-cases.json` (32 случая); `rest-console-update-restaurant-request.json` — без `code` | `docs/protocol/fixtures/` (реш. 636) |
+| OpenAPI 2.0.0-diploma: 21 операция Д с `x-planned`, новые параметры `GET /devices` (`app`, `appVersionLt`), 428/412/403/422, 30 новых схем | `docs/openapi.yaml` = `server/api/.../documentation.yaml` |
+| Версии: BouncyCastle 1.87 (подключён к `server:data`), ZXing 3.5.4, CameraX 1.5.3 | `gradle/libs.versions.toml`, блоки `# Д — …` (реш. 638) |
+| Konsist: доменные пакеты Д без фреймворков; BouncyCastle только в `server:data`; ZXing и BouncyCastle запрещены в domain | `konsist-tests/.../ArchitectureTest.kt` |
+
+**Поведение не менялось**, кроме двух мест контракта: `PATCH /restaurants/{id}` игнорирует `code` (реш. 620), `ProvisionRequestDto.toString` больше не выводит код (реш. 639). На проводе П всё прежнее: новые поля необязательны и не пишутся.
+
+**Тесты (TDD: сначала красные — нет классов).** `WorkScheduleTest` (22 строки `isOpen`, 18 строк `validate`, полночь вс → пн), `ShadowMergeTest` (17 строк слияния, 9 строк `merge ∘ diff = id`, минимальность `diff`), `DesiredValidationTest.gatewayProbeNeedsNoUrl`, `DiplomaContractTest` (QR — 17 строк разбора, broadcast, слой в JSON, рабочие часы, пути, коды, секреты), `FixtureRoundTripTest` (все фикстуры, обратная совместимость П, `motion`, сверка фикстуры валидации с `WorkSchedule`), `ConsoleContractTest` (+31 схема Д), `OpenApiSpecTest`, `RegistryRoutesTest` (PATCH с `code`).
+
+### Метрики
+
+- Гейт `./gradlew build detekt koverVerifyCi :konsist-tests:test --continue`: №1 rc=1 (реш. 641), №2 rc=0.
+- Тесты: 2 367, 0 упавших (на старте этапа — 2 333).
+- Покрытие строк (Kover `ci`): проект 96,77 % (на старте — 96,81 %); `shared:shadow` 100 %; `shared:protocol` — пакеты `protocol` и `rest` 100 %, `rest.console` 97,5 %, `dto` 96,6 %.
+- Не проверено: Gradle-резолв CameraX и ZXing в модулях агента и консоли (за C и B, реш. 638); маршрутов Д ещё нет — только контракт.
+
+### Что нужно знать B и C
+
+- Контракт — только чтение; изменение — строкой в своём «Прогрессе» и Ruling своего диапазона, A вносит его Ruling 630–669 и записью в «Изменения контракта».
+- **B:** права — `GET /me.permissions` (`PermissionCodes`); опасные команды — `428` + `CommandConfirmationDto`, повтор с `ConsolePaths.CONFIRM_HEADER`; глобальный профиль — `ConsolePaths.paramProfile(ProfileScopes.GLOBAL, null)` (`ref = "-"`); перед `PUT` профиля — `ShadowJson.layerFromJson` + `ShadowMerge.merge` + `validateDesired`; рабочие часы — `WorkHoursDto.toSchedule().validate()`, ошибки — `WorkScheduleError.field`; общая фикстура валидации — `docs/protocol/fixtures/restaurant-validation-cases.json` (`base` + `patch` → `field`/`reason`); QR — `ProvisioningQr.encode(ProvisioningQrPayload(api, code))`; маршруты Д до ДМ2–ДМ5 отвечают 404 — работать на `MockEngine` и фикстурах.
+- **C:** `unlock_task` (Device Owner, без параметров; в `CommandMapperTest` снять `PLANNED_IN_DM10`, реш. 641); broadcast — подписка `Topics.restaurantBroadcast(restaurantId)`, `BroadcastCommandDto.appliesTo(role)` → `toRequest(deviceId)`; `desired.kiosk`/`allowedApps`/`workHours`/`timezone` необязательны (`allowedApps = null` — не управляется); цель `gateway` — `url` пустой, `validateDesired(..., probeType)`; телеметрия `light`, `hwTemps`, событие `motion` (`MotionKinds`); QR — `ProvisioningQr.parse` (ошибки — константы `ProvisioningQr.*`); mTLS — **сертификат и пароль DynSec** на `ProvisionResponseDto.mtls` (реш. 630), CSR — в `ProvisionRequestDto.csr`, продление — `RestPaths.SELF_CERTIFICATE`; BouncyCastle в агенте — только `testImplementation(libs.bouncycastle.bcpkix)`; CameraX 1.5.3 — Gradle-резолв за C (реш. 638).

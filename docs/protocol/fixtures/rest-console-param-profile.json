@@ -1,0 +1,8 @@
+{
+  "scope": "restaurant",
+  "ref": "6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e601",
+  "document": { "telemetry": { "intervalSec": 60 }, "thresholds": { "fgAbsentMin": null }, "minAppVersions": { "com.android.chrome": 600000000 } },
+  "version": 4,
+  "updatedAt": 1795000000000,
+  "updatedBy": "support"
+}

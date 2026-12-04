@@ -1,0 +1,1 @@
+{ "document": { "kiosk": { "enabled": true, "pkg": "com.android.chrome", "url": "https://kitchen.company.example/" } }, "expectedVersion": 4 }

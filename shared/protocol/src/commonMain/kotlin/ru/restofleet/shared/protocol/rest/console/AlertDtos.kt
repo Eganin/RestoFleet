@@ -43,7 +43,7 @@ data class AlertDto(
 @Serializable
 data class AlertActionDto(val action: String, val comment: String? = null)
 
-/** Правила ТЗ 6.3: тревоги устройств — R-01…R-06, сводные инциденты — R-07…R-09. */
+/** Правила ТЗ 6.3: тревоги устройств — R-01…R-06, R-11, R-12; сводные инциденты — R-07…R-10. */
 object RuleIds {
     const val R01 = "R-01"
     const val R02 = "R-02"
@@ -54,8 +54,19 @@ object RuleIds {
     const val R07 = "R-07"
     const val R08 = "R-08"
     const val R09 = "R-09"
-    val ALERT_RULES: List<String> = listOf(R01, R02, R03, R04, R05, R06)
-    val ALL: List<String> = ALERT_RULES + listOf(R07, R08, R09)
+
+    /** Деградация: p95 цели `api` ресторана > 2 с (инцидент `degradation`, реш. 619). */
+    const val R10 = "R-10"
+
+    /** Устаревшая версия отслеживаемого приложения (`minAppVersions` профиля). */
+    const val R11 = "R-11"
+
+    /** `delta` тени не пуста дольше 10 мин. */
+    const val R12 = "R-12"
+
+    /** Тревоги устройства. */
+    val ALERT_RULES: List<String> = listOf(R01, R02, R03, R04, R05, R06, R11, R12)
+    val ALL: List<String> = listOf(R01, R02, R03, R04, R05, R06, R07, R08, R09, R10, R11, R12)
 }
 
 object Severities {

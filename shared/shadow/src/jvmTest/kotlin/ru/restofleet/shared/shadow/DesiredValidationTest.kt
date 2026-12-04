@@ -85,4 +85,18 @@ class DesiredValidationTest {
         assertThat(DesiredErrors.WATCHED_APP_EMPTY).isEqualTo("watchedApps:empty")
         assertThat(DesiredErrors.watchedAppInvalidName("X")).isEqualTo("watchedApps:invalid_name:X")
     }
+    @Test
+    fun gatewayProbeNeedsNoUrl() {
+        // AG-36 (реш. 633): адрес цели `gateway` — шлюз сети устройства, `url` пустой
+        data class Typed(val id: String, val type: String, val url: String)
+        val probes = listOf(
+            Typed("gw", ProbeTypes.GATEWAY, ""),
+            Typed("api", ProbeTypes.HTTP, ""),
+            Typed("tcp", ProbeTypes.TCP, "tcp://10.0.0.1:443"),
+        )
+        val result = validateDesired(30, emptyList(), probes, Typed::id, Typed::url, Typed::type)
+        assertThat(result.probes.map { it.id }).containsExactly("gw", "tcp").inOrder()
+        assertThat(result.errors).containsExactly("probes:empty_url:api")
+        assertThat(ProbeTypes.ALL).containsExactly("http", "tcp", "gateway")
+    }
 }

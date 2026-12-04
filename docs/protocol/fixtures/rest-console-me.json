@@ -1,0 +1,7 @@
+{
+  "userId": "0b7c1e52-3f0a-4a8e-9c1d-2b3a4c5d6e70",
+  "login": "observer",
+  "role": "observer",
+  "restaurantIds": [ "6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e601", "6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e602" ],
+  "permissions": [ "device.read", "alert.read", "incident.read", "summary.read", "restaurant.read", "availability.read", "report.read" ]
+}

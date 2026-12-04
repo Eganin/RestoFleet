@@ -18,6 +18,7 @@ enum class DeviceChannel(val suffix: String, val fromDevice: Boolean) {
 data class DeviceTopic(val deviceId: DeviceId, val channel: DeviceChannel)
 
 /** Дерево топиков протокола `rf/v1` (ТЗ 7.1). */
+@Suppress("TooManyFunctions") // по функции на топик дерева; разбор — две функции
 object Topics {
     const val PREFIX = "rf/v1"
     internal const val DEVICE_ROOT = "$PREFIX/dev/"
@@ -32,6 +33,28 @@ object Topics {
     fun cmdRes(id: DeviceId): String = of(id, DeviceChannel.CMD_RES)
 
     fun of(id: DeviceId, channel: DeviceChannel): String = "$DEVICE_ROOT${id.value}/${channel.suffix}"
+
+    /**
+     * Групповые команды ресторана (FR-BE-42, реш. 614): `rf/v1/rest/{id}/broadcast`, QoS 1, тело —
+     * `BroadcastCommandDto`. Публикует только бэкенд, подписку даёт DynSec-роль `rest-<id>` (ДМ3).
+     */
+    fun restaurantBroadcast(restaurantId: String): String {
+        require(isTopicSegment(restaurantId)) { "restaurant id is not a topic segment" }
+        return "$RESTAURANT_ROOT$restaurantId/$BROADCAST"
+    }
+
+    /** id ресторана из `rf/v1/rest/{id}/broadcast`; другой топик — `null`. */
+    fun restaurantIdOfBroadcast(topic: String): String? = topic.takeIf { it.startsWith(RESTAURANT_ROOT) }
+        ?.removePrefix(RESTAURANT_ROOT)
+        ?.takeIf { it.endsWith("/$BROADCAST") }
+        ?.removeSuffix("/$BROADCAST")
+        ?.takeIf(::isTopicSegment)
+
+    private const val RESTAURANT_ROOT = "$PREFIX/rest/"
+    private const val BROADCAST = "broadcast"
+
+    private fun isTopicSegment(value: String): Boolean =
+        value.isNotEmpty() && value.none { it == '/' || it == '+' || it == '#' || it.isWhitespace() }
 
     /** deviceId из топика вида `rf/v1/dev/{id}/<suffix>`; для чужих и некорректных топиков — `null`. */
     fun deviceIdOf(topic: String): DeviceId? {

@@ -130,6 +130,27 @@ class ArchitectureTest {
     }
 
     @Test
+    fun diplomaServerDomainPackagesAreFrameworkFree() {
+        // Д (ДМ1): новые доменные пакеты бэкенда — без Ktor, Exposed, BouncyCastle и сериализации. Пакеты появляются
+        // в ДМ2–ДМ5, поэтому проверка — по списку нарушителей (пустой набор файлов — не ошибка)
+        val violators = production
+            .filter { file -> DIPLOMA_DOMAIN_PACKAGES.any { file.packagee?.name?.startsWith(it) == true } }
+            .filter { file -> file.imports.any { import -> isForbiddenInDomain(import.name) } }
+            .map { it.normalizedPath }
+        assertWithMessage("diploma domain files with framework imports").that(violators).isEmpty()
+    }
+
+    @Test
+    fun bouncyCastleOnlyInServerData() {
+        // Подпись CSR — только server:data (реш. 616); агент тянет BouncyCastle лишь в testImplementation
+        val violators = production
+            .filterNot { "/server/data/src/" in it.normalizedPath }
+            .filter { file -> file.imports.any { it.name.startsWith(BOUNCY_CASTLE) } }
+            .map { it.normalizedPath }
+        assertWithMessage("BouncyCastle outside server:data").that(violators).isEmpty()
+    }
+
+    @Test
     fun presentationDoesNotImportDataOrTransport() {
         presentationFiles.assertFalse(testName = "presentation imports data layer or transport DTO") { file ->
             file.imports.any { import -> isDataLayer(import.name) }
@@ -188,7 +209,15 @@ class ArchitectureTest {
             "android.", "androidx.", "io.ktor.", "org.jetbrains.exposed.", "kotlinx.serialization.",
             "org.koin.", "com.hivemq.", "okhttp3.", "com.arkivanov.", "ru.restofleet.shared.protocol",
             "org.flywaydb.", "com.zaxxer.", "org.postgresql.", "at.favre.", "java.sql.", "javax.sql.",
+            // Д: подпись CSR, QR, камера — только в data/presentation
+            "org.bouncycastle.", "com.google.zxing.",
         )
+
+        const val BOUNCY_CASTLE = "org.bouncycastle."
+
+        /** Доменные пакеты бэкенда этапа Д (план, «Общие правила»). */
+        val DIPLOMA_DOMAIN_PACKAGES = listOf("access", "audit", "profile", "rule", "availability", "report")
+            .map { "ru.restofleet.server.domain.$it" }
 
         val SERVER_DOMAIN_ALLOWED = listOf(
             "ru.restofleet.server.domain.", "ru.restofleet.shared.kernel.", "ru.restofleet.shared.shadow.",

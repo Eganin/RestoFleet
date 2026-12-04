@@ -37,8 +37,9 @@ data class DesiredValidation<P>(
 
 /**
  * Валидация параметров `desired` (общая для агента и бэкенда, реш. 225). Цели проверок [probes] — любого типа: поля
- * берутся через [probeId] и [probeUrl]. Пакеты: пустые и с неверным именем отбрасываются, повторы схлопываются. Цели:
- * пустой `id`, пустой `url`, повторный `id` отбрасываются (остаётся первая). Порядок ошибок: интервал, пакеты, цели.
+ * берутся через [probeId], [probeUrl] и [probeType]. Пакеты: пустые и с неверным именем отбрасываются, повторы
+ * схлопываются. Цели: пустой `id`, пустой `url` (кроме [ProbeTypes.GATEWAY], реш. 633), повторный `id` отбрасываются
+ * (остаётся первая). Порядок ошибок: интервал, пакеты, цели.
  */
 fun <P> validateDesired(
     telemetryIntervalSec: Int,
@@ -46,6 +47,7 @@ fun <P> validateDesired(
     probes: List<P>,
     probeId: (P) -> String,
     probeUrl: (P) -> String,
+    probeType: (P) -> String = { ProbeTypes.HTTP },
 ): DesiredValidation<P> {
     val errors = mutableListOf<String>()
     val interval = telemetryIntervalSec.takeIf { it in DesiredLimits.TELEMETRY_INTERVAL_SEC }
@@ -62,10 +64,13 @@ fun <P> validateDesired(
         val id = probeId(probe)
         when {
             id.isBlank() -> false.also { errors += DesiredErrors.PROBE_EMPTY_ID }
-            probeUrl(probe).isBlank() -> false.also { errors += DesiredErrors.probeEmptyUrl(id) }
+            lacksUrl(probeType(probe), probeUrl(probe)) -> false.also { errors += DesiredErrors.probeEmptyUrl(id) }
             !seen.add(id) -> false.also { errors += DesiredErrors.probeDuplicateId(id) }
             else -> true
         }
     }
     return DesiredValidation(interval, apps, targets, errors)
 }
+
+/** У цели `gateway` адрес определяет агент (шлюз сети), `url` пустой (AG-36, реш. 633). */
+private fun lacksUrl(type: String, url: String): Boolean = type != ProbeTypes.GATEWAY && url.isBlank()

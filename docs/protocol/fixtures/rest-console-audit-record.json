@@ -1,0 +1,12 @@
+{
+  "id": "a-01J9ZH",
+  "ts": 1795000020000,
+  "userId": "0b7c1e52-3f0a-4a8e-9c1d-2b3a4c5d6e71",
+  "login": "admin",
+  "role": "admin",
+  "action": "restaurant.update",
+  "objectType": "restaurant",
+  "objectId": "6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e601",
+  "summary": "Ресторан MSK-01: name",
+  "details": { "name": { "from": "Северная кухня", "to": "Северная кухня 2" } }
+}

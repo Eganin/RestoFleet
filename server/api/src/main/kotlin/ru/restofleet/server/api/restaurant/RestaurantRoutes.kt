@@ -58,8 +58,8 @@ private fun CreateRestaurantRequestDto.toDraft() = RestaurantDraft(
     timezone = requireText("timezone", timezone, MAX_TEXT),
 )
 
+/** Код ресторана неизменяем (реш. 620): в PATCH его нет, лишнее поле `code` игнорируется. */
 private fun UpdateRestaurantRequestDto.toPatch() = RestaurantPatch(
-    code = code?.let { requireText("code", it, MAX_TEXT) },
     name = name?.let { requireText("name", it, MAX_TEXT) },
     city = city?.let { requireText("city", it, MAX_TEXT) },
     address = address?.let { requireText("address", it, MAX_TEXT) },

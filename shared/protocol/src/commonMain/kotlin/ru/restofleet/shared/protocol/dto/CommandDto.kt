@@ -6,7 +6,8 @@ import kotlinx.serialization.json.JsonObject
 
 /**
  * `rf/v1/dev/{id}/cmd/req`, QoS 1. MQTT 5: Response Topic, Correlation Data = cmdId, Message Expiry Interval.
- * `expiresAt` — правка P2: агент не исполняет истёкшую команду.
+ * `expiresAt` — правка P2: агент не исполняет истёкшую команду. [groupId] — команда пришла широковещательно
+ * (`BroadcastCommandDto`), тогда `cmdId = <groupId>:<deviceId>` (реш. 614).
  */
 @Serializable
 data class CommandRequestDto(
@@ -14,6 +15,7 @@ data class CommandRequestDto(
     val type: String,
     val params: JsonObject = JsonObject(emptyMap()),
     val expiresAt: Long? = null,
+    val groupId: String? = null,
 )
 
 /** `rf/v1/dev/{id}/cmd/res`, QoS 1. Сначала `received` (правка P1), затем итоговый статус. */
