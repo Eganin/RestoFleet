@@ -5,6 +5,7 @@ import kotlinx.coroutines.sync.withLock
 import ru.restofleet.agent.domain.model.TelemetrySnapshot
 import ru.restofleet.agent.domain.model.Thresholds
 import ru.restofleet.agent.domain.port.ShadowStore
+import ru.restofleet.agent.domain.schedule.WorkingHours
 import ru.restofleet.agent.domain.threshold.ForegroundTracker
 import ru.restofleet.agent.domain.threshold.ThresholdTracker
 
@@ -15,11 +16,12 @@ import ru.restofleet.agent.domain.threshold.ThresholdTracker
  * через [publishEvent] (без связи — в outbox). Состояние зон и эпизодов — в памяти (план 3.3: после перезапуска
  * агента первое пересечение шлётся заново). Состояние фиксируется, только когда все события тика поставлены (R-14):
  * при сбое outbox оно откатывается, и следующий тик даёт события снова (уже ушедшие могут повториться — «хотя бы
- * один раз», как у outbox).
+ * один раз», как у outbox). Вне рабочих часов ресторана (`desired.workHours`, AG-52) `fg_absent` не созревает.
  */
 class EvaluateThresholds(
     private val shadow: ShadowStore,
     private val publishEvent: PublishEvent,
+    private val workingHours: WorkingHours = WorkingHours.ALWAYS_OPEN,
 ) {
     private val mutex = Mutex()
     private val thresholds = ThresholdTracker()
@@ -29,11 +31,12 @@ class EvaluateThresholds(
         val desired = shadow.load()
         val limits = desired?.thresholds ?: Thresholds()
         val watched = desired?.watchedApps.orEmpty()
+        val open = workingHours.isOpen(desired)
         mutex.withLock {
             val zones = thresholds.checkpoint()
             val episodes = foreground.checkpoint()
             val events = thresholds.evaluate(snapshot, limits) +
-                foreground.evaluate(snapshot.ts, snapshot.foregroundApp, watched, limits.fgAbsentMin)
+                foreground.evaluate(snapshot.ts, snapshot.foregroundApp, watched, limits.fgAbsentMin, open)
             var queued = false
             try {
                 events.forEach { publishEvent(it) }

@@ -47,6 +47,19 @@ class FakeDeviceAdmin : DeviceAdmin {
         return lockResult()
     }
 
+    var unlockResult: suspend () -> Outcome<Unit, DomainError> = { Outcome.Success(Unit) }
+    var allowlistResult: suspend () -> Outcome<Unit, DomainError> = { Outcome.Success(Unit) }
+
+    override suspend fun stopLockTask(): Outcome<Unit, DomainError> {
+        calls += "unlock"
+        return unlockResult()
+    }
+
+    override suspend fun setLockTaskPackages(allowed: List<String>): Outcome<Unit, DomainError> {
+        calls += "allow:${allowed.joinToString(",")}"
+        return allowlistResult()
+    }
+
     var grantResult: Map<String, Boolean> = emptyMap()
     var grantCalls = 0
     var grantBefore: suspend () -> Unit = {}

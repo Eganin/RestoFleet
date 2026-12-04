@@ -2,10 +2,12 @@ package ru.restofleet.agent.data.mqtt.mapping
 
 import kotlinx.serialization.SerializationException
 import ru.restofleet.agent.domain.model.DesiredShadow
+import ru.restofleet.agent.domain.model.KioskSpec
 import ru.restofleet.agent.domain.model.ProbeTarget
 import ru.restofleet.agent.domain.model.Thresholds
 import ru.restofleet.shared.kernel.Outcome
 import ru.restofleet.shared.protocol.RfJson
+import ru.restofleet.shared.protocol.dto.KioskDto
 import ru.restofleet.shared.protocol.dto.ProbeTargetDto
 import ru.restofleet.shared.protocol.dto.ShadowDesiredDto
 
@@ -19,7 +21,14 @@ internal object ShadowMapper {
         watchedApps = dto.watchedApps,
         probes = dto.probes.filter { it.type == HTTP }.map { it.toDomain() },
         thresholds = Thresholds(dto.thresholds.batteryLowPct, dto.thresholds.tempHighC, dto.thresholds.fgAbsentMin),
+        workHours = dto.workHours?.toSchedule(),
+        timezone = dto.timezone,
+        kiosk = dto.kiosk?.let { KioskSpec(it.enabled, it.pkg, it.url) },
+        allowedApps = dto.allowedApps,
     )
+
+    /** Обратно в протокол (эхо `reported`): поля Д как пришли. */
+    fun kioskDto(kiosk: KioskSpec?): KioskDto? = kiosk?.let { KioskDto(it.enabled, it.pkg, it.url) }
 
     /** Битый JSON и отсутствие обязательных полей — [InvalidPayload], исключение наружу не выходит. */
     fun parse(payload: ByteArray): Outcome<DesiredShadow, InvalidPayload> = try {

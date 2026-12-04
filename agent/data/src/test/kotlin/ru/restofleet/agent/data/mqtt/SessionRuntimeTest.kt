@@ -48,6 +48,8 @@ class SessionRuntimeTest {
         { error("no probes expected") },
     )
 
+    private var refresh: suspend () -> Unit = { trace += "refresh" }
+
     private fun TestScopeRuntime(scope: kotlinx.coroutines.CoroutineScope): SessionRuntime {
         val supervisor = SessionSupervisor(
             scope, session, MutableStateFlow(0), mockk<HandleIncomingCommand>(), mockk<ApplyDesiredShadow>(),
@@ -55,7 +57,7 @@ class SessionRuntimeTest {
         )
         val pump = EventPump(scope, { kotlinx.coroutines.flow.emptyFlow() }, { kotlinx.coroutines.flow.emptyFlow() },
             { emptySet() }, publishEvent, PublishPackageChange(publishEvent, Clock { 1 }), Clock { 1 })
-        return SessionRuntime(supervisor, pump, probeLoop(scope), publishEvent, Clock { 42 })
+        return SessionRuntime(supervisor, pump, probeLoop(scope), publishEvent, Clock { 42 }) { refresh() }
     }
 
     @Test
@@ -111,6 +113,29 @@ class SessionRuntimeTest {
 
         assertThat(session.connects).isEqualTo(1)
         assertThat(session.disconnects).isEqualTo(1)
+    }
+
+    @Test
+    fun startRefreshesDeviceOwnerModeOnceAfterTheLifecycleEvent() = runTest {
+        val runtime = TestScopeRuntime(backgroundScope)
+
+        runtime.start("boot")
+        runtime.start("boot")
+        runCurrent()
+
+        assertThat(trace.filter { it == "refresh" || it.startsWith("event:") })
+            .containsExactly("event:BOOT", "refresh").inOrder()
+    }
+
+    @Test
+    fun failingRefreshDoesNotPreventTheStart() = runTest {
+        refresh = { throw IllegalStateException("dpm") }
+        val runtime = TestScopeRuntime(backgroundScope)
+
+        runtime.start("boot")
+        runCurrent()
+
+        assertThat(session.connects).isEqualTo(1)
     }
 
     @Test

@@ -37,6 +37,7 @@ internal class FakeLink(
     var onPublish: (OutboundMessage) -> Unit = {}
     var publishResult: (OutboundMessage) -> Outcome<Unit, MqttError> = { Outcome.Success(Unit) }
     var subscribeResult: Outcome<Unit, MqttError> = Outcome.Success(Unit)
+    var subscribeResultFor: (List<String>) -> Outcome<Unit, MqttError> = { subscribeResult }
 
     override suspend fun connect(): Outcome<String, MqttError> {
         trace += "connect:$connId"
@@ -46,7 +47,7 @@ internal class FakeLink(
     override suspend fun subscribe(topics: List<String>): Outcome<Unit, MqttError> {
         trace += "subscribe:${topics.joinToString(",")}"
         subscriptions += topics
-        return subscribeResult
+        return subscribeResultFor(topics)
     }
 
     override suspend fun publish(message: OutboundMessage): Outcome<Unit, MqttError> {

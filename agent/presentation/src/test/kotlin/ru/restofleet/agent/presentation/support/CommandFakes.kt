@@ -56,6 +56,16 @@ class CommandPorts(
             return Outcome.Success(Unit)
         }
 
+        override suspend fun stopLockTask(): Outcome<Unit, DomainError> {
+            hit("unlock")
+            return Outcome.Success(Unit)
+        }
+
+        override suspend fun setLockTaskPackages(allowed: List<String>): Outcome<Unit, DomainError> {
+            hit("allow:${allowed.joinToString(",")}")
+            return Outcome.Success(Unit)
+        }
+
         override suspend fun grantSelfPermissions(): Map<String, Boolean> {
             hit("grant")
             return grants

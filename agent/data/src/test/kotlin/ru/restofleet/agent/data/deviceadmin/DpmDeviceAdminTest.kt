@@ -445,6 +445,7 @@ class DpmDeviceAdminTest {
     @Test
     fun lockTaskWhitelistsSelfAndTargetThenStarts() = blocking {
         owner(true)
+        every { dpm.getLockTaskPackages(admin) } returns emptyArray()
         val target = Intent(Intent.ACTION_VIEW)
         val packages = slot<Array<String>>()
         every { lockTask.target("com.android.chrome", "https://x.test/") } returns Outcome.Success(target)
@@ -465,6 +466,7 @@ class DpmDeviceAdminTest {
         val target = Intent(Intent.ACTION_VIEW)
         val failure = Outcome.Failure(DeviceAdminError.Unsupported("activity_not_found"))
         every { lockTask.target("p.q", null) } returns Outcome.Success(target)
+        every { dpm.getLockTaskPackages(admin) } returns emptyArray()
         every { dpm.setLockTaskPackages(admin, any()) } returns Unit
         every { lockTask.start(target, "p.q", null) } returns failure
         assertThat(sut().startLockTask("p.q", null)).isEqualTo(failure)
@@ -474,6 +476,7 @@ class DpmDeviceAdminTest {
     fun lockTaskAfterLosingTheRoleIsNotDeviceOwner() = blocking {
         owner(true)
         every { lockTask.target("p.q", null) } returns Outcome.Success(Intent())
+        every { dpm.getLockTaskPackages(admin) } returns emptyArray()
         every { dpm.setLockTaskPackages(admin, any()) } throws SecurityException("not owner")
         assertThat(sut().startLockTask("p.q", null)).isEqualTo(Outcome.Failure(DeviceAdminError.NotDeviceOwner))
     }
@@ -493,6 +496,65 @@ class DpmDeviceAdminTest {
         }
         assertThat(started).isEqualTo(0)
         verify(exactly = 0) { dpm.setLockTaskPackages(any(), any()) }
+    }
+
+    @Test
+    fun lockTaskKeepsTheAllowlistFromDesiredAndAddsTarget() = blocking {
+        owner(true)
+        val target = Intent(Intent.ACTION_VIEW)
+        val packages = slot<Array<String>>()
+        every { dpm.getLockTaskPackages(admin) } returns arrayOf(self, "com.android.settings")
+        every { lockTask.target("com.android.chrome", null) } returns Outcome.Success(target)
+        every { dpm.setLockTaskPackages(admin, capture(packages)) } returns Unit
+        every { lockTask.start(target, "com.android.chrome", null) } returns Outcome.Success(Unit)
+
+        sut().startLockTask("com.android.chrome", null)
+
+        assertThat(packages.captured.toList()).containsExactly(self, "com.android.settings", "com.android.chrome")
+            .inOrder()
+    }
+
+    @Test
+    fun allowlistIsSetWithSelfFirstAndWithoutDuplicates() = blocking {
+        owner(true)
+        val packages = slot<Array<String>>()
+        every { dpm.setLockTaskPackages(admin, capture(packages)) } returns Unit
+
+        assertThat(sut().setLockTaskPackages(listOf("com.android.chrome", self, "com.android.chrome")))
+            .isEqualTo(Outcome.Success(Unit))
+        assertThat(packages.captured.toList()).containsExactly(self, "com.android.chrome").inOrder()
+    }
+
+    @Test
+    fun allowlistWithoutDeviceOwnerOrAfterLosingTheRoleIsRefused() = blocking {
+        owner(false)
+        assertThat(sut().setLockTaskPackages(listOf("a.b"))).isEqualTo(Outcome.Failure(DeviceAdminError.NotDeviceOwner))
+        verify(exactly = 0) { dpm.setLockTaskPackages(any(), any()) }
+
+        owner(true)
+        every { dpm.setLockTaskPackages(admin, any()) } throws SecurityException("lost")
+        assertThat(sut().setLockTaskPackages(listOf("a.b"))).isEqualTo(Outcome.Failure(DeviceAdminError.NotDeviceOwner))
+    }
+
+    @Test
+    fun unlockClearsTheAllowlistSoTheSystemLeavesLockTaskThenRestoresIt() = blocking {
+        owner(true)
+        val sets = mutableListOf<List<String>>()
+        every { dpm.getLockTaskPackages(admin) } returns arrayOf(self, "com.android.chrome")
+        every { dpm.setLockTaskPackages(admin, any()) } answers { sets += secondArg<Array<String>>().toList() }
+
+        assertThat(sut().stopLockTask()).isEqualTo(Outcome.Success(Unit))
+        assertThat(sets).containsExactly(emptyList<String>(), listOf(self, "com.android.chrome")).inOrder()
+    }
+
+    @Test
+    fun unlockWithoutDeviceOwnerOrAfterLosingTheRoleIsRefused() = blocking {
+        owner(false)
+        assertThat(sut().stopLockTask()).isEqualTo(Outcome.Failure(DeviceAdminError.NotDeviceOwner))
+
+        owner(true)
+        every { dpm.getLockTaskPackages(admin) } throws SecurityException("lost")
+        assertThat(sut().stopLockTask()).isEqualTo(Outcome.Failure(DeviceAdminError.NotDeviceOwner))
     }
 
     // ---------- permissions ----------

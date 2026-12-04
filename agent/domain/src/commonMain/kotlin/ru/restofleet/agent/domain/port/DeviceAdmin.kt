@@ -22,6 +22,18 @@ interface DeviceAdmin {
     suspend fun installApk(pkg: String, url: String, sha256: String): Outcome<Map<String, String>, DomainError>
     suspend fun startLockTask(pkg: String, url: String?): Outcome<Unit, DomainError>
 
+    /**
+     * Выход из киоска (`unlock_task`, реш. 625): устройство выходит из lock task. Не в киоске — `Success` (нечего
+     * делать). `Failure` — нет роли Device Owner или система отказала.
+     */
+    suspend fun stopLockTask(): Outcome<Unit, DomainError>
+
+    /**
+     * Allowlist lock task (`desired.allowedApps`, AG-52): [allowed] плюс пакет самого агента. `Failure` — нет роли
+     * Device Owner.
+     */
+    suspend fun setLockTaskPackages(allowed: List<String>): Outcome<Unit, DomainError>
+
     /** Самовыдача разрешений (DO); ключ — имя разрешения, значение — выдано ли. */
     suspend fun grantSelfPermissions(): Map<String, Boolean>
 }
