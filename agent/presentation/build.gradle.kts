@@ -40,6 +40,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     // BackHandler навигации агента (Lab → мастер/статус)
     implementation(libs.androidx.activity.compose)
+    // Экран сканирования QR провижининга (ДМ11, реш. 624)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit4)
@@ -73,7 +77,7 @@ kover {
                         "*.common.ObserveEffectsKt*", "*.common.BadgeMarkKt*", "*ComposableSingletons*",
                         "*.common.StringSpecTextKt*",
                         "*.setup.SetupScreenKt*", "*.setup.SetupContainerKt*",
-                        "*.setup.view.section.PermissionsSectionKt*",
+                        "*.setup.view.section.PermissionsSectionKt*", "*.setup.scan.QrScannerKt*",
                         "*.status.StatusScreenKt*", "*.status.StatusContainerKt*",
                         "*.status.view.section.ProbesSectionKt*",
                         "*.root.RootContainerKt*",

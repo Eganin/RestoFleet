@@ -31,6 +31,10 @@ class SetupUiStateMapperTest {
             ProvisionError.InvalidResponse to StringSpec(R.string.setup_error_invalid_response),
             ProvisionError.StorageFailed to StringSpec(R.string.setup_error_storage),
             ProvisionError.Failed("X") to StringSpec(R.string.setup_error_failed, listOf("X")),
+            ProvisionError.InvalidQr("invalid_qr") to StringSpec(R.string.setup_error_invalid_qr),
+            ProvisionError.InvalidQr("api_not_https") to StringSpec(R.string.setup_error_qr_not_https),
+            ProvisionError.InvalidQr("invalid_code") to StringSpec(R.string.setup_error_qr_code),
+            ProvisionError.InvalidQr("unsupported_version") to StringSpec(R.string.setup_error_qr_version),
         )
         cases.forEach { (error, text) -> assertWithMessage(error.code).that(error.toStringSpec()).isEqualTo(text) }
     }

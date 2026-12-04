@@ -75,12 +75,14 @@ internal class MqttBrokerSession(
     private val log: (String) -> Unit = {},
     /** Есть ли сеть сейчас (`NetworkChangeObserver`); холодный поток собирается на время работы цикла. */
     private val networkAvailable: () -> Flow<Boolean> = { emptyFlow() },
+    /** Клиентский ключ для mTLS-листенера (ДМ11.2); `null` — только пароль. */
+    clientKeys: ClientKeyMaterial? = null,
 ) : BrokerSession, MessagePublisher {
     private val _status = MutableStateFlow(SessionStatus(SessionState.DISCONNECTED))
     private val _state = MutableStateFlow(SessionState.DISCONNECTED)
     private val _epoch = MutableStateFlow(0)
     private val incomingRouter = IncomingRouter(log)
-    private val prerequisites = SessionPrerequisites(credentials, caSource, log)
+    private val prerequisites = SessionPrerequisites(credentials, caSource, log, clientKeys)
     private val returns = NetworkReturns()
     private val waits = ReconnectWaits(changes, returns)
 
@@ -153,7 +155,10 @@ internal class MqttBrokerSession(
         val loaded = prerequisites.settings()
         val settings = (loaded as? Outcome.Success)?.value
         val trust = settings?.let { prerequisites.trust() }
-        if (settings != null && trust is Outcome.Success) return attempt(settings, trust.value, seen, pauses)
+        if (settings != null && trust is Outcome.Success) {
+            val (effective, keys) = prerequisites.listener(settings, clock.nowMillis())
+            return attempt(effective, trust.value, keys, seen, pauses)
+        }
         val error = (loaded as? Outcome.Failure)?.error ?: (trust as Outcome.Failure).error
         publishStatus(SessionState.DISCONNECTED, error, settings?.let(::endpointOf))
         waits.pauseAfter(error, seen, pauses)
@@ -162,11 +167,12 @@ internal class MqttBrokerSession(
     private suspend fun attempt(
         settings: BrokerSettings,
         trust: javax.net.ssl.TrustManagerFactory,
+        keys: javax.net.ssl.KeyManagerFactory?,
         seen: Long,
         pauses: ReconnectPauses,
     ) {
         publishStatus(SessionState.CONNECTING, endpoint = endpointOf(settings))
-        val link = linkFactory.create(settings, trust, ConnectionConfigs(settings, ids, clock))
+        val link = linkFactory.create(settings, trust, keys, ConnectionConfigs(settings, ids, clock))
         when (val first = link.connect()) {
             is Outcome.Failure -> {
                 link.closeQuietly(log)
@@ -308,7 +314,8 @@ internal class MqttBrokerSession(
     }
 }
 
-private fun endpointOf(s: BrokerSettings) = "${s.host}:${s.port}"
+/** Адрес, к которому идёт подключение: mTLS-листенер, если он выбран, иначе парольный. */
+private fun endpointOf(s: BrokerSettings) = s.mtls?.let { "${it.host}:${it.port}" } ?: "${s.host}:${s.port}"
 
 /** Изоляция итерации цикла (решение 175): `null` — без сбоя; в причину попадает только класс исключения. */
 @Suppress("TooGenericExceptionCaught", "SwallowedException") // изоляция итерации (канон 78)

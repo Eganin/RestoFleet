@@ -51,6 +51,8 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.android)
+    // QR провижининга: разбор кадра камеры (ДМ11, реш. 624)
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit4)
     testImplementation(libs.truth)
@@ -61,6 +63,8 @@ dependencies {
     testImplementation(libs.turbine)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.okhttp.tls)
+    // Только тесты: разбор CSR, собранного вручную (реш. 616: BouncyCastle в рантайме агента не тянется)
+    testImplementation(libs.bouncycastle.bcpkix)
 }
 
 kover {

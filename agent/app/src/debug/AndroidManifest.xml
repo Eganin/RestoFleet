@@ -27,6 +27,8 @@
                 <action android:name="ru.restofleet.agent.DEV_CONFIG" />
                 <!-- Регистрация по одноразовому коду (код + baseUrl), как в мастере: автоматизация S1 (план 3.5) -->
                 <action android:name="ru.restofleet.agent.DEV_PROVISION" />
+                <!-- Регистрация по строке QR (ДМ11.1): камера эмулятора не видит экран консоли (реш. 624) -->
+                <action android:name="ru.restofleet.agent.DEV_PROVISION_QR" />
             </intent-filter>
         </receiver>
     </application>

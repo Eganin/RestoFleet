@@ -18,4 +18,5 @@ data class SetupUiState(
     val error: StringSpec?,
     val result: List<InfoRow>,
     val labAvailable: Boolean,
+    val scanning: Boolean,
 )

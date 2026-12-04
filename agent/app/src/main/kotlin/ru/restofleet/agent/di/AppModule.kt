@@ -77,7 +77,12 @@ val appModule: Module = module {
     single<CaSource> { StandCaSource(androidContext()) }
     // Провижининг по коду (план 3.5): debug доверяет только CA стенда (как MQTT), release — системному хранилищу
     single<ProvisioningTrust> {
-        if (BuildConfig.DEBUG) ProvisioningTrust.PinnedStandCa(get()) else ProvisioningTrust.System
+        // staging (замеры на локальном стенде) доверяет CA флота = CA стенда, как debug (реш. 706)
+        if (BuildConfig.DEBUG || BuildConfig.PIN_PROVISIONING_TO_FLEET_CA) {
+            ProvisioningTrust.PinnedStandCa(get())
+        } else {
+            ProvisioningTrust.System
+        }
     }
     single<CoroutineDispatcher>(AGENT_DISPATCHER) { Dispatchers.IO }
     single { WorkManager.getInstance(androidContext()) }
@@ -126,6 +131,7 @@ val appModule: Module = module {
             router = params.get<ISetupRouter>(),
             labAvailable = getOrNull<LabScreen>() != null,
             io = get(AGENT_DISPATCHER),
+            provisionFromQr = get(),
         )
     }
     factory { params ->

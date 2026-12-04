@@ -75,6 +75,11 @@ sealed interface ProvisionError : DomainError {
         override val code: String = "storage_failed"
     }
 
+    /** QR провижининга не разобран (FR-AG-11): [reason] — код разбора (`invalid_qr`, `api_not_https`…). */
+    data class InvalidQr(val reason: String) : ProvisionError {
+        override val code: String = reason
+    }
+
     /** Непредвиденный сбой клиента; в коде — только класс исключения. */
     data class Failed(val cause: String) : ProvisionError {
         override val code: String = "failed"

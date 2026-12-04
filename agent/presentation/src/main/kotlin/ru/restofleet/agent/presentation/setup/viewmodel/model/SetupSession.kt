@@ -22,6 +22,8 @@ data class SetupSession(
     val error: ProvisionError? = null,
     val registration: Registration? = null,
     val labAvailable: Boolean = false,
+    /** Открыт экран сканирования QR (FR-AG-11). */
+    val scanning: Boolean = false,
 ) : MviState
 
 /** Стенд с точки зрения эмулятора: nginx `apk-host` проксирует `/api/` на бэкенд (реш. 211, контракт K2). */

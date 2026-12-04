@@ -29,6 +29,7 @@ class SetupUiStateMapper {
         error = session.error?.toStringSpec(),
         result = session.registration?.toRows().orEmpty(),
         labAvailable = session.labAvailable,
+        scanning = session.scanning,
     )
 }
 
@@ -52,4 +53,17 @@ internal fun ProvisionError.toStringSpec(): StringSpec = when (this) {
     ProvisionError.InvalidResponse -> StringSpec(R.string.setup_error_invalid_response)
     ProvisionError.StorageFailed -> StringSpec(R.string.setup_error_storage)
     is ProvisionError.Failed -> StringSpec(R.string.setup_error_failed, listOf(cause))
+    is ProvisionError.InvalidQr -> StringSpec(
+        when (reason) {
+            QR_API_NOT_HTTPS -> R.string.setup_error_qr_not_https
+            QR_INVALID_CODE -> R.string.setup_error_qr_code
+            QR_UNSUPPORTED_VERSION -> R.string.setup_error_qr_version
+            else -> R.string.setup_error_invalid_qr
+        },
+    )
 }
+
+/** Коды разбора QR (`ProvisioningQr` протокола; presentation протокол не импортирует). */
+private const val QR_API_NOT_HTTPS = "api_not_https"
+private const val QR_INVALID_CODE = "invalid_code"
+private const val QR_UNSUPPORTED_VERSION = "unsupported_version"

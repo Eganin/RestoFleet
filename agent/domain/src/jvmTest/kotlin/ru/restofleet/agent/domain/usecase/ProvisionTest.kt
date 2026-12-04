@@ -32,7 +32,7 @@ class ProvisionTest {
     )
     private val calls = mutableListOf<Pair<String, String>>()
     private var answer: Outcome<ProvisionedDevice, ProvisionError> = Outcome.Success(device)
-    private val api = ProvisioningApi { url, code ->
+    private val api = ProvisioningApi { url, code, _ ->
         calls += url to code
         answer
     }
@@ -72,7 +72,10 @@ class ProvisionTest {
         val outcome = sut("https://10.0.2.2:8443", "ABCD-EFGH")
 
         assertThat(saved.single()).isEqualTo(
-            BrokerSettings("10.0.2.2", 8883, device.deviceId, "s3cr3t", DeviceRole.KITCHEN, "r-1"),
+            BrokerSettings(
+                "10.0.2.2", 8883, device.deviceId, "s3cr3t", DeviceRole.KITCHEN, "r-1",
+                apiBaseUrl = "https://10.0.2.2:8443",
+            ),
         )
         assertThat(outcome).isEqualTo(
             Outcome.Success(Registration(device.deviceId, DeviceRole.KITCHEN, "r-1", "10.0.2.2", 8883)),
@@ -124,7 +127,7 @@ class ProvisionTest {
 
     @Test
     fun throwingApiBecomesFailedWithClassOnly() = runTest {
-        val broken = Provision({ _, _ -> throw IllegalStateException("code=ABCD") }, store, reset)
+        val broken = Provision({ _, _, _ -> throw IllegalStateException("code=ABCD") }, store, reset)
 
         assertThat(broken("https://h", "ABCD"))
             .isEqualTo(Outcome.Failure(ProvisionError.Failed("IllegalStateException")))

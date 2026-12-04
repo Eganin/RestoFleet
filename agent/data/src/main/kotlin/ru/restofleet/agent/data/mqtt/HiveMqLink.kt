@@ -19,6 +19,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import ru.restofleet.agent.domain.port.BrokerSettings
 import ru.restofleet.shared.kernel.Outcome
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.TrustManagerFactory
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -36,6 +37,7 @@ import kotlin.coroutines.cancellation.CancellationException
 internal class HiveMqLink(
     private val settings: BrokerSettings,
     trust: TrustManagerFactory,
+    keys: KeyManagerFactory?,
     private val configs: ConnectionConfigs,
     private val log: (String) -> Unit,
 ) : MqttLink {
@@ -60,6 +62,8 @@ internal class HiveMqLink(
         .sslConfig(
             MqttClientSslConfig.builder()
                 .trustManagerFactory(trust)
+                // mTLS-листенер (ДМ11.2): ключ из AndroidKeyStore, цепочка из учётки; пароль DynSec — как обычно
+                .apply { keys?.let { keyManagerFactory(it) } }
                 .hostnameVerifier(SanHostnameVerifier)
                 .build(),
         )

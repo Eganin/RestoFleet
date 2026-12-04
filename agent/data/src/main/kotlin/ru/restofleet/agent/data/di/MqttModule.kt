@@ -27,6 +27,7 @@ import ru.restofleet.agent.data.mqtt.SessionSupervisor
 import ru.restofleet.agent.data.mqtt.StatusPayloads
 import ru.restofleet.agent.data.mqtt.sessionScope
 import ru.restofleet.agent.data.lifecycle.TELEMETRY_INTERVAL_MS
+import ru.restofleet.agent.data.mtls.KeystoreClientKey
 import ru.restofleet.agent.data.probes.ProbeLoop
 import ru.restofleet.agent.data.schedule.JavaTimeLocalTimeSource
 import ru.restofleet.agent.data.shadow.AppliedTelemetryInterval
@@ -107,8 +108,8 @@ val mqttModule: Module = module {
             credentials = get(),
             caSource = get(),
             changes = get(),
-            linkFactory = MqttLinkFactory { settings, trust, configs ->
-                HiveMqLink(settings, trust, configs) { Log.i(TAG, it) }
+            linkFactory = MqttLinkFactory { settings, trust, keys, configs ->
+                HiveMqLink(settings, trust, keys, configs) { Log.i(TAG, it) }
             },
             ids = IdGenerator { "k-" + UuidIdGenerator().newId().take(CONN_ID_LENGTH) },
             clock = get(),
@@ -117,6 +118,8 @@ val mqttModule: Module = module {
             log = { Log.i(TAG, it) },
             // V-4: возврат сети прерывает паузу переподключения
             networkAvailable = { get<NetworkChangeObserver>().changes().map { it.type != NetworkType.NONE } },
+            // mTLS-листенер (ДМ11.2): ключ слота и цепочка из учётки
+            clientKeys = { alias, chain -> get<KeystoreClientKey>().keyManagerFactory(alias, chain) },
         )
     }
     single<BrokerSession> { get<MqttBrokerSession>() }
