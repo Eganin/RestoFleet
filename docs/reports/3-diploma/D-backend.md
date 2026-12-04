@@ -15,6 +15,8 @@
 
 - 05.12 — ДМ2 2.1–2.4 закоммичены (`a0cbed8`). 2.5 аудит: domain `audit/` (`AuditActor`, `AuditRecord`, `AuditTrail` — запись в транзакции изменения, `ListAudit`), запись в создании и правке ресторана (diff полей), `desired`, командах, тревогах, инцидентах, выпуске кодов (без кода), выводе устройства, входе (успех и отказ — отдельной транзакцией), выходе; `ExposedAuditRepository`, `GET /audit`. Гейт rc=0 → коммит.
 
+- 05.12 — аудит закоммичен (`45edb9d`). 2.6–2.8: подтверждение опасных команд (`CommandConfirmations`, 428 → `X-RF-Confirm`, 412), групповые команды (`SendGroupCommand`, `GetGroupCommand`, broadcast-публикация, `group_commands`), `test-backend.sh` — роли, 428/412, аудит (`bash -n`; прогон — ДМ15/ДМ17, реш. 646). Rulings 647–649. Гейт rc=0 → коммит; ДМ2 закрыта.
+
 **Последний зелёный коммит:** ДМ1 `feat(contract): diploma DTO, MQTT extensions, shadow merge and work schedule`. **Текущий шаг:** ДМ1 закрыта. **Дальше:** ДМ2. **Известные проблемы:** `console/feature/alerts/alerts-data` `AlertsRepositoryTest` «lists load three states in parallel» нестабилен (порядок параллельных запросов; при повторе зелёный) — для B. Тест агента `CommandMapperTest` исключает `unlock_task` до ДМ10 (C снимает, реш. 641).
 
 ## Изменения контракта
@@ -22,6 +24,28 @@
 После коммита ДМ1 контракт меняет только A через Ruling (реш. 611). Записи — «дата · что · Ruling · кого касается».
 
 - —
+
+## ДМ2. Роли, доступ, аудит, опасные и групповые команды
+
+Коммиты: `a0cbed8` (роли, права, область наблюдателя, `/me`), `45edb9d` (аудит), коммит 2.6–2.8 (подтверждение, групповые команды, стенд).
+
+| Что | Где |
+|---|---|
+| Роли и права: `Role`, `Permission` (= `PermissionCodes`), таблица `AccessPolicy`, `Principal`, `RestaurantScope`; `ResolvePrincipal` (рестораны наблюдателя, кэш 30 с), `CheckDeviceAccess` (чужое — 404) | `server/domain/.../access/` |
+| Права на маршрутах: `permitted(Permission)` (узел `PermissionSelector`), 403 `forbidden`, JWT всех ролей; область наблюдателя — фильтры списков устройств и тревог, сводка, инциденты (чужие рестораны вырезаются), рестораны, команды, WS (события, подписки, сводка по области) | `server/api/.../access/`, маршруты |
+| Закрытие WS при выходе и `revokeAll` — `RealtimeEvent.SessionsRevoked` → 4401 `session_revoked` (RV-15) | `Logout`, `RefreshSession`, `RealtimeHub` |
+| V5: `CHECK` ролей, `user_restaurants`, `audit_log`, `command_confirmations`, `group_commands`, `commands.group_id`, `cmd_id` 160 | `server/data/.../V5__access_audit.sql` |
+| Пользователи: `UpsertUser(login, password, role, restaurantCodes)`, seed (`support` → support, `observer` — MSK-01/02), CLI `user` | domain, `server:app`, `deploy/seed/users.yaml`, `prepare-stand.sh` |
+| Аудит: `AuditTrail` в транзакции изменения, `ListAudit`, `GET /audit` | `server/domain/.../audit/` |
+| Опасные команды: `CommandConfirmations` (428 → `X-RF-Confirm`, 412) | `server/domain/.../command/Confirmations.kt` |
+| Групповые команды: `SendGroupCommand`, `GetGroupCommand`, публикация broadcast, `ExposedGroupCommandRepository` | `server/domain/.../command/`, `HiveMqPublisher` |
+| Стенд: `test-backend.sh` — `/me` трёх ролей, наблюдатель 403/404, support → 403 на `reboot`, admin 428 → 201 → 412, аудит | `deploy/test-backend.sh` (`bash -n`; прогон — ДМ15, реш. 646) |
+
+**Тесты:** `AccessPolicyTest` (22 права × 3 роли), `AccessUseCasesTest`, `EndpointAccessMatrixTest` (все 39 маршрутов: таблица = маршруты Ktor с их правом; каждая роль × маршрут → 403 ровно там, где запрещает политика; без токена 401; обязательные строки плана), `RealtimeScopeTest`, `AuditTrailTest` (табличный «действие → запись», откат, секреты), `AuditRouteTest`, `DangerousAndGroupCommandsTest` (токен: чужой пользователь, другая цель, тип, параметры, неизвестный, истёкший, повтор), `ConfirmationAndGroupRoutesTest`, Testcontainers: роли (`CHECK`), `user_restaurants`, `audit_log`, `group_commands`, подтверждения, длинный `cmdId`.
+
+**Метрики:** гейт rc=0; 2 400 тестов, 0 упавших; покрытие строк проекта 96,69 %; `server/domain` `access`, `audit`, `command/usecase` — 100 %, `command` — 97,5 %.
+
+**Отклонения:** доставка broadcast двум устройствам ресторана (Testcontainers) — в ДМ3 вместе с DynSec-ролями ресторанов (план 2.7 это допускает); проверки стенда не прогонялись (реш. 646).
 
 ## ДМ1. Контракт, спайк mTLS, зависимости
 

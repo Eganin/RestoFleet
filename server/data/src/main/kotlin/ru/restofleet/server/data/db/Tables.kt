@@ -248,3 +248,24 @@ internal object AuditLogTable : Table("audit_log") {
     val details = json("details")
     override val primaryKey = PrimaryKey(id)
 }
+
+internal object CommandConfirmationsTable : Table("command_confirmations") {
+    val tokenHash = varchar("token_hash", 64)
+    val userId = javaUUID("user_id")
+    val target = varchar("target", 128)
+    val payloadHash = varchar("payload_hash", 64)
+    val expiresAt = timestampWithTimeZone("expires_at")
+    val usedAt = timestampWithTimeZone("used_at").nullable()
+    override val primaryKey = PrimaryKey(tokenHash)
+}
+
+internal object GroupCommandsTable : Table("group_commands") {
+    val id = varchar("id", 64)
+    val restaurantId = javaUUID("restaurant_id")
+    val type = varchar("type", 64)
+    val params = json("params")
+    val roles = array<String>("roles")
+    val createdBy = varchar("created_by", 64)
+    val createdAt = timestampWithTimeZone("created_at")
+    override val primaryKey = PrimaryKey(id)
+}

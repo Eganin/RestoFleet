@@ -50,6 +50,10 @@ fun ServerError.toApiException(): ApiException = when (this) {
         ApiException(HttpStatusCode.Conflict, ApiErrorDto(code, "provisioning code is already used"))
     is ServerError.DeviceDecommissioned ->
         ApiException(HttpStatusCode.Gone, ApiErrorDto(code, "device is decommissioned"))
+    is ServerError.ConfirmationRequired ->
+        ApiException(HttpStatusCode.PreconditionRequired, ApiErrorDto(code, "confirmation required: $summary"))
+    is ServerError.ConfirmationInvalid ->
+        ApiException(HttpStatusCode.PreconditionFailed, ApiErrorDto(code, "confirmation is not valid", reason = reason))
     is ServerError.BrokerUnavailable ->
         ApiException(HttpStatusCode.ServiceUnavailable, ApiErrorDto(code, "broker unavailable: $operation"))
 }

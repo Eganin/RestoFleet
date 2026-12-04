@@ -2,6 +2,8 @@ package ru.restofleet.server.domain.fake
 
 import ru.restofleet.server.domain.alert.Alert
 import ru.restofleet.server.domain.audit.AuditRecord
+import ru.restofleet.server.domain.command.CommandConfirmation
+import ru.restofleet.server.domain.command.GroupCommand
 import ru.restofleet.server.domain.alert.Condition
 import ru.restofleet.server.domain.alert.ConditionKey
 import ru.restofleet.server.domain.auth.RefreshToken
@@ -44,6 +46,8 @@ data class DbState(
     val history: Map<Long, List<RestaurantStats>> = emptyMap(),
     val userRestaurants: Map<String, Set<RestaurantId>> = emptyMap(),
     val audit: List<AuditRecord> = emptyList(),
+    val groups: Map<String, GroupCommand> = emptyMap(),
+    val confirmations: Map<String, CommandConfirmation> = emptyMap(),
 )
 
 /**

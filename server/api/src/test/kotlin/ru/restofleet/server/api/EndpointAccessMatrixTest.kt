@@ -81,6 +81,8 @@ class EndpointAccessMatrixTest {
         "POST /api/v1/devices/{id}/commands" to Access.Needs(COMMAND_SEND),
         "GET /api/v1/devices/{id}/commands" to Access.Needs(DEVICE_READ),
         "GET /api/v1/commands/{cmdId}" to Access.Needs(DEVICE_READ),
+        "POST /api/v1/restaurants/{id}/commands" to Access.Needs(Permission.COMMAND_GROUP),
+        "GET /api/v1/group-commands/{id}" to Access.Needs(Permission.COMMAND_GROUP),
         "POST /api/v1/provisioning/tokens" to Access.Needs(PROVISIONING_ISSUE),
         "POST /api/v1/provisioning/tokens:batch" to Access.Needs(PROVISIONING_ISSUE),
         "GET /api/v1/alerts" to Access.Needs(ALERT_READ),

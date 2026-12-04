@@ -1,5 +1,10 @@
 package ru.restofleet.server.domain.fake
 
+import ru.restofleet.server.domain.command.CommandConfirmation
+import ru.restofleet.server.domain.command.ConfirmationRepository
+import ru.restofleet.server.domain.command.GroupCommand
+import ru.restofleet.server.domain.command.GroupCommandRepository
+
 import ru.restofleet.server.domain.audit.AuditFilter
 import ru.restofleet.server.domain.audit.AuditRecord
 import ru.restofleet.server.domain.audit.AuditRepository
@@ -370,6 +375,9 @@ class FakeCommandRepository(private val db: InMemoryDb) : CommandRepository {
         }
         return queued.map { it.copy(status = CommandStatus.DELIVERED, deliveredAt = now).also { c -> insert(c) } }
     }
+
+    override suspend fun listByGroup(groupId: String): List<Command> =
+        db.read { s -> s.commands.values.filter { it.groupId == groupId }.sortedBy { it.cmdId } }
 }
 
 class FakeUserRepository(private val db: InMemoryDb) : UserRepository {
@@ -453,5 +461,23 @@ class FakeAuditRepository(private val db: InMemoryDb) : AuditRepository {
             .filter { filter.objectId == null || it.objectId == filter.objectId }
             .sortedWith(compareByDescending<AuditRecord> { it.ts }.thenByDescending { it.id })
             .drop(page.offset.toInt()).take(page.limit)
+    }
+}
+
+class FakeGroupCommandRepository(private val db: InMemoryDb) : GroupCommandRepository {
+    override suspend fun insert(group: GroupCommand) = db.update { it.copy(groups = it.groups + (group.id to group)) }
+
+    override suspend fun find(id: String): GroupCommand? = db.read { it.groups[id] }
+}
+
+class FakeConfirmationRepository(private val db: InMemoryDb) : ConfirmationRepository {
+    override suspend fun insert(confirmation: CommandConfirmation) =
+        db.update { it.copy(confirmations = it.confirmations + (confirmation.tokenHash to confirmation)) }
+
+    override suspend fun findForUpdate(tokenHash: String): CommandConfirmation? =
+        db.read { it.confirmations[tokenHash] }
+
+    override suspend fun markUsed(tokenHash: String, at: Long) = db.update { s ->
+        s.copy(confirmations = s.confirmations + (tokenHash to s.confirmations.getValue(tokenHash).copy(usedAt = at)))
     }
 }

@@ -755,7 +755,6 @@ paths:
     post:
       tags: [commands]
       summary: Групповая команда устройствам ресторана (FR-BE-42, реш. 614; опасная — admin и подтверждение)
-      x-planned: true
       requestBody:
         required: true
         content:
@@ -781,7 +780,6 @@ paths:
     get:
       tags: [commands]
       summary: Групповая команда и счётчики статусов
-      x-planned: true
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:

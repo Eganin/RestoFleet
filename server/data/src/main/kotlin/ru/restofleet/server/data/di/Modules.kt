@@ -1,5 +1,12 @@
 package ru.restofleet.server.data.di
 
+import ru.restofleet.server.domain.command.usecase.GetGroupCommand
+import ru.restofleet.server.domain.command.usecase.SendGroupCommand
+import ru.restofleet.server.domain.command.CommandConfirmations
+import ru.restofleet.server.domain.command.ConfirmationRepository
+import ru.restofleet.server.domain.command.GroupCommandRepository
+import ru.restofleet.server.data.db.ExposedConfirmationRepository
+import ru.restofleet.server.data.db.ExposedGroupCommandRepository
 import ru.restofleet.server.data.db.ExposedAuditRepository
 import ru.restofleet.server.domain.audit.AuditRepository
 import ru.restofleet.server.domain.audit.AuditTrail
@@ -168,6 +175,9 @@ val domainModule = module {
     factoryOf(::CheckDeviceAccess)
     singleOf(::AuditTrail)
     factoryOf(::ListAudit)
+    factoryOf(::CommandConfirmations)
+    factoryOf(::SendGroupCommand)
+    factoryOf(::GetGroupCommand)
     singleOf(::SessionIssuer)
     factoryOf(::AlertProcessor)
     factoryOf(::ListAlerts)
@@ -207,6 +217,8 @@ val dataModule = module {
     singleOf(::ExposedUserRepository) { bind<UserRepository>() }
     singleOf(::ExposedUserRestaurantRepository) { bind<UserRestaurantRepository>() }
     singleOf(::ExposedAuditRepository) { bind<AuditRepository>() }
+    singleOf(::ExposedGroupCommandRepository) { bind<GroupCommandRepository>() }
+    singleOf(::ExposedConfirmationRepository) { bind<ConfirmationRepository>() }
     singleOf(::ExposedRefreshTokenRepository) { bind<RefreshTokenRepository>() }
     singleOf(::ExposedAlertRepository) { bind<AlertRepository>() }
     singleOf(::ExposedAlertConditionRepository) { bind<AlertConditionRepository>() }

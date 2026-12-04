@@ -52,7 +52,7 @@ class ApiTestKit(
     val restaurants = RestaurantUseCases(mockk(), mockk(), mockk(), mockk())
     val devices = DeviceUseCases(mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
     val shadows = ShadowUseCases(mockk(), mockk())
-    val commands = CommandUseCases(mockk(), mockk(), mockk())
+    val commands = CommandUseCases(mockk(), mockk(), mockk(), mockk(), mockk())
     val provisioning = ProvisioningUseCases(mockk(), mockk())
     val poll = PollUseCases(mockk(), mockk(), mockk(), mockk(), mockk())
     val health = mockk<CheckHealth>()

@@ -1,5 +1,6 @@
 package ru.restofleet.server.data.support
 
+import ru.restofleet.server.domain.command.GroupCommand
 import ru.restofleet.server.domain.command.Command
 import ru.restofleet.server.domain.common.ServerError.BrokerUnavailable
 import ru.restofleet.server.domain.device.BrokerAccounts
@@ -33,6 +34,9 @@ class FakeBroker : BrokerAccounts, MessagePublisher {
     override suspend fun clearRetained(id: DeviceId) = result("clear ${id.value}", fail = false)
 
     override suspend fun publishCommand(command: Command) = result("cmd ${command.cmdId}", fail = false)
+
+    override suspend fun publishGroupCommand(group: GroupCommand, expiresAt: Long) =
+        result("group ${group.id}", fail = false)
 }
 
 /** Управляемые часы. */

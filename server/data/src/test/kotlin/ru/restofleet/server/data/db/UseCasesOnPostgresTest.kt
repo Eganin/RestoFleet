@@ -1,5 +1,6 @@
 package ru.restofleet.server.data.db
 
+import ru.restofleet.server.domain.command.CommandConfirmations
 import ru.restofleet.server.domain.audit.AuditTrail
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
@@ -121,7 +122,8 @@ internal class UseCasesOnPostgresTest : PostgresTest() {
     @Test
     fun `command lifecycle on postgres - queued, delivered to a poller once, the rest expires`() {
         val d = givenDevice()
-        val send = SendCommand(devices, commands, broker, audit, TestDatabase.tx, ids, clock)
+        val confirmations = CommandConfirmations(ExposedConfirmationRepository(), secrets, Sha256Digest, audit, clock)
+        val send = SendCommand(devices, commands, broker, audit, confirmations, TestDatabase.tx, ids, clock)
         val poll = PollCommands(devices, commands, TestDatabase.tx, clock)
         val expire = ExpireCommands(commands, TestDatabase.tx, clock)
 

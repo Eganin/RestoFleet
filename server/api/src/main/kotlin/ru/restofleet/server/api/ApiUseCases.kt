@@ -1,5 +1,7 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.domain.command.usecase.GetGroupCommand
+import ru.restofleet.server.domain.command.usecase.SendGroupCommand
 import ru.restofleet.server.domain.audit.usecase.ListAudit
 import ru.restofleet.server.domain.access.usecase.CheckDeviceAccess
 import ru.restofleet.server.domain.access.usecase.ResolvePrincipal
@@ -91,7 +93,13 @@ class DeviceUseCases(
 
 class ShadowUseCases(val get: GetShadow, val update: UpdateDesired)
 
-class CommandUseCases(val send: SendCommand, val get: GetCommand, val history: ListDeviceCommands)
+class CommandUseCases(
+    val send: SendCommand,
+    val get: GetCommand,
+    val history: ListDeviceCommands,
+    val sendGroup: SendGroupCommand,
+    val getGroup: GetGroupCommand,
+)
 
 class IncidentUseCases(val list: ListIncidents, val get: GetIncident, val acknowledge: AcknowledgeIncident)
 

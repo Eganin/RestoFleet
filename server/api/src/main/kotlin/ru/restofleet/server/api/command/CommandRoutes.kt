@@ -1,5 +1,17 @@
 package ru.restofleet.server.api.command
 
+import ru.restofleet.shared.protocol.rest.console.GroupCommandRequestDto
+import ru.restofleet.shared.protocol.rest.console.GroupCommandDto
+import ru.restofleet.shared.protocol.rest.console.ConsolePaths
+import ru.restofleet.shared.protocol.rest.console.CommandConfirmationDto
+import ru.restofleet.shared.kernel.Outcome
+import ru.restofleet.server.domain.restaurant.RestaurantId
+import ru.restofleet.server.domain.device.DeviceRole
+import ru.restofleet.server.domain.command.GroupCommandView
+import ru.restofleet.server.domain.command.GroupCommandRequest
+import ru.restofleet.server.api.http.noStore
+import kotlinx.serialization.KSerializer
+import io.ktor.server.application.ApplicationCall
 import ru.restofleet.server.api.access.actor
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -41,27 +53,22 @@ import ru.restofleet.shared.protocol.rest.console.SendCommandRequestDto
  * при подключении). Отказ брокера — 503, команда остаётся в истории `failed/broker_unavailable` (реш. 238).
  */
 fun Route.commandRoutes(useCases: CommandUseCases, access: AccessUseCases) {
-    permitted(Permission.COMMAND_SEND) { post("/devices/{id}/commands") {
-        val id = call.pathDeviceId()
-        val request = try {
-            RfJson.decodeFromJsonElement(SendCommandRequestDto.serializer(), parseJsonObject(call.receiveText()))
-        } catch (_: SerializationException) {
-            throw ApiException(HttpStatusCode.BadRequest, ApiErrorDto("bad_request", "malformed request body"))
-        }
-        // Опасные команды — только admin (реш. 613); подтверждение `X-RF-Confirm` — ДМ2.6
-        if (request.type in CommandTypes.DANGEROUS && !call.requireUser().can(Permission.COMMAND_SEND_DANGEROUS)) {
-            throw ApiException(
-                HttpStatusCode.Forbidden,
-                ApiErrorDto("forbidden", "permission ${Permission.COMMAND_SEND_DANGEROUS.code} required"),
+    permitted(Permission.COMMAND_SEND) {
+        post("/devices/{id}/commands") {
+            val id = call.pathDeviceId()
+            val request = call.receiveJson(SendCommandRequestDto.serializer())
+            call.requireDangerousPermission(request.type)
+            val result = useCases.send(
+                CommandRequest(id, request.type, ShadowJson.fromJson(request.params), request.ttlSec),
+                call.actor(),
+                call.confirmToken(),
             )
+            if (call.respondConfirmationRequired(result)) return@post
+            val command = result.orThrow()
+            call.response.header(HttpHeaders.Location, "/api/v1/commands/${command.cmdId}")
+            call.respond(HttpStatusCode.Created, command.toDto())
         }
-        val command = useCases.send(
-            CommandRequest(id, request.type, ShadowJson.fromJson(request.params), request.ttlSec),
-            call.actor(),
-        ).orThrow()
-        call.response.header(HttpHeaders.Location, "/api/v1/commands/${command.cmdId}")
-        call.respond(HttpStatusCode.Created, command.toDto())
-    } }
+    }
     permitted(Permission.DEVICE_READ) {
         get("/devices/{id}/commands") {
             val history = useCases.history(call.accessibleDevice(access), call.page()).orThrow()
@@ -75,7 +82,73 @@ fun Route.commandRoutes(useCases: CommandUseCases, access: AccessUseCases) {
             call.respond(command.toDto())
         }
     }
+    permitted(Permission.COMMAND_GROUP) {
+        post("/restaurants/{id}/commands") {
+            val restaurantId = RestaurantId(call.pathParam("id"))
+            val request = call.receiveJson(GroupCommandRequestDto.serializer())
+            call.requireDangerousPermission(request.type)
+            val roles = request.roles.orEmpty().map {
+                DeviceRole.fromCode(it) ?: throw ApiException.validation("roles", "unknown")
+            }.toSet()
+            val result = useCases.sendGroup(
+                GroupCommandRequest(
+                    restaurantId, request.type, ShadowJson.fromJson(request.params), roles, request.ttlSec,
+                ),
+                call.actor(),
+                call.confirmToken(),
+            )
+            if (call.respondConfirmationRequired(result)) return@post
+            val group = result.orThrow()
+            call.response.header(HttpHeaders.Location, "/api/v1/group-commands/${group.group.id}")
+            call.respond(HttpStatusCode.Created, group.toDto())
+        }
+        get("/group-commands/{id}") {
+            call.respond(useCases.getGroup(call.pathParam("id")).orThrow().toDto())
+        }
+    }
 }
+
+private suspend fun <T> ApplicationCall.receiveJson(serializer: KSerializer<T>): T = try {
+    RfJson.decodeFromJsonElement(serializer, parseJsonObject(receiveText()))
+} catch (_: SerializationException) {
+    throw ApiException(HttpStatusCode.BadRequest, ApiErrorDto("bad_request", "malformed request body"))
+}
+
+/** Опасные команды — только с правом `command.send_dangerous` (admin, реш. 613). */
+private suspend fun ApplicationCall.requireDangerousPermission(type: String) {
+    if (type in CommandTypes.DANGEROUS && !requireUser().can(Permission.COMMAND_SEND_DANGEROUS)) {
+        throw ApiException(
+            HttpStatusCode.Forbidden,
+            ApiErrorDto("forbidden", "permission ${Permission.COMMAND_SEND_DANGEROUS.code} required"),
+        )
+    }
+}
+
+/** `X-RF-Confirm` (реш. 613); пустой заголовок — как его отсутствие. */
+private fun ApplicationCall.confirmToken(): String? =
+    request.headers[ConsolePaths.CONFIRM_HEADER]?.trim()?.takeIf { it.isNotEmpty() }
+
+/** `428` + `CommandConfirmationDto` вместо ошибки; `true` — ответ отправлен. */
+private suspend fun ApplicationCall.respondConfirmationRequired(result: Outcome<*, ServerError>): Boolean {
+    val required = (result as? Outcome.Failure)?.error as? ServerError.ConfirmationRequired ?: return false
+    noStore()
+    respond(
+        HttpStatusCode.PreconditionRequired,
+        CommandConfirmationDto(required.token, required.expiresAt, required.summary),
+    )
+    return true
+}
+
+internal fun GroupCommandView.toDto() = GroupCommandDto(
+    id = group.id,
+    restaurantId = group.restaurantId.value,
+    type = group.type,
+    roles = group.roles.map { it.code }.sorted(),
+    createdAt = group.createdAt,
+    createdBy = group.createdBy,
+    total = total,
+    counts = counts.mapKeys { it.key.code },
+)
 
 internal fun Command.toDto() = CommandDto(
     cmdId = cmdId,
@@ -89,6 +162,7 @@ internal fun Command.toDto() = CommandDto(
     finishedAt = finishedAt,
     result = result,
     reason = reason,
+    groupId = groupId,
 )
 
 /** Команда в формате `cmd/req` протокола — для `GET /poll/commands` (тот же контракт, что MQTT, реш. 222). */
@@ -97,4 +171,5 @@ internal fun Command.toRequestDto() = CommandRequestDto(
     type = type,
     params = ShadowJson.toJson(params),
     expiresAt = expiresAt,
+    groupId = groupId,
 )
