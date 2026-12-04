@@ -4,6 +4,8 @@ import com.arkivanov.decompose.childContext
 import org.koin.core.scope.Scope
 import ru.restofleet.console.feature.alerts.component.AlertsComponentFactory
 import ru.restofleet.console.feature.alerts.component.AlertsOutput
+import ru.restofleet.console.feature.availability.component.AvailabilityComponentFactory
+import ru.restofleet.console.feature.availability.component.AvailabilityOutput
 import ru.restofleet.console.feature.commands.component.CommandsComponentFactory
 import ru.restofleet.console.feature.commands.component.GroupCommandsComponentFactory
 import ru.restofleet.console.feature.dashboard.component.DashboardComponentFactory
@@ -17,6 +19,9 @@ import ru.restofleet.console.feature.incidents.component.IncidentDetailsComponen
 import ru.restofleet.console.feature.incidents.component.IncidentDetailsOutput
 import ru.restofleet.console.feature.incidents.component.IncidentsComponentFactory
 import ru.restofleet.console.feature.incidents.component.IncidentsOutput
+import ru.restofleet.console.feature.profiles.component.ProfileEditorComponentFactory
+import ru.restofleet.console.feature.profiles.component.ProfilesComponentFactory
+import ru.restofleet.console.feature.profiles.component.ProfilesOutput
 import ru.restofleet.console.feature.provisioning.component.ProvisioningComponentFactory
 import ru.restofleet.console.feature.provisioning.component.ProvisioningOutput
 import ru.restofleet.console.feature.restaurants.component.RestaurantCardComponentFactory
@@ -47,6 +52,9 @@ internal fun Scope.screenFactory(): ScreenFactory {
     val incidents = get<IncidentsComponentFactory>()
     val incidentDetails = get<IncidentDetailsComponentFactory>()
     val provisioning = get<ProvisioningComponentFactory>()
+    val availability = get<AvailabilityComponentFactory>()
+    val profiles = get<ProfilesComponentFactory>()
+    val profileEditors = get<ProfileEditorComponentFactory>()
     return ScreenFactory { context, screen, nav ->
         when (screen) {
             Screen.Dashboard -> dashboard.create(context) { dashboardOutput(it, nav) }
@@ -78,8 +86,9 @@ internal fun Scope.screenFactory(): ScreenFactory {
             Screen.Provisioning -> provisioning.create(context) { if (it == ProvisioningOutput.Back) nav.back() }
             Screen.AlertList -> alerts.create(context) { alertsOutput(it, nav) }
             Screen.IncidentList -> incidents.create(context) { incidentsOutput(it, nav) }
-            Screen.Availability -> PlaceholderComponent("Доступность")
-            Screen.Profiles -> PlaceholderComponent("Профили")
+            Screen.Availability -> availability.create(context) { availabilityOutput(it, nav) }
+            Screen.Profiles -> profiles.create(context) { profilesOutput(it, nav) }
+            is Screen.ProfileEditor -> profileEditors.create(context, screen.scope, screen.ref, screen.title)
             Screen.Rules -> PlaceholderComponent("Правила")
             Screen.Reports -> PlaceholderComponent("Отчёты")
             Screen.Audit -> PlaceholderComponent("Аудит")
@@ -98,6 +107,16 @@ private fun dashboardOutput(output: DashboardOutput, nav: MainNavigator) = when 
 private fun devicesOutput(output: DevicesOutput, nav: MainNavigator) = when (output) {
     is DevicesOutput.OpenDevice -> nav.open(Screen.DeviceDetails(output.deviceId))
     DevicesOutput.OpenProvisioning -> nav.open(Screen.Provisioning)
+}
+
+private fun availabilityOutput(output: AvailabilityOutput, nav: MainNavigator) = when (output) {
+    is AvailabilityOutput.OpenIncident -> nav.open(Screen.IncidentDetails(output.incidentId))
+    is AvailabilityOutput.OpenRestaurantDevices ->
+        nav.open(Screen.Devices(output.restaurantId, output.name, problemsOnly = false))
+}
+
+private fun profilesOutput(output: ProfilesOutput, nav: MainNavigator) = when (output) {
+    is ProfilesOutput.OpenEditor -> nav.open(Screen.ProfileEditor(output.scope, output.ref, output.title))
 }
 
 private fun alertsOutput(output: AlertsOutput, nav: MainNavigator) = when (output) {

@@ -1,5 +1,6 @@
 package ru.restofleet.console.core.common
 
+import java.time.Instant
 import java.time.ZoneId
 
 actual object TimeZones {
@@ -8,4 +9,9 @@ actual object TimeZones {
     actual fun all(): List<String> = ids
 
     actual fun isKnown(id: String): Boolean = id in ids
+
+    actual fun offsetMinutes(epochMs: Long): Int =
+        ZoneId.systemDefault().rules.getOffset(Instant.ofEpochMilli(epochMs)).totalSeconds / SECONDS_PER_MINUTE
+
+    private const val SECONDS_PER_MINUTE = 60
 }

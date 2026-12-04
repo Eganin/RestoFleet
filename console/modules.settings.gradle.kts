@@ -18,3 +18,5 @@ include(":console:feature:shadow:shadow-domain", ":console:feature:shadow:shadow
 include(":console:feature:alerts:alerts-domain", ":console:feature:alerts:alerts-data", ":console:feature:alerts:alerts-ui", ":console:feature:alerts:alerts-component")
 include(":console:feature:incidents:incidents-domain", ":console:feature:incidents:incidents-data", ":console:feature:incidents:incidents-ui", ":console:feature:incidents:incidents-component")
 include(":console:feature:provisioning:provisioning-domain", ":console:feature:provisioning:provisioning-data", ":console:feature:provisioning:provisioning-ui", ":console:feature:provisioning:provisioning-component")
+include(":console:feature:availability:availability-domain", ":console:feature:availability:availability-data", ":console:feature:availability:availability-ui", ":console:feature:availability:availability-component")
+include(":console:feature:profiles:profiles-domain", ":console:feature:profiles:profiles-data", ":console:feature:profiles:profiles-ui", ":console:feature:profiles:profiles-component")

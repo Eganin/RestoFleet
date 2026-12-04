@@ -6,4 +6,7 @@ expect object TimeZones {
     fun all(): List<String>
 
     fun isKnown(id: String): Boolean
+
+    /** Смещение местного пояса устройства от UTC в минутах на момент [epochMs]. */
+    fun offsetMinutes(epochMs: Long): Int
 }

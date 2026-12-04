@@ -41,6 +41,8 @@ kotlin {
             implementation(projects.console.feature.alerts.alertsComponent)
             implementation(projects.console.feature.incidents.incidentsComponent)
             implementation(projects.console.feature.provisioning.provisioningComponent)
+            implementation(projects.console.feature.availability.availabilityComponent)
+            implementation(projects.console.feature.profiles.profilesComponent)
             implementation(projects.console.feature.devices.devicesDomain)
             api(libs.decompose)
             implementation(libs.decompose.extensions.compose)

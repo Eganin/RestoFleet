@@ -47,6 +47,9 @@ sealed interface Screen {
 
     data object Profiles : Screen
 
+    /** Редактор слоя профиля: [scope] — `global`, `restaurant`, `role`; [ref] — id ресторана или роль. */
+    data class ProfileEditor(val scope: String, val ref: String?, val title: String) : Screen
+
     data object Rules : Screen
 
     /** Отчёты (вкладки «Доступность ресторанов · Проблемные устройства · Бэкенд»). */

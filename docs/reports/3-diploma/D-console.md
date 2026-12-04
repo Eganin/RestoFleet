@@ -6,11 +6,12 @@
 
 Раздел ведётся по ходу работы, чтобы после обрыва API можно было продолжить с последнего пункта.
 
+- 05.12 — ДМ8 готова: доступность (`Heatmap` в `core:ui`, плитки, панель ячейки), профили (слои, форма с «наследуется / задано здесь», JSON, проверка итога, 409, «применено X из Y»); гейт rc=0 с первой попытки после правок detekt.
 - 05.12 — ДМ7 готова: рестораны (карточка, создание, правка, часы, фикстура валидации), QR + `EXTRA_IS_SENSITIVE`, подтверждение опасных (428), групповые команды; гейт №1 rc=1 (detekt, `NullNavigator`), №2 rc=0.
 - 05.12 — гейт ДМ6 №1 rc=1 (5 замечаний detekt: ReturnCount, MatchingDeclarationName, MaxLineLength), №2 rc=0.
 - 05.12 — ДМ6 начата: спайк `childPanels` (реш. 670), `PermissionGate`/`UserPermissions`/`Rights`, `GET /me` (`SyncCurrentUser`), `DesktopMainComponent` + `SectionComponent`, `app-desktop` (окно 1440×900, `--snapshot-tour`), права в UI (`LocalPermissions`), починка `AlertsRepositoryTest` (реш. 674).
 
-**Последний зелёный коммит:** ДМ7 (`feat(console): restaurants editing, QR provisioning, dangerous and group commands`, гейт rc=0). **Текущий шаг:** ДМ8 (8.1 доступность, 8.2 профили). **Осталось:** ДМ8–ДМ9. **Известные проблемы:** —
+**Последний зелёный коммит:** ДМ8 (`feat(console): availability heatmap and parameter profiles`, гейт rc=0). **Текущий шаг:** ДМ9 (9.1 правила). **Осталось:** ДМ9. **Известные проблемы:** —
 
 ## Изменения контракта (заявки к A)
 
