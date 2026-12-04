@@ -1269,6 +1269,8 @@ components:
         createdAt: { type: integer, format: int64 }
         updatedAt: { type: integer, format: int64 }
         workHours: { $ref: "#/components/schemas/WorkHours" }
+        devicesTotal: { type: integer, description: "Активные устройства ресторана (Д)" }
+        devicesOnline: { type: integer, description: "Из них онлайн (Д)" }
     RestaurantRef:
       type: object
       required: [id, code, name]
@@ -1295,6 +1297,7 @@ components:
         address: { type: string }
         timezone: { type: string }
         workHours: { $ref: "#/components/schemas/WorkHours" }
+        clearWorkHours: { type: boolean, description: "true — сбросить рабочие часы (открыт всегда); вместе с workHours — 400" }
     DeviceRole:
       type: string
       enum: [kitchen, hall, assembly]
@@ -1627,14 +1630,15 @@ components:
       required: [v, type, data]
       description: |
         Фрейм WebSocket. Сервер: `ts` обязателен; `data` по типу — `hello` WsHello, `device_status` WsDeviceStatus,
-        `telemetry` WsTelemetry, `alert` Alert, `incident` Incident, `summary_changed` Summary, `resync` WsResync.
+        `telemetry` WsTelemetry, `alert` Alert, `incident` Incident, `summary_changed` Summary, `resync` WsResync,
+        `shadow_changed` WsShadowChanged (Д).
         Клиент: без `ts`; `subscribe_device` и `unsubscribe_device` — WsDeviceRef. Неизвестный `type` или `v` ≠ 1
         получатель пропускает.
       properties:
         v: { type: integer, enum: [1] }
         type:
           type: string
-          enum: [hello, device_status, telemetry, alert, incident, summary_changed, resync, subscribe_device, unsubscribe_device]
+          enum: [hello, device_status, telemetry, alert, incident, summary_changed, resync, shadow_changed, subscribe_device, unsubscribe_device]
         ts: { type: integer, format: int64 }
         data: { type: object, additionalProperties: true }
     WsHello:
@@ -1950,3 +1954,10 @@ components:
       properties:
         certificate: { type: string, description: "PEM-цепочка: сертификат устройства + device-ca" }
         notAfter: { type: integer, format: int64 }
+    WsShadowChanged:
+      type: object
+      required: [deviceId, restaurantId, version]
+      properties:
+        deviceId: { type: string }
+        restaurantId: { type: string }
+        version: { type: integer, format: int64 }

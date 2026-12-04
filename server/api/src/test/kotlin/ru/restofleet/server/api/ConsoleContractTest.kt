@@ -1,5 +1,6 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.shared.protocol.rest.console.ws.WsShadowChangedDto
 import com.charleskorn.kaml.Yaml
 import com.charleskorn.kaml.YamlList
 import com.charleskorn.kaml.YamlMap
@@ -171,6 +172,7 @@ class ConsoleContractTest {
             "WsTelemetry" to WsTelemetryDto.serializer(),
             "WsResync" to WsResyncDto.serializer(),
             "WsDeviceRef" to WsDeviceRefDto.serializer(),
+            "WsShadowChanged" to WsShadowChangedDto.serializer(),
             // Контракт Д (ДМ1, реш. 611)
             "ProvisionRequest" to ProvisionRequestDto.serializer(),
             "ProvisionResponse" to ProvisionResponseDto.serializer(),

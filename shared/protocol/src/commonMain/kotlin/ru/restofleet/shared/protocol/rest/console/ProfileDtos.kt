@@ -3,13 +3,16 @@ package ru.restofleet.shared.protocol.rest.console
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
-/** Области профиля параметров (FR-BE-22, реш. 618): слои сливаются в порядке [ALL]. */
+/**
+ * Области профиля параметров (FR-BE-22, реш. 618, 653): слои сливаются в порядке [ALL] — глобальный, роль, ресторан,
+ * устройство (ресторан главнее роли, как у правил).
+ */
 object ProfileScopes {
     const val GLOBAL = "global"
     const val RESTAURANT = "restaurant"
     const val ROLE = "role"
     const val DEVICE = "device"
-    val ALL: List<String> = listOf(GLOBAL, RESTAURANT, ROLE, DEVICE)
+    val ALL: List<String> = listOf(GLOBAL, ROLE, RESTAURANT, DEVICE)
 
     /** `ref` глобального профиля в пути: `/param-profiles/global/-` (реш. 635). */
     const val GLOBAL_REF = "-"

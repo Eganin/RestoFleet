@@ -17,6 +17,7 @@ import kotlin.math.abs
  * отсутствие ключа (каноническая форма протокола), `null` в массиве пропускается; бесконечные числа (`1e400`)
  * отбрасываются так же. Используется для `desired`/`reported` теней и параметров команд.
  */
+@Suppress("TooManyFunctions") // документ и слой профиля: по паре функций на направление + помощники дерева
 object ShadowJson {
     private const val MAX_EXACT = 9_007_199_254_740_992.0
 
@@ -38,8 +39,22 @@ object ShadowJson {
     fun layerFromJson(json: JsonObject): ShadowLayer {
         val removed = mutableSetOf<List<String>>()
         collectNulls(json, emptyList(), removed)
-        return ShadowLayer(fromJson(json), removed)
+        return ShadowLayer(fromJson(withoutNullOnly(json)), removed)
     }
+
+    /** Объект только из `null` — это лишь удаления: в документе слоя его нет (иначе остался бы пустой объект). */
+    private fun withoutNullOnly(json: JsonObject): JsonObject = JsonObject(
+        json.mapNotNull { (key, value) ->
+            val pruned = (value as? JsonObject)?.let(::withoutNullOnly)
+            when {
+                pruned == null -> key to value
+                value.jsonObjectOrEmpty().isNotEmpty() && pruned.values.none { it != JsonNull } -> null
+                else -> key to pruned
+            }
+        }.toMap(),
+    )
+
+    private fun JsonElement.jsonObjectOrEmpty(): Map<String, JsonElement> = (this as? JsonObject).orEmpty()
 
     /** Обратное [layerFromJson]: удалённые пути — явные `null`. */
     fun layerToJson(layer: ShadowLayer): JsonObject =
