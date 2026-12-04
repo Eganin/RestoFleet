@@ -1,6 +1,7 @@
 package ru.restofleet.server.domain.device
 
 import ru.restofleet.server.domain.common.PageRequest
+import ru.restofleet.server.domain.restaurant.RestaurantId
 import ru.restofleet.shared.kernel.DeviceId
 
 /**
@@ -41,7 +42,7 @@ interface FleetQueries {
     suspend fun fleet(seenSince: Long): List<Device>
 
     /** Без выведенных; [offlineSince] — граница «ушли в офлайн недавно» (по `last_seen_at`). */
-    suspend fun counts(offlineSince: Long): DeviceCounts
+    suspend fun counts(offlineSince: Long, restaurantIds: Set<RestaurantId>? = null): DeviceCounts
 }
 
 /** Учётка устройства для REST-polling (P9): bcrypt-хэш пароля; отзыв — при выводе из эксплуатации. */

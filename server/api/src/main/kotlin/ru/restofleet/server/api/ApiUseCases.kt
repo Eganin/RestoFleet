@@ -1,5 +1,10 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.domain.command.usecase.GetGroupCommand
+import ru.restofleet.server.domain.command.usecase.SendGroupCommand
+import ru.restofleet.server.domain.audit.usecase.ListAudit
+import ru.restofleet.server.domain.access.usecase.CheckDeviceAccess
+import ru.restofleet.server.domain.access.usecase.ResolvePrincipal
 import ru.restofleet.server.domain.alert.usecase.AcknowledgeAlert
 import ru.restofleet.server.domain.alert.usecase.GetSummary
 import ru.restofleet.server.domain.alert.usecase.ListAlerts
@@ -44,6 +49,7 @@ import ru.restofleet.shared.kernel.Outcome
  * (`server:app`, Koin). Группы — по фичам, чтобы у функции маршрутов было немного параметров.
  */
 class ApiUseCases(
+    val access: AccessUseCases,
     val auth: AuthUseCases,
     val restaurants: RestaurantUseCases,
     val devices: DeviceUseCases,
@@ -55,10 +61,17 @@ class ApiUseCases(
     val alerts: AlertUseCases,
     val incidents: IncidentUseCases,
     val realtime: RealtimeUseCases,
+    val audit: AuditUseCases,
 )
+
+/** Журнал аудита (FR-BE-53). */
+class AuditUseCases(val list: ListAudit)
 
 /** WebSocket консоли: хаб рассылки (создаёт composition root вместе с шиной) и часы для `exp`. */
 class RealtimeUseCases(val hub: RealtimeHub, val clock: Clock)
+
+/** Доступ (реш. 612): пользователь запроса и проверка устройства в его области. */
+class AccessUseCases(val resolve: ResolvePrincipal, val device: CheckDeviceAccess)
 
 class AuthUseCases(val login: Login, val refresh: RefreshSession, val logout: Logout)
 
@@ -80,7 +93,13 @@ class DeviceUseCases(
 
 class ShadowUseCases(val get: GetShadow, val update: UpdateDesired)
 
-class CommandUseCases(val send: SendCommand, val get: GetCommand, val history: ListDeviceCommands)
+class CommandUseCases(
+    val send: SendCommand,
+    val get: GetCommand,
+    val history: ListDeviceCommands,
+    val sendGroup: SendGroupCommand,
+    val getGroup: GetGroupCommand,
+)
 
 class IncidentUseCases(val list: ListIncidents, val get: GetIncident, val acknowledge: AcknowledgeIncident)
 

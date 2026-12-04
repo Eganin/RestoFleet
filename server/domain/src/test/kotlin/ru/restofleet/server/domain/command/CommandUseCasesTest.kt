@@ -18,7 +18,7 @@ import ru.restofleet.shared.shadow.ShadowValue
 
 class CommandUseCasesTest {
     private val w = World()
-    private val send = SendCommand(w.devices, w.commands, w.publisher, w.tx, w.ids, w.clock)
+    private val send = SendCommand(w.devices, w.commands, w.publisher, w.audit, w.confirmations, w.tx, w.ids, w.clock)
     private val handle = HandleCommandResult(w.commands, w.tx, w.clock)
     private val expire = ExpireCommands(w.commands, w.tx, w.clock)
     private val get = GetCommand(w.commands, w.tx)

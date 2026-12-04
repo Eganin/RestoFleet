@@ -1,5 +1,6 @@
 package ru.restofleet.server.api.provisioning
 
+import ru.restofleet.server.api.access.actor
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -31,13 +32,15 @@ import ru.restofleet.shared.protocol.rest.console.ItemsDto
 fun Route.tokenRoutes(useCases: ProvisioningUseCases) {
     post("/provisioning/tokens") {
         val request = call.receive<IssueTokenRequestDto>()
-        val issued = useCases.issue(issue(request.restaurantId, request.role, request.name, 1)).orThrow()
+        val request1 = issue(request.restaurantId, request.role, request.name, 1)
+        val issued = useCases.issue(request1, call.actor()).orThrow()
         call.noStore()
         call.respond(HttpStatusCode.Created, issued.single().toDto())
     }
     post("/provisioning/tokens:batch") {
         val request = call.receive<IssueTokensBatchRequestDto>()
-        val issued = useCases.issue(issue(request.restaurantId, request.role, request.name, request.count)).orThrow()
+        val batch = issue(request.restaurantId, request.role, request.name, request.count)
+        val issued = useCases.issue(batch, call.actor()).orThrow()
         call.noStore()
         call.respond(HttpStatusCode.Created, ItemsDto(issued.map { it.toDto() }))
     }

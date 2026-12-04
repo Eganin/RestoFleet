@@ -1,5 +1,9 @@
 package ru.restofleet.server.data.db
 
+import ru.restofleet.server.domain.audit.AuditTrail
+import ru.restofleet.server.domain.audit.AuditRecord
+import ru.restofleet.server.domain.audit.AuditFilter
+import ru.restofleet.server.domain.audit.AuditActor
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import ru.restofleet.server.data.support.Samples
@@ -132,6 +136,43 @@ internal class TelemetryAndUserRepositoriesTest : PostgresTest() {
         tx { users.updatePassword(user.id, "\$2a\$10\$new") }
         assertThat(tx { users.findByLogin("admin") }!!.passwordHash).isEqualTo("\$2a\$10\$new")
         assertFailsWith<SQLException> { tx { users.insert(user.copy(id = Samples.uuid())) } }
+    }
+
+    @Test
+    fun `audit records are appended, filtered and read newest first`() {
+        val log = ExposedAuditRepository()
+        val admin = AuditActor(Samples.uuid(), "admin", "admin")
+        val details = AuditTrail.diff(mapOf("name" to "A"), mapOf("name" to "B"))
+        val first = AuditRecord(Samples.uuid(), T0, admin, "restaurant.update", "restaurant", "r-1", "правка", details)
+        val ghost = AuditActor(null, "ghost", "")
+        val second = AuditRecord(Samples.uuid(), T0 + 10, ghost, "auth.login_failed", "user", null, "вход")
+        tx { log.append(first) }
+        tx { log.append(second) }
+
+        assertThat(tx { log.list(AuditFilter(), PageRequest.of()) }).containsExactly(second, first).inOrder()
+        val byAdmin = AuditFilter(login = "admin", objectId = "r-1")
+        assertThat(tx { log.list(byAdmin, PageRequest.of()) }).containsExactly(first)
+        val later = AuditFilter(range = TimeRange(from = T0 + 1))
+        assertThat(tx { log.list(later, PageRequest.of()) }).containsExactly(second)
+        assertThat(tx { log.list(AuditFilter(action = "x"), PageRequest.of()) }).isEmpty()
+    }
+
+    @Test
+    fun `role is checked by the database and observer restaurants are replaced as a set`() {
+        val user = User(Samples.uuid(), "observer", "h", "observer", T0).also { tx { users.insert(it) } }
+        val a = givenRestaurant()
+        val b = givenRestaurant()
+        val links = ExposedUserRestaurantRepository()
+
+        tx { users.updateRole(user.id, "support") }
+        tx { links.replace(user.id, setOf(a.id, b.id)) }
+        tx { links.replace(user.id, setOf(b.id)) }
+
+        assertThat(tx { users.findById(user.id) }!!.role).isEqualTo("support")
+        assertThat(tx { links.restaurantsOf(user.id) }).containsExactly(b.id)
+        assertThat(tx { links.restaurantsOf("not-a-uuid") }).isEmpty()
+        // V5: CHECK (role IN ('admin','support','observer'))
+        assertFailsWith<SQLException> { tx { users.updateRole(user.id, "root") } }
     }
 
     @Test

@@ -1,5 +1,10 @@
 package ru.restofleet.server.domain.restaurant.usecase
 
+import ru.restofleet.server.domain.restaurant.auditFields
+import ru.restofleet.server.domain.audit.AuditActions
+import ru.restofleet.server.domain.audit.AuditActor
+import ru.restofleet.server.domain.audit.AuditObjects
+import ru.restofleet.server.domain.audit.AuditTrail
 import ru.restofleet.server.domain.common.ServerError
 import ru.restofleet.server.domain.common.TransactionRunner
 import ru.restofleet.server.domain.restaurant.Restaurant
@@ -14,11 +19,15 @@ import ru.restofleet.shared.kernel.Outcome
 /** Новый ресторан (FR-BE-01). Занятый `code` — [ServerError.Conflict]. */
 class CreateRestaurant(
     private val restaurants: RestaurantRepository,
+    private val audit: AuditTrail,
     private val tx: TransactionRunner,
     private val ids: IdGenerator,
     private val clock: Clock,
 ) {
-    suspend operator fun invoke(draft: RestaurantDraft): Outcome<Restaurant, ServerError> {
+    suspend operator fun invoke(
+        draft: RestaurantDraft,
+        actor: AuditActor = AuditActor.SYSTEM,
+    ): Outcome<Restaurant, ServerError> {
         val clean = RestaurantRules.normalize(draft)
         RestaurantRules.validate(clean)?.let { return Outcome.Failure(it) }
         return tx.transactional {
@@ -37,6 +46,10 @@ class CreateRestaurant(
                     updatedAt = now,
                 )
                 restaurants.insert(restaurant)
+                audit.record(
+                    actor, AuditActions.RESTAURANT_CREATE, AuditObjects.RESTAURANT, restaurant.id.value,
+                    "Ресторан ${restaurant.code} создан", AuditTrail.diff(emptyMap(), restaurant.auditFields()),
+                )
                 Outcome.Success(restaurant)
             }
         }

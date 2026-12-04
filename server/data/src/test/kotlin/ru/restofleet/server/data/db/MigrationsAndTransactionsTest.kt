@@ -21,9 +21,10 @@ internal class MigrationsAndTransactionsTest : PostgresTest() {
 
         assertThat(TestDatabase.migrated).isEqualTo(MIGRATIONS)
         assertThat(tables).containsExactly(
-            "alert_conditions", "alerts", "commands", "device_credentials", "device_sessions", "devices", "events",
-            "incidents", "probe_agg_1m", "probe_results", "probe_states", "provisioning_tokens", "refresh_tokens",
-            "restaurants", "shadows", "telemetry", "users",
+            "alert_conditions", "alerts", "audit_log", "command_confirmations", "commands", "device_credentials",
+            "device_sessions", "devices", "events", "group_commands", "incidents", "probe_agg_1m", "probe_results",
+            "probe_states", "provisioning_tokens", "refresh_tokens", "restaurants", "shadows", "telemetry",
+            "user_restaurants", "users",
         )
         assertThat(Migrations.migrate(TestDatabase.dataSource)).isEqualTo(0)
         assertThat(TestDatabase.scalar("SELECT max(version) FROM flyway_schema_history")).isEqualTo("$MIGRATIONS")
@@ -82,6 +83,6 @@ internal class MigrationsAndTransactionsTest : PostgresTest() {
 
     private companion object {
         /** V1 — курсовая, V2 — тревоги (ПМ2), V3 — инциденты и сессии (ПМ3). */
-        const val MIGRATIONS = 4
+        const val MIGRATIONS = 5
     }
 }

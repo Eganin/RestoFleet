@@ -713,7 +713,6 @@ paths:
     get:
       tags: [access]
       summary: Текущий пользователь, роль и права (реш. 612)
-      x-planned: true
       responses:
         "200":
           description: Пользователь
@@ -725,7 +724,6 @@ paths:
     get:
       tags: [access]
       summary: Журнал аудита, новые сначала (FR-BE-53; admin и support)
-      x-planned: true
       parameters:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
@@ -757,7 +755,6 @@ paths:
     post:
       tags: [commands]
       summary: Групповая команда устройствам ресторана (FR-BE-42, реш. 614; опасная — admin и подтверждение)
-      x-planned: true
       requestBody:
         required: true
         content:
@@ -783,7 +780,6 @@ paths:
     get:
       tags: [commands]
       summary: Групповая команда и счётчики статусов
-      x-planned: true
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:

@@ -1,6 +1,7 @@
 package ru.restofleet.server.domain.device
 
 import ru.restofleet.server.domain.command.Command
+import ru.restofleet.server.domain.command.GroupCommand
 import ru.restofleet.server.domain.common.ServerError
 import ru.restofleet.server.domain.shadow.DesiredState
 import ru.restofleet.shared.kernel.DeviceId
@@ -34,4 +35,10 @@ interface MessagePublisher {
      * `Message Expiry Interval` до [Command.expiresAt] (FR-BE-40).
      */
     suspend fun publishCommand(command: Command): Outcome<Unit, ServerError.BrokerUnavailable>
+
+    /**
+     * Групповая команда — **одна** публикация в `rf/v1/rest/{id}/broadcast` (QoS 1, Message Expiry до [expiresAt],
+     * реш. 614); устройства отвечают на свои `cmd/res`.
+     */
+    suspend fun publishGroupCommand(group: GroupCommand, expiresAt: Long): Outcome<Unit, ServerError.BrokerUnavailable>
 }

@@ -1,6 +1,8 @@
 package ru.restofleet.server.domain.fake
 
 import ru.restofleet.server.domain.alert.AlertProcessor
+import ru.restofleet.server.domain.audit.AuditTrail
+import ru.restofleet.server.domain.command.CommandConfirmations
 import ru.restofleet.server.domain.alert.RuleParams
 import ru.restofleet.server.domain.auth.AuthSettings
 import ru.restofleet.server.domain.auth.SessionIssuer
@@ -41,6 +43,14 @@ class World {
     val commands = FakeCommandRepository(db)
     val users = FakeUserRepository(db)
     val refreshTokens = FakeRefreshTokenRepository(db)
+    val userRestaurants = FakeUserRestaurantRepository(db)
+    val auditLog = FakeAuditRepository(db)
+
+    /** Свои id: записи аудита не сдвигают id сущностей, которые проверяют старые тесты. */
+    val audit = AuditTrail(auditLog, SequentialIds(), clock)
+    val groups = FakeGroupCommandRepository(db)
+    val confirmationLog = FakeConfirmationRepository(db)
+    val confirmations by lazy { CommandConfirmations(confirmationLog, secrets, digest, audit, clock) }
     val broker = FakeBrokerAccounts()
     val publisher = FakePublisher(db)
     val hasher = FakePasswordHasher()

@@ -12,6 +12,17 @@ sealed interface Command {
 
     /** Dev-seed стенда: рестораны (upsert по `code`) и пользователи через use cases. */
     data class Seed(val restaurants: String, val users: String, val secretsDir: String?) : Command
+
+    /**
+     * Пользователь VPS (реш. 601, 612): `user --login <l> --role <r> --password-file <f> [--restaurants <code,…>]`.
+     * Пароль — только из файла.
+     */
+    data class User(
+        val login: String,
+        val role: String,
+        val passwordFile: String,
+        val restaurants: List<String>,
+    ) : Command
 }
 
 /**
@@ -20,15 +31,39 @@ sealed interface Command {
  */
 object Cli {
     const val USAGE = "usage: restofleet-backend [serve | migrate | " +
-        "seed --restaurants <file> --users <file> [--secrets-dir <dir>]]"
+        "seed --restaurants <file> --users <file> [--secrets-dir <dir>] | " +
+        "user --login <login> --role <admin|support|observer> --password-file <file> [--restaurants <code,...>]]"
 
     private val SEED_OPTIONS = setOf("--restaurants", "--users", "--secrets-dir")
+    private val USER_OPTIONS = setOf("--login", "--role", "--password-file", "--restaurants")
 
     fun parse(args: List<String>): Outcome<Command, String> = when (args.firstOrNull()) {
         null, "serve" -> if (args.size <= 1) Outcome.Success(Command.Serve) else Outcome.Failure(USAGE)
         "migrate" -> if (args.size == 1) Outcome.Success(Command.Migrate) else Outcome.Failure(USAGE)
         "seed" -> seed(args.drop(1))
+        "user" -> user(args.drop(1))
         else -> Outcome.Failure(USAGE)
+    }
+
+    private fun user(args: List<String>): Outcome<Command, String> {
+        val options = options(args, USER_OPTIONS) ?: return Outcome.Failure(USAGE)
+        val login = options["--login"]
+        val role = options["--role"]
+        val file = options["--password-file"]
+        val restaurants = options["--restaurants"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        return if (login != null && role != null && file != null) {
+            Outcome.Success(Command.User(login, role, file, restaurants))
+        } else {
+            Outcome.Failure(USAGE)
+        }
+    }
+
+    /** Пары `--ключ значение`; нечётное число, повтор или неизвестный ключ — `null`. */
+    private fun options(args: List<String>, allowed: Set<String>): Map<String, String>? {
+        val pairs = args.chunked(2).filter { it.size == 2 }.map { (key, value) -> key to value }
+        val options = pairs.toMap()
+        val wellFormed = pairs.size * 2 == args.size && options.size == pairs.size && allowed.containsAll(options.keys)
+        return options.takeIf { wellFormed }
     }
 
     private fun seed(args: List<String>): Outcome<Command, String> {

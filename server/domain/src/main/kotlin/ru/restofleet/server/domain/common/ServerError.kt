@@ -48,6 +48,21 @@ sealed interface ServerError : DomainError {
         override val code: String = "device_decommissioned"
     }
 
+    /**
+     * Опасная команда без подтверждения (428, реш. 613): повторить запрос с [token] в `X-RF-Confirm` до [expiresAt].
+     * [toString] токен не раскрывает.
+     */
+    data class ConfirmationRequired(val token: String, val expiresAt: Long, val summary: String) : ServerError {
+        override val code: String = "confirmation_required"
+
+        override fun toString(): String = "ConfirmationRequired(token=***, expiresAt=$expiresAt, summary=$summary)"
+    }
+
+    /** Токен подтверждения не подходит (412): [reason] — `unknown`, `used`, `expired`, `mismatch`. */
+    data class ConfirmationInvalid(val reason: String) : ServerError {
+        override val code: String = "confirmation_invalid"
+    }
+
     /** Брокер не ответил или отказал (503); [operation] — что не удалось (`create_client`, `publish`…). */
     data class BrokerUnavailable(val operation: String) : ServerError {
         override val code: String = "broker_unavailable"

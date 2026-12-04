@@ -118,6 +118,7 @@ internal class ExposedAlertRepository : AlertRepository {
             filter.deviceId?.let { AlertsTable.deviceId eq it.value },
             filter.rule?.let { AlertsTable.ruleId eq it.code },
             AlertsTable.parentIncidentId.isNull().takeUnless { filter.includeSuppressed },
+            filter.restaurantIds?.let { ids -> AlertsTable.restaurantId inList ids.uuids() },
         )
         return joined().selectAll()
             .where(conditions.fold(Op.TRUE as Op<Boolean>) { acc, op -> acc and op })

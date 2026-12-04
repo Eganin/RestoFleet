@@ -262,7 +262,7 @@ class IncidentLifecycleTest {
         val id = open().single().id
         val list = ListIncidents(w.incidents, w.restaurants, w.tx)
         val get = GetIncident(w.incidents, w.restaurants, w.tx)
-        val ack = AcknowledgeIncident(w.incidents, w.restaurants, w.bus, w.tx, w.clock)
+        val ack = AcknowledgeIncident(w.incidents, w.restaurants, w.bus, w.tx, w.clock, w.audit)
 
         assertThat(list(IncidentFilter(open = true)).single().incident.id).isEqualTo(id)
         assertThat(list(IncidentFilter(open = false))).isEmpty()

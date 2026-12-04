@@ -10,6 +10,8 @@ import ru.restofleet.server.domain.common.SecretDigest
 import ru.restofleet.server.domain.common.ServerError
 import ru.restofleet.server.domain.common.TransactionRunner
 import ru.restofleet.server.domain.common.inTransaction
+import ru.restofleet.server.domain.realtime.EventBus
+import ru.restofleet.server.domain.realtime.RealtimeEvent
 import ru.restofleet.shared.kernel.Clock
 import ru.restofleet.shared.kernel.Outcome
 
@@ -33,6 +35,7 @@ class RefreshSession(
     private val tx: TransactionRunner,
     private val clock: Clock,
     private val settings: AuthSettings,
+    private val bus: EventBus,
 ) {
     suspend operator fun invoke(refreshToken: String): Outcome<SessionTokens, ServerError> {
         if (refreshToken.isBlank() || refreshToken.length > MAX_TOKEN) return Outcome.Failure(ServerError.Unauthorized)
@@ -44,13 +47,14 @@ class RefreshSession(
         }
         if (rotated is Outcome.Failure) {
             // Отдельной транзакцией: отзыв не должен откатиться вместе с неудачной ротацией
-            tx.inTransaction {
+            val revoked = tx.inTransaction {
                 val now = clock.nowMillis()
                 refreshTokens.findByHash(hash)
                     ?.takeIf { it.revokedAt != null && refreshTokens.hasActive(it.familyId, now) }
                     ?.takeIf { forgivenSuccessor(it, now) == null }
-                    ?.let { refreshTokens.revokeAll(it.userId, now) }
+                    ?.also { refreshTokens.revokeAll(it.userId, now) }
             }
+            revoked?.let { bus.publish(RealtimeEvent.SessionsRevoked(it.userId)) }
         }
         return rotated
     }

@@ -1,5 +1,16 @@
 package ru.restofleet.server.data.di
 
+import ru.restofleet.server.domain.command.usecase.GetGroupCommand
+import ru.restofleet.server.domain.command.usecase.SendGroupCommand
+import ru.restofleet.server.domain.command.CommandConfirmations
+import ru.restofleet.server.domain.command.ConfirmationRepository
+import ru.restofleet.server.domain.command.GroupCommandRepository
+import ru.restofleet.server.data.db.ExposedConfirmationRepository
+import ru.restofleet.server.data.db.ExposedGroupCommandRepository
+import ru.restofleet.server.data.db.ExposedAuditRepository
+import ru.restofleet.server.domain.audit.AuditRepository
+import ru.restofleet.server.domain.audit.AuditTrail
+import ru.restofleet.server.domain.audit.usecase.ListAudit
 import com.zaxxer.hikari.HikariDataSource
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.factoryOf
@@ -27,6 +38,10 @@ import ru.restofleet.server.data.db.ExposedTelemetryRepository
 import ru.restofleet.server.data.db.ExposedTokenRepository
 import ru.restofleet.server.data.db.ExposedTransactionRunner
 import ru.restofleet.server.data.db.ExposedUserRepository
+import ru.restofleet.server.data.db.ExposedUserRestaurantRepository
+import ru.restofleet.server.domain.access.UserRestaurantRepository
+import ru.restofleet.server.domain.access.usecase.CheckDeviceAccess
+import ru.restofleet.server.domain.access.usecase.ResolvePrincipal
 import ru.restofleet.server.data.health.BrokerHealthProbe
 import ru.restofleet.server.data.health.DatabaseHealthProbe
 import ru.restofleet.server.data.ingest.DeviceMessageDecoder
@@ -155,6 +170,14 @@ val domainModule = module {
     factoryOf(::RefreshSession)
     factoryOf(::Logout)
     factoryOf(::UpsertUser)
+    // Кэш ресторанов наблюдателя на 30 с — один на процесс (реш. 612)
+    singleOf(::ResolvePrincipal)
+    factoryOf(::CheckDeviceAccess)
+    singleOf(::AuditTrail)
+    factoryOf(::ListAudit)
+    factoryOf(::CommandConfirmations)
+    factoryOf(::SendGroupCommand)
+    factoryOf(::GetGroupCommand)
     singleOf(::SessionIssuer)
     factoryOf(::AlertProcessor)
     factoryOf(::ListAlerts)
@@ -192,6 +215,10 @@ val dataModule = module {
     singleOf(::ExposedTelemetryRepository) { bind<TelemetryRepository>() }
     singleOf(::ExposedCommandRepository) { bind<CommandRepository>() }
     singleOf(::ExposedUserRepository) { bind<UserRepository>() }
+    singleOf(::ExposedUserRestaurantRepository) { bind<UserRestaurantRepository>() }
+    singleOf(::ExposedAuditRepository) { bind<AuditRepository>() }
+    singleOf(::ExposedGroupCommandRepository) { bind<GroupCommandRepository>() }
+    singleOf(::ExposedConfirmationRepository) { bind<ConfirmationRepository>() }
     singleOf(::ExposedRefreshTokenRepository) { bind<RefreshTokenRepository>() }
     singleOf(::ExposedAlertRepository) { bind<AlertRepository>() }
     singleOf(::ExposedAlertConditionRepository) { bind<AlertConditionRepository>() }

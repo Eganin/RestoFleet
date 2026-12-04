@@ -83,6 +83,8 @@ data class AlertFilter(
     val rule: RuleId? = null,
     val includeSuppressed: Boolean = false,
     val activeOnly: Boolean = false,
+    /** Область наблюдателя (реш. 612): `null` — все рестораны; пусто — ничего. */
+    val restaurantIds: Set<RestaurantId>? = null,
 )
 
 /**

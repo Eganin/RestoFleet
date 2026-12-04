@@ -10,6 +10,7 @@ import ru.restofleet.server.app.seed.RestaurantsFile
 import ru.restofleet.server.app.seed.SeedFiles
 import ru.restofleet.server.app.seed.SeedRestaurant
 import ru.restofleet.server.app.seed.SeedUser
+import ru.restofleet.server.domain.access.Role
 import ru.restofleet.server.app.seed.Seeder
 import ru.restofleet.server.app.seed.UsersFile
 import ru.restofleet.server.domain.auth.User
@@ -50,8 +51,9 @@ class SeedTest {
         val file = SeedFiles.users(text)
 
         assertThat(file.users).containsExactly(
-            SeedUser("admin", "admin-password"),
-            SeedUser("support", "support-password"),
+            SeedUser("admin", "admin-password", "admin"),
+            SeedUser("support", "support-password", "support"),
+            SeedUser("observer", "observer-password", "observer", listOf("MSK-01", "MSK-02")),
         ).inOrder()
         assertThat(text.lines().filterNot { it.trimStart().startsWith("#") }.joinToString("\n"))
             .doesNotContainMatch("(?m)^\\s*password\\s*:")
@@ -76,11 +78,18 @@ class SeedTest {
             Outcome.Success(UpsertedRestaurant(restaurant, created = false))
         coEvery { upsertRestaurant(match { it.code == "C" }) } returns
             Outcome.Failure(ServerError.Validation("timezone", "unknown_zone"))
-        coEvery { upsertUser("admin", "admin-password-123") } returns
+        coEvery { upsertUser("admin", "admin-password-123", Role.ADMIN, emptyList()) } returns
             Outcome.Success(User("u", "admin", "h", User.ROLE_ADMIN, 0))
-        coEvery { upsertUser("weak", "short") } returns Outcome.Failure(ServerError.Validation("password", "length"))
+        coEvery { upsertUser("weak", "short", Role.ADMIN, emptyList()) } returns
+            Outcome.Failure(ServerError.Validation("password", "length"))
         val restaurants = RestaurantsFile(listOf("A", "B", "C").map { SeedRestaurant(it, "n", "c", "", "UTC") })
-        val users = UsersFile(listOf(SeedUser("admin", "admin-password"), SeedUser("weak", "weak-password")))
+        val users = UsersFile(
+            listOf(
+                SeedUser("admin", "admin-password"),
+                SeedUser("weak", "weak-password"),
+                SeedUser("root", "admin-password", role = "root"),
+            ),
+        )
         val passwords = mapOf("admin-password" to "admin-password-123", "weak-password" to "short")
 
         val report = Seeder(upsertRestaurant, upsertUser)
@@ -93,6 +102,7 @@ class SeedTest {
         assertThat(report.errors).containsExactly(
             "restaurant C: validation timezone unknown_zone",
             "user weak: validation password length",
+            "user root: validation role unknown",
         )
         assertThat(report.errors.joinToString()).doesNotContain("short")
         coVerify(exactly = 3) { upsertRestaurant(any()) }

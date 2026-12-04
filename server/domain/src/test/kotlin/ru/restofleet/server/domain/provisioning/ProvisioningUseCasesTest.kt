@@ -20,7 +20,7 @@ import ru.restofleet.shared.shadow.ShadowValue
 class ProvisioningUseCasesTest {
     private val w = World()
     private val issue = IssueProvisioningTokens(
-        w.tokens, w.restaurants, w.secrets, w.digest, w.provisioningSettings, w.tx, w.ids, w.clock,
+        w.tokens, w.restaurants, w.secrets, w.digest, w.provisioningSettings, w.tx, w.ids, w.clock, w.audit,
     )
     private val provision = ProvisionDevice(
         w.tokens, w.restaurants, w.devices, w.credentials, w.shadows, w.broker, w.publisher, w.hasher, w.secrets,

@@ -1,5 +1,7 @@
 package ru.restofleet.server.domain.fake
 
+import ru.restofleet.server.domain.command.GroupCommand
+
 import ru.restofleet.server.domain.auth.AccessToken
 import ru.restofleet.server.domain.auth.AccessTokenIssuer
 import ru.restofleet.server.domain.auth.User
@@ -113,6 +115,13 @@ class FakePublisher(private val db: InMemoryDb? = null) : MessagePublisher {
 
     override suspend fun publishCommand(command: Command): Outcome<Unit, ServerError.BrokerUnavailable> =
         attempt("publish") { commands += command }
+
+    val groups = mutableListOf<Pair<GroupCommand, Long>>()
+
+    override suspend fun publishGroupCommand(
+        group: GroupCommand,
+        expiresAt: Long,
+    ): Outcome<Unit, ServerError.BrokerUnavailable> = attempt("publish") { groups += group to expiresAt }
 
     private fun attempt(op: String, action: () -> Unit): Outcome<Unit, ServerError.BrokerUnavailable> {
         check(db?.inTransaction != true) { "publish inside transaction" }
