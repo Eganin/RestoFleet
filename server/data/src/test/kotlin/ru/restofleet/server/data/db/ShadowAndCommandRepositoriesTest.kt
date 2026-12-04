@@ -1,5 +1,9 @@
 package ru.restofleet.server.data.db
 
+import ru.restofleet.server.domain.profile.ParamProfile
+import ru.restofleet.server.domain.profile.ProfileKey
+import ru.restofleet.server.domain.profile.ProfileScope
+import ru.restofleet.shared.shadow.ShadowLayer
 import ru.restofleet.server.domain.provisioning.DeviceCertificate
 import ru.restofleet.server.domain.device.DeviceRole
 import ru.restofleet.server.domain.command.GroupCommand
@@ -228,5 +232,24 @@ internal class ShadowAndCommandRepositoriesTest : PostgresTest() {
         assertThat(tx { certificates.revokeAll(d.id, T0 + 20) }).isEqualTo(2)
         assertThat(tx { certificates.current(d.id) }).isNull()
         assertThat(tx { certificates.revokeAll(d.id, T0 + 30) }).isEqualTo(0)
+    }
+
+    @Test
+    fun `profile layers keep explicit removals and are upserted by scope and ref`() {
+        val profiles = ExposedParamProfileRepository()
+        val key = ProfileKey(ProfileScope.RESTAURANT, "r-1")
+        val layer = ShadowLayer(
+            ShadowDocument(mapOf("telemetry" to ShadowValue.Obj(mapOf("intervalSec" to ShadowValue.Num(60))))),
+            setOf(listOf("thresholds", "fgAbsentMin")),
+        )
+
+        tx { profiles.upsert(ParamProfile(key, layer, 1, T0, "admin")) }
+        tx { profiles.upsert(ParamProfile(key, layer, 2, T0 + 1, "support")) }
+        tx { profiles.upsert(ParamProfile(ProfileKey.GLOBAL, ShadowLayer.EMPTY, 1, T0, "admin")) }
+
+        assertThat(tx { profiles.find(key) }).isEqualTo(ParamProfile(key, layer, 2, T0 + 1, "support"))
+        assertThat(tx { profiles.list(ProfileScope.RESTAURANT) }.map { it.key }).containsExactly(key)
+        assertThat(tx { profiles.list() }).hasSize(2)
+        assertThat(tx { profiles.find(ProfileKey(ProfileScope.ROLE, "kitchen")) }).isNull()
     }
 }

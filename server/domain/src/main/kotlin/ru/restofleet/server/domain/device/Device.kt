@@ -125,4 +125,6 @@ data class DeviceCounts(
     /** Офлайн-устройства, последний раз виденные не раньше заданного момента. */
     val offlineRecently: Int,
     val byRestaurant: Map<RestaurantId, Int>,
+    /** Онлайн-устройства по ресторанам (Д: `RestaurantDto.devicesOnline`, реш. 655). */
+    val onlineByRestaurant: Map<RestaurantId, Int> = emptyMap(),
 )

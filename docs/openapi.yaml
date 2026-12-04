@@ -795,7 +795,6 @@ paths:
     get:
       tags: [profiles]
       summary: Все слои профилей параметров (FR-BE-22, реш. 618)
-      x-planned: true
       parameters:
         - { name: scope, in: query, schema: { $ref: "#/components/schemas/ProfileScope" } }
       responses:
@@ -819,7 +818,6 @@ paths:
     get:
       tags: [profiles]
       summary: Слой профиля (нет слоя — 404)
-      x-planned: true
       responses:
         "200":
           description: Слой
@@ -832,7 +830,6 @@ paths:
     put:
       tags: [profiles]
       summary: Записать слой (пересчёт desired затронутых устройств; глобальный — только admin)
-      x-planned: true
       requestBody:
         required: true
         content:
@@ -857,7 +854,6 @@ paths:
     get:
       tags: [profiles]
       summary: «Применено X из Y» по области слоя
-      x-planned: true
       responses:
         "200":
           description: Отчёт применения
@@ -873,7 +869,6 @@ paths:
     get:
       tags: [profiles]
       summary: Итоговый desired устройства и вклад слоёв
-      x-planned: true
       responses:
         "200":
           description: Итоговый desired

@@ -28,7 +28,7 @@ class CertificatesAndBrokerRolesTest {
 
     private fun provision(with: ProvisioningSettings = settings) = ProvisionDevice(
         w.tokens, w.restaurants, w.devices, w.credentials, w.shadows, w.broker, w.publisher, w.hasher, w.secrets,
-        w.digest, with, w.tx, w.ids, w.clock, w.authority, w.certificates, w.audit,
+        w.digest, with, w.tx, w.ids, w.clock, w.authority, w.certificates, w.audit, w.resolver,
     )
 
     private val renew = RenewCertificate(w.devices, w.authority, w.certificates, settings, w.audit, w.tx, w.clock)

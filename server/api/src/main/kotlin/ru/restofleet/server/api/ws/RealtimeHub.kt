@@ -1,5 +1,6 @@
 package ru.restofleet.server.api.ws
 
+import ru.restofleet.shared.protocol.rest.console.ws.WsShadowChangedDto
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -116,6 +117,12 @@ class RealtimeHub(
             }
             is RealtimeEvent.IncidentChanged ->
                 broadcast { scope -> event.view.within(scope)?.let { WsServerMessage.Incident(ts, it.toDto()) } }
+            is RealtimeEvent.ShadowChanged -> {
+                val message = WsServerMessage.ShadowChanged(
+                    ts, WsShadowChangedDto(event.deviceId.value, event.restaurantId.value, event.version),
+                )
+                connections.filter { it.allows(event.restaurantId) }.forEach { it.offer(message) }
+            }
             is RealtimeEvent.SessionsRevoked -> connections.filter { it.userId == event.userId }.forEach { it.revoke() }
         }
     }

@@ -1,5 +1,18 @@
 package ru.restofleet.server.data.di
 
+import ru.restofleet.server.domain.shadow.DesiredDefaults
+import ru.restofleet.server.data.db.ExposedParamProfileRepository
+import ru.restofleet.server.domain.profile.DesiredResolver
+import ru.restofleet.server.domain.profile.ParamProfileRepository
+import ru.restofleet.server.domain.profile.ProfileArea
+import ru.restofleet.server.domain.profile.usecase.ListProfiles
+import ru.restofleet.server.domain.profile.usecase.GetProfile
+import ru.restofleet.server.domain.profile.usecase.UpdateProfile
+import ru.restofleet.server.domain.profile.usecase.GetAppliedReport
+import ru.restofleet.server.domain.profile.usecase.GetResolvedDesired
+import ru.restofleet.server.domain.profile.usecase.EnsureDefaultProfiles
+import ru.restofleet.server.domain.restaurant.usecase.GetRestaurantDeviceCounts
+import ru.restofleet.server.domain.provisioning.ProvisioningSettings
 import ru.restofleet.server.domain.provisioning.usecase.SyncBrokerAccounts
 import ru.restofleet.server.domain.provisioning.usecase.RenewCertificate
 import ru.restofleet.server.domain.provisioning.DeviceCertificateRepository
@@ -187,6 +200,17 @@ val domainModule = module {
     factoryOf(::GetGroupCommand)
     factoryOf(::RenewCertificate)
     factoryOf(::SyncBrokerAccounts)
+    // Профили параметров (ДМ4, реш. 618)
+    single<DesiredDefaults> { get<ProvisioningSettings>().desired }
+    factoryOf(::DesiredResolver)
+    factoryOf(::ProfileArea)
+    factoryOf(::ListProfiles)
+    factoryOf(::GetProfile)
+    factoryOf(::UpdateProfile)
+    factoryOf(::GetAppliedReport)
+    factoryOf(::GetResolvedDesired)
+    factoryOf(::EnsureDefaultProfiles)
+    factoryOf(::GetRestaurantDeviceCounts)
     singleOf(::SessionIssuer)
     factoryOf(::AlertProcessor)
     factoryOf(::ListAlerts)
@@ -229,6 +253,7 @@ val dataModule = module {
     singleOf(::ExposedGroupCommandRepository) { bind<GroupCommandRepository>() }
     singleOf(::ExposedConfirmationRepository) { bind<ConfirmationRepository>() }
     singleOf(::ExposedDeviceCertificateRepository) { bind<DeviceCertificateRepository>() }
+    singleOf(::ExposedParamProfileRepository) { bind<ParamProfileRepository>() }
     singleOf(::ExposedRefreshTokenRepository) { bind<RefreshTokenRepository>() }
     singleOf(::ExposedAlertRepository) { bind<AlertRepository>() }
     singleOf(::ExposedAlertConditionRepository) { bind<AlertConditionRepository>() }

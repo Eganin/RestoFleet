@@ -1,5 +1,6 @@
 package ru.restofleet.server.data.db
 
+import ru.restofleet.server.domain.profile.DesiredResolver
 import ru.restofleet.server.data.security.DisabledCertificateAuthority
 import ru.restofleet.server.domain.command.CommandConfirmations
 import ru.restofleet.server.domain.audit.AuditTrail
@@ -54,6 +55,7 @@ internal class UseCasesOnPostgresTest : PostgresTest() {
     private val provision = ProvisionDevice(
         tokens, restaurants, devices, credentials, shadows, broker, broker, hasher, secrets, Sha256Digest, settings,
         TestDatabase.tx, ids, clock, DisabledCertificateAuthority, ExposedDeviceCertificateRepository(), audit,
+        DesiredResolver(ExposedParamProfileRepository(), restaurants, settings.desired),
     )
     private val info = DeviceInfo("Pixel 9a", "Google", "16", 36)
 

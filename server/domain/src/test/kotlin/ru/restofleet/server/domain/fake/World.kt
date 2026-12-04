@@ -1,5 +1,7 @@
 package ru.restofleet.server.domain.fake
 
+import ru.restofleet.server.domain.profile.DesiredResolver
+import ru.restofleet.server.domain.profile.ProfileArea
 import ru.restofleet.server.domain.alert.AlertProcessor
 import ru.restofleet.server.domain.audit.AuditTrail
 import ru.restofleet.server.domain.command.CommandConfirmations
@@ -51,6 +53,9 @@ class World {
     val groups = FakeGroupCommandRepository(db)
     val authority = FakeCertificateAuthority()
     val certificates = FakeDeviceCertificateRepository(db)
+    val profiles = FakeParamProfileRepository(db)
+    val resolver by lazy { DesiredResolver(profiles, restaurants, provisioningSettings.desired) }
+    val area by lazy { ProfileArea(devices, restaurants) }
     val confirmationLog = FakeConfirmationRepository(db)
     val confirmations by lazy { CommandConfirmations(confirmationLog, secrets, digest, audit, clock) }
     val broker = FakeBrokerAccounts()

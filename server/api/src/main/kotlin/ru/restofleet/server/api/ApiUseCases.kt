@@ -1,5 +1,11 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.domain.profile.usecase.ListProfiles
+import ru.restofleet.server.domain.profile.usecase.GetProfile
+import ru.restofleet.server.domain.profile.usecase.UpdateProfile
+import ru.restofleet.server.domain.profile.usecase.GetAppliedReport
+import ru.restofleet.server.domain.profile.usecase.GetResolvedDesired
+import ru.restofleet.server.domain.restaurant.usecase.GetRestaurantDeviceCounts
 import ru.restofleet.server.domain.provisioning.usecase.RenewCertificate
 import ru.restofleet.server.domain.command.usecase.GetGroupCommand
 import ru.restofleet.server.domain.command.usecase.SendGroupCommand
@@ -63,6 +69,16 @@ class ApiUseCases(
     val incidents: IncidentUseCases,
     val realtime: RealtimeUseCases,
     val audit: AuditUseCases,
+    val profiles: ProfileUseCases,
+)
+
+/** Профили параметров (реш. 618). */
+class ProfileUseCases(
+    val list: ListProfiles,
+    val get: GetProfile,
+    val update: UpdateProfile,
+    val applied: GetAppliedReport,
+    val resolved: GetResolvedDesired,
 )
 
 /** Журнал аудита (FR-BE-53). */
@@ -81,6 +97,7 @@ class RestaurantUseCases(
     val update: UpdateRestaurant,
     val get: GetRestaurant,
     val list: ListRestaurants,
+    val counts: GetRestaurantDeviceCounts,
 )
 
 class DeviceUseCases(

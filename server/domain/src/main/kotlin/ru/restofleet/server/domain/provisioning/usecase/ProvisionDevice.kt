@@ -1,5 +1,6 @@
 package ru.restofleet.server.domain.provisioning.usecase
 
+import ru.restofleet.server.domain.profile.DesiredResolver
 import ru.restofleet.shared.kernel.flatMap
 import ru.restofleet.server.domain.provisioning.IssuedCertificate
 import ru.restofleet.server.domain.provisioning.DeviceCertificateRepository
@@ -71,6 +72,7 @@ class ProvisionDevice(
     private val authority: CertificateAuthority,
     private val certificates: DeviceCertificateRepository,
     private val audit: AuditTrail,
+    private val resolver: DesiredResolver,
 ) {
     suspend operator fun invoke(request: ProvisionRequest): Outcome<ProvisionedDevice, ServerError> {
         val code = ProvisioningCode.normalize(request.code)
@@ -87,7 +89,8 @@ class ProvisionDevice(
                 devices.insert(device)
                 credentials.insert(device.id, hasher.hash(password), now)
                 tokens.attachDevice(token.id, device.id)
-                val shadow = Shadow.initial(device.id, settings.desired.forRole(token.role), now)
+                // Итоговый desired по профилям (реш. 618); без профилей — умолчание роли из конфигурации, как в П
+                val shadow = Shadow.initial(device.id, resolver.resolve(device).published, now)
                 shadows.insert(shadow)
                 val certificate = request.csr?.takeIf { settings.mtls != null }?.let { csr ->
                     when (val issued = authority.issue(device.id, csr, now)) {

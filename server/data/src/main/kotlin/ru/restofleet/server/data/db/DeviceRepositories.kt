@@ -222,6 +222,8 @@ internal class ExposedFleetQueries : FleetQueries {
             offline = rows.filter { it.second == DeviceStatus.OFFLINE.code }.sumOf { it.third },
             offlineRecently = recent,
             byRestaurant = rows.groupBy({ it.first }, { it.third }).mapValues { (_, v) -> v.sum() },
+            onlineByRestaurant = rows.filter { it.second == DeviceStatus.ONLINE.code }
+                .groupBy({ it.first }, { it.third }).mapValues { (_, v) -> v.sum() },
         )
     }
 }

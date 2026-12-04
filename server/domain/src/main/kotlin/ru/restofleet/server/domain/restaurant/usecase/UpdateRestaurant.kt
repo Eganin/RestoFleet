@@ -38,7 +38,7 @@ class UpdateRestaurant(
                     city = patch.city ?: current.city,
                     address = patch.address ?: current.address,
                     timezone = patch.timezone ?: current.timezone,
-                    workHours = patch.workHours ?: current.workHours,
+                    workHours = if (patch.clearWorkHours) null else patch.workHours ?: current.workHours,
                 ),
             )
             val invalid = RestaurantRules.validate(draft)

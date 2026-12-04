@@ -1,5 +1,6 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.domain.device.DeviceCounts
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.setBody
@@ -49,7 +50,9 @@ class ApiTestKit(
     val settings = ApiSettings(jwt, rateLimit, maxBodyBytes = 64 * 1024, realtime = realtimeSettings)
 
     val auth = AuthUseCases(mockk(), mockk(), mockk(relaxed = true))
-    val restaurants = RestaurantUseCases(mockk(), mockk(), mockk(), mockk())
+    val restaurants = RestaurantUseCases(mockk(), mockk(), mockk(), mockk(), mockk {
+        coEvery { this@mockk.invoke() } returns DeviceCounts(0, 0, 0, 0, emptyMap())
+    })
     val devices = DeviceUseCases(mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
     val shadows = ShadowUseCases(mockk(), mockk())
     val commands = CommandUseCases(mockk(), mockk(), mockk(), mockk(), mockk())
@@ -59,6 +62,7 @@ class ApiTestKit(
     val alerts = AlertUseCases(mockk(), mockk(), mockk(), mockk())
     val incidents = IncidentUseCases(mockk(), mockk(), mockk())
     val audit = AuditUseCases(mockk())
+    val profiles = ProfileUseCases(mockk(), mockk(), mockk(), mockk(), mockk())
     val bus = TestEventBus()
     val clock = TestClock()
     val hub = RealtimeHub(bus, alerts.summary, clock, realtimeSettings) { bus.dropped }
@@ -90,6 +94,7 @@ class ApiTestKit(
         access, auth, restaurants, devices, shadows, commands, provisioning, poll, health, alerts, incidents,
         RealtimeUseCases(hub, clock),
         audit,
+        profiles,
     )
 
     val admin = User("u-1", "admin", "hash", User.ROLE_ADMIN, 0)

@@ -280,3 +280,13 @@ internal object DeviceCertificatesTable : Table("device_certificates") {
     val revokedAt = timestampWithTimeZone("revoked_at").nullable()
     override val primaryKey = PrimaryKey(serial)
 }
+
+internal object ParamProfilesTable : Table("param_profiles") {
+    val scope = varchar("scope", 16)
+    val ref = varchar("ref", 64)
+    val document = json("document")
+    val version = long("version")
+    val updatedAt = timestampWithTimeZone("updated_at")
+    val updatedBy = varchar("updated_by", 64)
+    override val primaryKey = PrimaryKey(scope, ref)
+}

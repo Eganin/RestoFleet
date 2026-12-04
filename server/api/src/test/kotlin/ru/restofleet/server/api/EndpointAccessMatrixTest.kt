@@ -93,6 +93,11 @@ class EndpointAccessMatrixTest {
         "GET /api/v1/incidents/{id}" to Access.Needs(INCIDENT_READ),
         "PATCH /api/v1/incidents/{id}" to Access.Needs(INCIDENT_MANAGE),
         "GET /api/v1/ws" to Access.Needs(SUMMARY_READ),
+        "GET /api/v1/param-profiles" to Access.Needs(Permission.PROFILE_READ),
+        "GET /api/v1/param-profiles/{scope}/{ref}" to Access.Needs(Permission.PROFILE_READ),
+        "PUT /api/v1/param-profiles/{scope}/{ref}" to Access.Needs(Permission.PROFILE_WRITE),
+        "GET /api/v1/param-profiles/{scope}/{ref}/applied" to Access.Needs(Permission.PROFILE_READ),
+        "GET /api/v1/devices/{id}/desired/resolved" to Access.Needs(Permission.PROFILE_READ),
     )
 
     /** Маршрут → право ближайшего [PermissionSelector] (или `null`). */

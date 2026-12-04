@@ -1,5 +1,6 @@
 package ru.restofleet.server.api.restaurant
 
+import ru.restofleet.server.api.error.ApiException
 import ru.restofleet.shared.protocol.dto.WorkHoursDto
 import ru.restofleet.server.api.access.actor
 import io.ktor.http.HttpHeaders
@@ -36,13 +37,26 @@ fun Route.restaurantRoutes(useCases: RestaurantUseCases) {
         permitted(Permission.RESTAURANT_READ) {
             get {
                 val scope = call.scope()
-                call.respond(ItemsDto(useCases.list().filter { scope.allows(it.id) }.map { it.toDto() }))
+                val counts = useCases.counts()
+                val items = useCases.list().filter { scope.allows(it.id) }.map {
+                    it.toDto().copy(
+                        devicesTotal = counts.byRestaurant[it.id] ?: 0,
+                        devicesOnline = counts.onlineByRestaurant[it.id] ?: 0,
+                    )
+                }
+                call.respond(ItemsDto(items))
             }
             get("/{id}") {
                 val id = RestaurantId(call.pathParam("id"))
                 // Чужой ресторан наблюдателя — как несуществующий (реш. 612)
                 if (!call.scope().allows(id)) throw ServerError.NotFound("restaurant", id.value).toApiException()
-                call.respond(useCases.get(id).orThrow().toDto())
+                val counts = useCases.counts()
+                call.respond(
+                    useCases.get(id).orThrow().toDto().copy(
+                        devicesTotal = counts.byRestaurant[id] ?: 0,
+                        devicesOnline = counts.onlineByRestaurant[id] ?: 0,
+                    ),
+                )
             }
         }
         permitted(Permission.RESTAURANT_WRITE) {
@@ -84,4 +98,9 @@ private fun UpdateRestaurantRequestDto.toPatch() = RestaurantPatch(
     address = address?.let { requireText("address", it, MAX_TEXT) },
     timezone = timezone?.let { requireText("timezone", it, MAX_TEXT) },
     workHours = workHours?.toSchedule(),
+    clearWorkHours = when {
+        clearWorkHours == true && workHours != null ->
+            throw ApiException.validation("clearWorkHours", "with_work_hours")
+        else -> clearWorkHours == true
+    },
 )

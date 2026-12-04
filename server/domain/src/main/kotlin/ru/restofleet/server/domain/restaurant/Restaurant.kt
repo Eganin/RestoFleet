@@ -38,6 +38,8 @@ data class RestaurantPatch(
     val address: String? = null,
     val timezone: String? = null,
     val workHours: WorkSchedule? = null,
+    /** Сбросить рабочие часы (открыт всегда, реш. 655). */
+    val clearWorkHours: Boolean = false,
 )
 
 /** Порт хранилища ресторанов. Только внутри транзакции ([ru.restofleet.server.domain.common.TransactionRunner]). */

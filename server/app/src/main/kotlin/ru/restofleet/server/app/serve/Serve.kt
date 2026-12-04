@@ -1,5 +1,6 @@
 package ru.restofleet.server.app.serve
 
+import ru.restofleet.server.domain.profile.usecase.EnsureDefaultProfiles
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStarted
@@ -50,6 +51,8 @@ internal fun Application.backendModule(runtime: RuntimeConfig) {
     val koin = getKoin()
     // Пул БД — сразу: недоступная БД на старте роняет процесс (compose перезапустит), а не первый запрос
     koin.get<DataSource>()
+    // Первый старт Д (реш. 618, 653): умолчания ролей из конфигурации → профили role/*
+    runBlocking { koin.get<EnsureDefaultProfiles>()() }.let { if (it > 0) log.info { "role profiles created: $it" } }
     restofleetApi(apiUseCases(koin), koin.get<ApiSettings>())
 
     val scope = CoroutineScope(

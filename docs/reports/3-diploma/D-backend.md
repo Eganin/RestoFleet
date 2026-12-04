@@ -19,6 +19,7 @@
 
 - 05.12 — ДМ3: CA устройств — отдельный корень (`make-ca.sh`, `test-make-ca.sh` зелёный локально), листенер 8884 (`require_certificate`, `use_identity_as_username false`), compose (8884, секрет `device-ca-key` только у backend, `RF_PROVISIONING_MTLSPORT`); DynSec-роли ресторанов (`ensureRestaurantRole`, клиент с ролями `device` + `rest-<id>`, снятие при выводе, ACL backend на broadcast), `dynsec-sync` (CLI, `SyncBrokerAccounts`); `CertificateAuthority` → `BouncyCastleCertificateAuthority`, V6 `device_certificates`, CSR при провижининге, `POST /devices/self/certificate`, отзыв при выводе; `test-security.sh` (`bash -n`). Rulings 650–652. Гейт rc=0 → коммит.
 
+- 05.12 — ДМ4 4.1 закоммичена (`59ab0d5`). 4.2 профили: `profile/` (`ProfileScope`, `ParamProfile`, `DesiredResolver` — порядок `global ⊕ role ⊕ restaurant ⊕ device`, реш. 653; `ProfileArea`, `UpdateProfile` — пересчёт пачками по 500, публикация и `shadow_changed` после commit; «X из Y», итоговый `desired`, `EnsureDefaultProfiles` при старте), слой устройства из `PUT /shadow`, `DesiredRules` с ключами Д, V7 `param_profiles`, маршруты профилей. Заявки B: `devicesTotal`/`devicesOnline`, `clearWorkHours`, `shadow_changed` в контракте (реш. 654, 655). Гейт rc=0 → коммиты: контракт `dad706c`, профили — следующий.
 - **ДМ3 закоммичена: `be419ac`** (DynSec-роли ресторанов, CA устройств, mTLS 8884, сертификаты) — поток C может начинать ДМ13 после `git merge stage/3-diploma`.
 
 - 05.12 — ДМ4 4.1: рабочие часы ресторана (domain, `RestaurantRules` + `WorkSchedule.validate`, код неизменяем), `RestaurantRulesTest` по общей фикстуре (32 случая), V7 (`work_hours`, `param_profiles`, `alert_rules`, `device_apps`, `shadows.delta_since`), API `workHours`. Гейт №1 rc=1 (длина строки), №2 rc=0 → коммит.
@@ -29,7 +30,10 @@
 
 После коммита ДМ1 контракт меняет только A через Ruling (реш. 611). Записи — «дата · что · Ruling · кого касается».
 
-- —
+- 05.12 · `ProfileScopes.ALL` = `[global, role, restaurant, device]` — порядок слияния слоёв профиля: **ресторан главнее роли** (как у правил); фикстура `rest-console-resolved-desired.json` переупорядочена · реш. 653 · B (ДМ8 профили: показ наследования по порядку `ALL`).
+- 05.12 · WebSocket `shadow_changed`: `WsTypes.SHADOW_CHANGED`, `WsServerMessage.ShadowChanged(ts, WsShadowChangedDto{deviceId, restaurantId, version})`, фикстура `ws-shadow-changed.json`, схема `WsShadowChanged`; наблюдателю — только своих ресторанов · реш. 654 · B (заменить разбор из `Unknown` на типизированное сообщение; формат `{"deviceId": …}` совместим — добавлены `restaurantId` и `version`).
+- 05.12 · `RestaurantDto.devicesTotal`, `RestaurantDto.devicesOnline` (необязательные; заполняются в `GET /restaurants` и `GET /restaurants/{id}`) · реш. 655 · B (убрать подсчёт по `GET /devices`).
+- 05.12 · `UpdateRestaurantRequestDto.clearWorkHours: Boolean?` — `true` сбрасывает рабочие часы (ресторан открыт всегда); вместе с `workHours` — 400 `clearWorkHours:with_work_hours`; фикстура `rest-console-update-restaurant-request-clear-hours.json` · реш. 655 · B (вместо недели `00:00–24:00`).
 
 ## ДМ3. Брокер: DynSec-роли ресторанов, mTLS, CA устройств
 

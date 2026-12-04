@@ -1,5 +1,6 @@
 package ru.restofleet.server.app.di
 
+import ru.restofleet.server.api.ProfileUseCases
 import ru.restofleet.server.api.AuditUseCases
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.Koin
@@ -103,8 +104,9 @@ fun apiUseCases(koin: Koin): ApiUseCases = with(koin) {
     ApiUseCases(
         access = AccessUseCases(get(), get()),
         audit = AuditUseCases(get()),
+        profiles = ProfileUseCases(get(), get(), get(), get(), get()),
         auth = AuthUseCases(get(), get(), get()),
-        restaurants = RestaurantUseCases(get(), get(), get(), get()),
+        restaurants = RestaurantUseCases(get(), get(), get(), get(), get()),
         devices = DeviceUseCases(get(), get(), get(), get(), get(), get()),
         shadows = ShadowUseCases(get(), get()),
         commands = CommandUseCases(get(), get(), get(), get(), get()),

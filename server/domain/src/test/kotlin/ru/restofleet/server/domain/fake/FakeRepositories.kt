@@ -1,5 +1,9 @@
 package ru.restofleet.server.domain.fake
 
+import ru.restofleet.server.domain.profile.ParamProfile
+import ru.restofleet.server.domain.profile.ParamProfileRepository
+import ru.restofleet.server.domain.profile.ProfileKey
+import ru.restofleet.server.domain.profile.ProfileScope
 import ru.restofleet.server.domain.provisioning.DeviceCertificateRepository
 import ru.restofleet.server.domain.provisioning.DeviceCertificate
 import ru.restofleet.server.domain.command.CommandConfirmation
@@ -156,6 +160,8 @@ class FakeFleetQueries(private val db: InMemoryDb) : FleetQueries {
             offline = live.count { it.status == DeviceStatus.OFFLINE },
             offlineRecently = live.count { it.status == DeviceStatus.OFFLINE && (it.lastSeenAt ?: 0) >= offlineSince },
             byRestaurant = live.groupingBy { it.restaurantId }.eachCount(),
+            onlineByRestaurant = live.filter { it.status == DeviceStatus.ONLINE }
+                .groupingBy { it.restaurantId }.eachCount(),
         )
     }
 }
@@ -513,4 +519,16 @@ class FakeDeviceCertificateRepository(private val db: InMemoryDb) : DeviceCertif
         }
         return n
     }
+}
+
+class FakeParamProfileRepository(private val db: InMemoryDb) : ParamProfileRepository {
+    override suspend fun find(key: ProfileKey): ParamProfile? = db.read { it.profiles[key] }
+
+    override suspend fun list(scope: ProfileScope?): List<ParamProfile> = db.read { s ->
+        s.profiles.values.filter { scope == null || it.key.scope == scope }
+            .sortedWith(compareBy({ it.key.scope }, { it.key.ref }))
+    }
+
+    override suspend fun upsert(profile: ParamProfile) =
+        db.update { it.copy(profiles = it.profiles + (profile.key to profile)) }
 }

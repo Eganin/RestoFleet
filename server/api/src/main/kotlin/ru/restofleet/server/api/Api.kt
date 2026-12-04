@@ -1,5 +1,6 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.api.profile.profileRoutes
 import ru.restofleet.server.api.provisioning.certificateRoute
 import ru.restofleet.server.api.access.auditRoute
 import io.ktor.serialization.kotlinx.json.json
@@ -114,6 +115,7 @@ fun Application.restofleetApi(useCases: ApiUseCases, settings: ApiSettings) {
                 shadowRoutes(useCases.shadows, useCases.access)
                 commandRoutes(useCases.commands, useCases.access)
                 permitted(Permission.PROVISIONING_ISSUE) { tokenRoutes(useCases.provisioning) }
+                profileRoutes(useCases.profiles, useCases.access)
                 alertRoutes(useCases.alerts)
                 incidentRoutes(useCases.incidents)
                 permitted(Permission.SUMMARY_READ) {
