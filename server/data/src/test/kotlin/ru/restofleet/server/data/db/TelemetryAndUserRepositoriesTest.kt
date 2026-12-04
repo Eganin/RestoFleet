@@ -135,6 +135,24 @@ internal class TelemetryAndUserRepositoriesTest : PostgresTest() {
     }
 
     @Test
+    fun `role is checked by the database and observer restaurants are replaced as a set`() {
+        val user = User(Samples.uuid(), "observer", "h", "observer", T0).also { tx { users.insert(it) } }
+        val a = givenRestaurant()
+        val b = givenRestaurant()
+        val links = ExposedUserRestaurantRepository()
+
+        tx { users.updateRole(user.id, "support") }
+        tx { links.replace(user.id, setOf(a.id, b.id)) }
+        tx { links.replace(user.id, setOf(b.id)) }
+
+        assertThat(tx { users.findById(user.id) }!!.role).isEqualTo("support")
+        assertThat(tx { links.restaurantsOf(user.id) }).containsExactly(b.id)
+        assertThat(tx { links.restaurantsOf("not-a-uuid") }).isEmpty()
+        // V5: CHECK (role IN ('admin','support','observer'))
+        assertFailsWith<SQLException> { tx { users.updateRole(user.id, "root") } }
+    }
+
+    @Test
     fun `refresh token is consumed once, not after expiry, and revokeAll stops the rest`() {
         val user = User(Samples.uuid(), "admin", "h", User.ROLE_ADMIN, T0).also { tx { users.insert(it) } }
         fun token(n: Int, expiresAt: Long = T0 + 1_000, family: String = Samples.uuid()) = RefreshToken(

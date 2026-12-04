@@ -4,6 +4,8 @@ import ru.restofleet.server.domain.auth.RefreshTokenRepository
 import ru.restofleet.server.domain.common.SecretDigest
 import ru.restofleet.server.domain.common.TransactionRunner
 import ru.restofleet.server.domain.common.inTransaction
+import ru.restofleet.server.domain.realtime.EventBus
+import ru.restofleet.server.domain.realtime.RealtimeEvent
 import ru.restofleet.shared.kernel.Clock
 
 /**
@@ -16,13 +18,16 @@ class Logout(
     private val digest: SecretDigest,
     private val tx: TransactionRunner,
     private val clock: Clock,
+    private val bus: EventBus,
 ) {
     suspend operator fun invoke(refreshToken: String) {
         if (refreshToken.isBlank() || refreshToken.length > MAX_TOKEN) return
         val hash = digest.sha256(refreshToken)
-        tx.inTransaction {
-            refreshTokens.findByHash(hash)?.let { refreshTokens.revokeFamily(it.familyId, clock.nowMillis()) }
+        val userId = tx.inTransaction {
+            refreshTokens.findByHash(hash)?.also { refreshTokens.revokeFamily(it.familyId, clock.nowMillis()) }?.userId
         }
+        // После commit: WebSocket пользователя закрываются (RV-15)
+        userId?.let { bus.publish(RealtimeEvent.SessionsRevoked(it)) }
     }
 
     private companion object {

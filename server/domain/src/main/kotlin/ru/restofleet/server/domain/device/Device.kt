@@ -82,6 +82,8 @@ data class DeviceFilter(
     val query: String? = null,
     val agentVersion: String? = null,
     val problemsOnly: Boolean = false,
+    /** Область наблюдателя (реш. 612): `null` — все рестораны; пусто — ничего. */
+    val restaurantIds: Set<RestaurantId>? = null,
 )
 
 /** Что сообщило устройство о себе при подключении (`status: online`). */

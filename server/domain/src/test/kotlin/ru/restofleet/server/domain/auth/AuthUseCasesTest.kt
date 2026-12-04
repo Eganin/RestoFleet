@@ -3,6 +3,7 @@ package ru.restofleet.server.domain.auth
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import ru.restofleet.server.domain.access.Role
 import ru.restofleet.server.domain.auth.usecase.Login
 import ru.restofleet.server.domain.auth.usecase.RefreshSession
 import ru.restofleet.server.domain.auth.usecase.UpsertUser
@@ -12,10 +13,10 @@ import ru.restofleet.shared.kernel.Outcome
 
 class AuthUseCasesTest {
     private val w = World()
-    private val upsert = UpsertUser(w.users, w.hasher, w.tx, w.ids, w.clock)
+    private val upsert = UpsertUser(w.users, w.userRestaurants, w.restaurants, w.hasher, w.tx, w.ids, w.clock)
     private val login = Login(w.users, w.sessionIssuer, w.hasher, w.tx, w.clock)
     private val refresh =
-        RefreshSession(w.refreshTokens, w.users, w.sessionIssuer, w.digest, w.tx, w.clock, w.authSettings)
+        RefreshSession(w.refreshTokens, w.users, w.sessionIssuer, w.digest, w.tx, w.clock, w.authSettings, w.bus)
 
     private val password = "correct horse battery"
 
@@ -99,5 +100,33 @@ class AuthUseCasesTest {
     @Test
     fun secretsAreMaskedInToString() {
         assertThat(AccessToken("abc", 1).toString()).doesNotContain("abc")
+    }
+
+    @Test
+    fun `upsert sets role and observer restaurants by code`() = runTest {
+        w.restaurant("r-1", code = "MSK-01")
+        w.restaurant("r-2", code = "MSK-02")
+
+        val observer = upsert("observer", "observer-password-1", Role.OBSERVER, listOf("MSK-01", "MSK-02"))
+        val again = upsert("observer", "observer-password-2", Role.OBSERVER, listOf("MSK-02"))
+        val promoted = upsert("observer", "observer-password-3", Role.SUPPORT)
+
+        assertThat((observer as Outcome.Success).value.role).isEqualTo("observer")
+        assertThat((again as Outcome.Success).value.id).isEqualTo(observer.value.id)
+        assertThat((promoted as Outcome.Success).value.role).isEqualTo("support")
+        assertThat(w.db.state.users.getValue(observer.value.id).role).isEqualTo("support")
+        assertThat(w.db.state.userRestaurants[observer.value.id]).isEmpty()
+    }
+
+    @Test
+    fun `upsert rejects unknown restaurant and restaurants of non observer`() = runTest {
+        w.restaurant("r-1", code = "MSK-01")
+
+        val unknown = upsert("observer", "observer-password-1", Role.OBSERVER, listOf("MSK-01", "NOPE"))
+        val notObserver = upsert("support", "support-password-1", Role.SUPPORT, listOf("MSK-01"))
+
+        assertThat(unknown).isEqualTo(Outcome.Failure(ServerError.Validation("restaurants", "unknown")))
+        assertThat(notObserver).isEqualTo(Outcome.Failure(ServerError.Validation("restaurants", "observer_only")))
+        assertThat(w.db.state.users).isEmpty()
     }
 }

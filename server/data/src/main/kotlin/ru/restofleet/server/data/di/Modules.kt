@@ -27,6 +27,10 @@ import ru.restofleet.server.data.db.ExposedTelemetryRepository
 import ru.restofleet.server.data.db.ExposedTokenRepository
 import ru.restofleet.server.data.db.ExposedTransactionRunner
 import ru.restofleet.server.data.db.ExposedUserRepository
+import ru.restofleet.server.data.db.ExposedUserRestaurantRepository
+import ru.restofleet.server.domain.access.UserRestaurantRepository
+import ru.restofleet.server.domain.access.usecase.CheckDeviceAccess
+import ru.restofleet.server.domain.access.usecase.ResolvePrincipal
 import ru.restofleet.server.data.health.BrokerHealthProbe
 import ru.restofleet.server.data.health.DatabaseHealthProbe
 import ru.restofleet.server.data.ingest.DeviceMessageDecoder
@@ -155,6 +159,9 @@ val domainModule = module {
     factoryOf(::RefreshSession)
     factoryOf(::Logout)
     factoryOf(::UpsertUser)
+    // Кэш ресторанов наблюдателя на 30 с — один на процесс (реш. 612)
+    singleOf(::ResolvePrincipal)
+    factoryOf(::CheckDeviceAccess)
     singleOf(::SessionIssuer)
     factoryOf(::AlertProcessor)
     factoryOf(::ListAlerts)
@@ -192,6 +199,7 @@ val dataModule = module {
     singleOf(::ExposedTelemetryRepository) { bind<TelemetryRepository>() }
     singleOf(::ExposedCommandRepository) { bind<CommandRepository>() }
     singleOf(::ExposedUserRepository) { bind<UserRepository>() }
+    singleOf(::ExposedUserRestaurantRepository) { bind<UserRestaurantRepository>() }
     singleOf(::ExposedRefreshTokenRepository) { bind<RefreshTokenRepository>() }
     singleOf(::ExposedAlertRepository) { bind<AlertRepository>() }
     singleOf(::ExposedAlertConditionRepository) { bind<AlertConditionRepository>() }

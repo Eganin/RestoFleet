@@ -11,6 +11,8 @@
 - 05.12 — 1.1–1.5 в рабочей копии: `shared:shadow` (`WorkSchedule`, `ShadowMerge`/`ShadowLayer`, `ProbeTypes`), `shared:protocol` (MQTT и REST DTO Д, `ProvisioningQr`, пути), 34 новых фикстуры, `openapi.yaml` 2.0.0-diploma (21 операция `x-planned`), toml, Konsist. Модульные тесты и detekt зелёные. Rulings 630–640.
 - 05.12 — гейт ДМ1 №1 — rc=1 (4 мин 54 с): `CommandMapperTest` агента (`unlock_task` ещё не известен агенту → исключение до ДМ10) и нестабильный `AlertsRepositoryTest` консоли (повтор зелёный). Реш. 641. Гейт №2 — rc=0, коммит ДМ1.
 
+- 05.12 — ДМ2 начата: domain `access/` (`Role`, `Permission`, `AccessPolicy`, `Principal`, `RestaurantScope`, `ResolvePrincipal` с кэшем 30 с, `CheckDeviceAccess`), JWT всех ролей, `permitted(...)` на каждом маршруте, `GET /me`, область наблюдателя (списки, 404 на чужое, сводка, инциденты, WS), закрытие WS при выходе и `revokeAll` (RV-15), V5 (роли, `user_restaurants`, `audit_log`, подтверждения, групповые команды), `UpsertUser` с ролью и ресторанами, seed (support → support, observer), CLI `user`. `EndpointAccessMatrixTest`. Гейт 2.1–2.4: №1 rc=1 (длина строк, Konsist: вложенный класс в use case), №2 rc=0 → коммит. Rulings 642–646.
+
 **Последний зелёный коммит:** ДМ1 `feat(contract): diploma DTO, MQTT extensions, shadow merge and work schedule`. **Текущий шаг:** ДМ1 закрыта. **Дальше:** ДМ2. **Известные проблемы:** `console/feature/alerts/alerts-data` `AlertsRepositoryTest` «lists load three states in parallel» нестабилен (порядок параллельных запросов; при повторе зелёный) — для B. Тест агента `CommandMapperTest` исключает `unlock_task` до ДМ10 (C снимает, реш. 641).
 
 ## Изменения контракта

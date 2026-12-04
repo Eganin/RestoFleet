@@ -4,6 +4,14 @@
 users:
   - login: admin
     passwordSecret: admin-password
-  # Инженер поддержки — вход в консоль (реш. 417; роль admin — роли в дипломе). Пароль — deploy/out/support-password
+    role: admin
+  # Инженер поддержки (реш. 417, 612): роль support — без опасных команд, правил и глобального профиля.
+  # Пароль — deploy/out/support-password
   - login: support
     passwordSecret: support-password
+    role: support
+  # Наблюдатель (реш. 612): только чтение двух ресторанов. Пароль — deploy/out/observer-password
+  - login: observer
+    passwordSecret: observer-password
+    role: observer
+    restaurants: [MSK-01, MSK-02]

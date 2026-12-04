@@ -1,5 +1,7 @@
 package ru.restofleet.server.domain.fake
 
+import ru.restofleet.server.domain.access.UserRestaurantRepository
+
 import ru.restofleet.server.domain.auth.RefreshToken
 import ru.restofleet.server.domain.auth.RefreshTokenRepository
 import ru.restofleet.server.domain.auth.User
@@ -62,6 +64,7 @@ class FakeDeviceRepository(private val db: InMemoryDb) : DeviceRepository {
     override suspend fun list(filter: DeviceFilter, page: PageRequest): List<Device> = db.read { s ->
         s.devices.values
             .filter { filter.restaurantId == null || it.restaurantId == filter.restaurantId }
+            .filter { filter.restaurantIds == null || it.restaurantId in filter.restaurantIds }
             .filter { filter.role == null || it.role == filter.role }
             .filter { filter.status == null || it.status == filter.status }
             .filter { filter.agentVersion == null || it.agentVersion == filter.agentVersion }
@@ -133,8 +136,9 @@ class FakeFleetQueries(private val db: InMemoryDb) : FleetQueries {
         s.devices.values.filter { !it.isDecommissioned && (it.lastSeenAt ?: Long.MIN_VALUE) >= seenSince }
     }
 
-    override suspend fun counts(offlineSince: Long): DeviceCounts = db.read { s ->
+    override suspend fun counts(offlineSince: Long, restaurantIds: Set<RestaurantId>?): DeviceCounts = db.read { s ->
         val live = s.devices.values.filterNot { it.isDecommissioned }
+            .filter { restaurantIds == null || it.restaurantId in restaurantIds }
         DeviceCounts(
             total = live.size,
             online = live.count { it.status == DeviceStatus.ONLINE },
@@ -374,6 +378,9 @@ class FakeUserRepository(private val db: InMemoryDb) : UserRepository {
 
     override suspend fun updatePassword(id: String, passwordHash: String) =
         db.update { s -> s.copy(users = s.users + (id to s.users.getValue(id).copy(passwordHash = passwordHash))) }
+
+    override suspend fun updateRole(id: String, role: String) =
+        db.update { s -> s.copy(users = s.users + (id to s.users.getValue(id).copy(role = role))) }
 }
 
 class FakeRefreshTokenRepository(private val db: InMemoryDb) : RefreshTokenRepository {
@@ -419,4 +426,12 @@ class FakeRefreshTokenRepository(private val db: InMemoryDb) : RefreshTokenRepos
         active.forEach { insert(it.copy(revokedAt = now)) }
         return active.size
     }
+}
+
+class FakeUserRestaurantRepository(private val db: InMemoryDb) : UserRestaurantRepository {
+    override suspend fun restaurantsOf(userId: String): Set<RestaurantId> =
+        db.read { it.userRestaurants[userId].orEmpty() }
+
+    override suspend fun replace(userId: String, restaurantIds: Set<RestaurantId>) =
+        db.update { it.copy(userRestaurants = it.userRestaurants + (userId to restaurantIds)) }
 }

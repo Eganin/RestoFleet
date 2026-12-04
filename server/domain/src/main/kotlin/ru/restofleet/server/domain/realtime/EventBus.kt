@@ -23,6 +23,9 @@ sealed interface RealtimeEvent {
     data class AlertChanged(val view: AlertView) : RealtimeEvent
 
     data class IncidentChanged(val view: IncidentView) : RealtimeEvent
+
+    /** Сессии пользователя отозваны (выход, кража refresh): его WebSocket закрываются (RV-15, реш. 643). */
+    data class SessionsRevoked(val userId: String) : RealtimeEvent
 }
 
 /**

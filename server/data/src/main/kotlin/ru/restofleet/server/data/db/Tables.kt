@@ -123,7 +123,7 @@ internal object EventsTable : Table("events") {
 }
 
 internal object CommandsTable : Table("commands") {
-    val cmdId = varchar("cmd_id", 64)
+    val cmdId = varchar("cmd_id", 160)
     val deviceId = varchar("device_id", 64)
     val type = varchar("type", 64)
     val params = json("params")
@@ -134,6 +134,7 @@ internal object CommandsTable : Table("commands") {
     val finishedAt = timestampWithTimeZone("finished_at").nullable()
     val result = json("result").nullable()
     val reason = text("reason").nullable()
+    val groupId = varchar("group_id", 64).nullable()
     override val primaryKey = PrimaryKey(cmdId)
 }
 
@@ -144,6 +145,12 @@ internal object UsersTable : Table("users") {
     val role = varchar("role", 16)
     val createdAt = timestampWithTimeZone("created_at")
     override val primaryKey = PrimaryKey(id)
+}
+
+internal object UserRestaurantsTable : Table("user_restaurants") {
+    val userId = javaUUID("user_id")
+    val restaurantId = javaUUID("restaurant_id")
+    override val primaryKey = PrimaryKey(userId, restaurantId)
 }
 
 internal object RefreshTokensTable : Table("refresh_tokens") {

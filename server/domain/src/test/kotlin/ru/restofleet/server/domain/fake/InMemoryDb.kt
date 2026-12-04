@@ -41,6 +41,7 @@ data class DbState(
     val probeStates: Map<Pair<DeviceId, String>, StoredProbeState> = emptyMap(),
     val incidents: Map<String, Incident> = emptyMap(),
     val history: Map<Long, List<RestaurantStats>> = emptyMap(),
+    val userRestaurants: Map<String, Set<RestaurantId>> = emptyMap(),
 )
 
 /**

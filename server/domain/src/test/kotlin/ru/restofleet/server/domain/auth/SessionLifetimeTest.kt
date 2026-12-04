@@ -1,5 +1,7 @@
 package ru.restofleet.server.domain.auth
 
+import ru.restofleet.server.domain.realtime.RealtimeEvent
+
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -14,11 +16,11 @@ import ru.restofleet.shared.kernel.Outcome
 /** Сессии пользователя (реш. 417): семейство refresh-токенов, потолок 7 сут, простой 24 ч, выход. */
 class SessionLifetimeTest {
     private val w = World()
-    private val upsert = UpsertUser(w.users, w.hasher, w.tx, w.ids, w.clock)
+    private val upsert = UpsertUser(w.users, w.userRestaurants, w.restaurants, w.hasher, w.tx, w.ids, w.clock)
     private val login = Login(w.users, w.sessionIssuer, w.hasher, w.tx, w.clock)
     private val refresh =
-        RefreshSession(w.refreshTokens, w.users, w.sessionIssuer, w.digest, w.tx, w.clock, w.authSettings)
-    private val logout = Logout(w.refreshTokens, w.digest, w.tx, w.clock)
+        RefreshSession(w.refreshTokens, w.users, w.sessionIssuer, w.digest, w.tx, w.clock, w.authSettings, w.bus)
+    private val logout = Logout(w.refreshTokens, w.digest, w.tx, w.clock, w.bus)
     private val password = "correct horse battery"
 
     private suspend fun signIn(): SessionTokens {
@@ -81,6 +83,10 @@ class SessionLifetimeTest {
         assertThat(refresh(desktop.refreshToken)).isInstanceOf(Outcome.Success::class.java)
         assertThat(w.db.state.refreshTokens.values.filter { it.familyId == stored(phone.refreshToken).familyId }
             .all { it.revokedAt != null }).isTrue()
+        // RV-15: выход закрывает WebSocket пользователя — событие после commit, неизвестный токен событий не даёт
+        val userId = stored(phone.refreshToken).userId
+        assertThat(w.bus.published.filterIsInstance<RealtimeEvent.SessionsRevoked>())
+            .containsExactly(RealtimeEvent.SessionsRevoked(userId), RealtimeEvent.SessionsRevoked(userId))
     }
 
     @Test
@@ -149,6 +155,8 @@ class SessionLifetimeTest {
         assertThat(refresh(owner.refreshToken)).isEqualTo(Outcome.Failure(ServerError.Unauthorized))
         assertThat(refresh(thief.refreshToken)).isEqualTo(Outcome.Failure(ServerError.Unauthorized))
         assertThat(refresh(desktop.refreshToken)).isEqualTo(Outcome.Failure(ServerError.Unauthorized))
+        // revokeAll закрывает и WebSocket пользователя (RV-15)
+        assertThat(w.bus.published.filterIsInstance<RealtimeEvent.SessionsRevoked>()).isNotEmpty()
     }
 
     @Test

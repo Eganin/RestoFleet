@@ -713,7 +713,6 @@ paths:
     get:
       tags: [access]
       summary: Текущий пользователь, роль и права (реш. 612)
-      x-planned: true
       responses:
         "200":
           description: Пользователь

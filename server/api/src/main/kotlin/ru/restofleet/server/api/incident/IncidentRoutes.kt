@@ -22,6 +22,12 @@ import ru.restofleet.shared.protocol.rest.console.IncidentActionDto
 import ru.restofleet.shared.protocol.rest.console.IncidentDetailsDto
 import ru.restofleet.shared.protocol.rest.console.IncidentDto
 import ru.restofleet.shared.protocol.rest.console.IncidentEvidenceDto
+import ru.restofleet.server.api.access.permitted
+import ru.restofleet.server.api.access.scope
+import ru.restofleet.server.api.error.toApiException
+import ru.restofleet.server.domain.access.Permission
+import ru.restofleet.server.domain.access.RestaurantScope
+import ru.restofleet.server.domain.common.ServerError
 import ru.restofleet.shared.protocol.rest.console.IncidentKinds
 import ru.restofleet.shared.protocol.rest.console.IncidentThresholdsDto
 import ru.restofleet.shared.protocol.rest.console.ItemsDto
@@ -30,17 +36,45 @@ import ru.restofleet.shared.protocol.rest.console.RestaurantEvidenceDto
 /** Сводные инциденты (FR-CN-10; реш. 412, 441): список, карточка с доказательствами, подтверждение. */
 fun Route.incidentRoutes(useCases: IncidentUseCases) {
     route("/incidents") {
-        get {
-            call.respond(ItemsDto(useCases.list(call.incidentFilter(), call.page()).map { it.toDto() }))
+        permitted(Permission.INCIDENT_READ) {
+            get {
+                val scope = call.scope()
+                val items = useCases.list(call.incidentFilter(), call.page()).mapNotNull { it.within(scope) }
+                call.respond(ItemsDto(items.map { it.toDto() }))
+            }
+            get("/{id}") {
+                val id = call.pathParam("id")
+                val view = useCases.get(id).orThrow().within(call.scope())
+                    ?: throw ServerError.NotFound("incident", id).toApiException()
+                call.respond(view.toDetailsDto())
+            }
         }
-        get("/{id}") {
-            call.respond(useCases.get(call.pathParam("id")).orThrow().toDetailsDto())
+        permitted(Permission.INCIDENT_MANAGE) {
+            patch("/{id}") {
+                val action = call.receive<IncidentActionDto>()
+                if (action.action != ACKNOWLEDGE) throw ApiException.validation("action", "unknown")
+                val by = call.userLogin()
+                call.respond(useCases.acknowledge(call.pathParam("id"), by, action.comment).orThrow().toDto())
+            }
         }
-        patch("/{id}") {
-            val action = call.receive<IncidentActionDto>()
-            if (action.action != ACKNOWLEDGE) throw ApiException.validation("action", "unknown")
-            call.respond(useCases.acknowledge(call.pathParam("id"), call.userLogin(), action.comment).orThrow().toDto())
-        }
+    }
+}
+
+/**
+ * Инцидент в области наблюдателя (реш. 612, 642): виден, если затрагивает хотя бы один его ресторан; рестораны и
+ * доказательства других ресторанов скрываются. Глобальный инцидент без его ресторанов — не виден.
+ */
+internal fun IncidentView.within(scope: RestaurantScope): IncidentView? = when (scope) {
+    RestaurantScope.All -> this
+    is RestaurantScope.Only -> takeIf { view -> view.incident.restaurants.any(scope::allows) }?.let { view ->
+        val evidence = view.incident.evidence
+        view.copy(
+            restaurants = view.restaurants.filter { scope.allows(it.id) },
+            incident = view.incident.copy(
+                restaurants = view.incident.restaurants.filter(scope::allows),
+                evidence = evidence.copy(restaurants = evidence.restaurants.filter { scope.allows(it.restaurantId) }),
+            ),
+        )
     }
 }
 

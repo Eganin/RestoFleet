@@ -1,5 +1,7 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.domain.access.usecase.CheckDeviceAccess
+import ru.restofleet.server.domain.access.usecase.ResolvePrincipal
 import ru.restofleet.server.domain.alert.usecase.AcknowledgeAlert
 import ru.restofleet.server.domain.alert.usecase.GetSummary
 import ru.restofleet.server.domain.alert.usecase.ListAlerts
@@ -44,6 +46,7 @@ import ru.restofleet.shared.kernel.Outcome
  * (`server:app`, Koin). Группы — по фичам, чтобы у функции маршрутов было немного параметров.
  */
 class ApiUseCases(
+    val access: AccessUseCases,
     val auth: AuthUseCases,
     val restaurants: RestaurantUseCases,
     val devices: DeviceUseCases,
@@ -59,6 +62,9 @@ class ApiUseCases(
 
 /** WebSocket консоли: хаб рассылки (создаёт composition root вместе с шиной) и часы для `exp`. */
 class RealtimeUseCases(val hub: RealtimeHub, val clock: Clock)
+
+/** Доступ (реш. 612): пользователь запроса и проверка устройства в его области. */
+class AccessUseCases(val resolve: ResolvePrincipal, val device: CheckDeviceAccess)
 
 class AuthUseCases(val login: Login, val refresh: RefreshSession, val logout: Logout)
 

@@ -177,6 +177,7 @@ class BackendOnPostgresTest {
             )
             secret("admin-password", ADMIN_PASSWORD)
             secret("support-password", "support-password-for-tests")
+            secret("observer-password", "observer-password-for-tests")
         }
 
         @AfterClass

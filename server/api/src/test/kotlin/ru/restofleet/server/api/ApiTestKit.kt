@@ -10,7 +10,16 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import io.mockk.coEvery
 import io.mockk.mockk
+import ru.restofleet.server.domain.access.UserRestaurantRepository
+import ru.restofleet.server.domain.access.usecase.CheckDeviceAccess
+import ru.restofleet.server.domain.access.usecase.ResolvePrincipal
+import ru.restofleet.server.domain.common.TransactionRunner
+import ru.restofleet.server.domain.device.DeviceRepository
+import ru.restofleet.server.domain.restaurant.RestaurantId
+import ru.restofleet.shared.kernel.DeviceId
+import ru.restofleet.shared.kernel.Outcome
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -53,12 +62,37 @@ class ApiTestKit(
     val clock = TestClock()
     val hub = RealtimeHub(bus, alerts.summary, clock, realtimeSettings) { bus.dropped }
 
+    /** Рестораны наблюдателей (`user_restaurants`) и устройства по ресторанам — для области наблюдателя. */
+    val observerRestaurants = mutableMapOf<String, Set<RestaurantId>>()
+    val deviceRestaurants = mutableMapOf<DeviceId, RestaurantId>()
+    private val passThrough = object : TransactionRunner {
+        override suspend fun <T, E> transactional(block: suspend () -> Outcome<T, E>): Outcome<T, E> = block()
+    }
+    private val userRestaurants = object : UserRestaurantRepository {
+        override suspend fun restaurantsOf(userId: String): Set<RestaurantId> = observerRestaurants[userId].orEmpty()
+
+        override suspend fun replace(userId: String, restaurantIds: Set<RestaurantId>) = Unit
+    }
+    private val deviceRepository = mockk<DeviceRepository> {
+        coEvery { findById(any()) } answers {
+            // MockK отдаёт value class аргументом-строкой
+            val id = args[0] as? DeviceId ?: checkNotNull(DeviceId.parse(args[0].toString()))
+            deviceRestaurants[id]?.let { Samples.device.copy(id = id, restaurantId = it) }
+        }
+    }
+    val access = AccessUseCases(
+        ResolvePrincipal(userRestaurants, passThrough, SystemClock),
+        CheckDeviceAccess(deviceRepository, passThrough),
+    )
+
     val useCases = ApiUseCases(
-        auth, restaurants, devices, shadows, commands, provisioning, poll, health, alerts, incidents,
+        access, auth, restaurants, devices, shadows, commands, provisioning, poll, health, alerts, incidents,
         RealtimeUseCases(hub, clock),
     )
 
     val admin = User("u-1", "admin", "hash", User.ROLE_ADMIN, 0)
+    val support = User("u-2", "support", "hash", "support", 0)
+    val observer = User("u-3", "observer", "hash", "observer", 0)
 
     fun token(user: User = admin, clock: Clock = SystemClock, settings: JwtSettings = jwt): String =
         JwtAccessTokenIssuer(settings, clock, UuidIdGenerator()).issue(user).token

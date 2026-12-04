@@ -6,6 +6,7 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 import ru.restofleet.server.api.AlertUseCases
+import ru.restofleet.server.api.AccessUseCases
 import ru.restofleet.server.api.ApiUseCases
 import ru.restofleet.server.api.ApiSettings
 import ru.restofleet.server.api.IncidentUseCases
@@ -99,6 +100,7 @@ fun databaseModules(runtime: RuntimeConfig): List<Module> = listOf(appModule(run
 /** Use cases маршрутам — параметрами (арх. разд. 8): `get()` только здесь, в composition root. */
 fun apiUseCases(koin: Koin): ApiUseCases = with(koin) {
     ApiUseCases(
+        access = AccessUseCases(get(), get()),
         auth = AuthUseCases(get(), get(), get()),
         restaurants = RestaurantUseCases(get(), get(), get(), get()),
         devices = DeviceUseCases(get(), get(), get(), get(), get(), get()),

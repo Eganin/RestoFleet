@@ -2,6 +2,7 @@ package ru.restofleet.server.app.seed
 
 import com.charleskorn.kaml.Yaml
 import kotlinx.serialization.Serializable
+import ru.restofleet.server.domain.access.Role
 import ru.restofleet.server.domain.auth.usecase.UpsertUser
 import ru.restofleet.server.domain.common.ServerError
 import ru.restofleet.server.domain.restaurant.RestaurantDraft
@@ -28,8 +29,14 @@ data class SeedRestaurant(
 @Serializable
 data class UsersFile(val users: List<SeedUser>)
 
+/** [role] — `admin` | `support` | `observer` (реш. 612); [restaurants] — коды ресторанов наблюдателя. */
 @Serializable
-data class SeedUser(val login: String, val passwordSecret: String)
+data class SeedUser(
+    val login: String,
+    val passwordSecret: String,
+    val role: String = "admin",
+    val restaurants: List<String> = emptyList(),
+)
 
 /** Строгий разбор: неизвестный ключ (`password:` в `users.yaml`, опечатка) — ошибка, а не молчаливый пропуск. */
 object SeedFiles {
@@ -64,7 +71,13 @@ class Seeder(
             }
         }
         users.users.forEach { u ->
-            when (val result = upsertUser(u.login, password(u))) {
+            val role = Role.fromCode(u.role)
+            val result = if (role == null) {
+                Outcome.Failure(ServerError.Validation("role", "unknown"))
+            } else {
+                upsertUser(u.login, password(u), role, u.restaurants)
+            }
+            when (result) {
                 is Outcome.Success -> seededUsers++
                 is Outcome.Failure -> errors += "user ${u.login}: ${result.error.describe()}"
             }

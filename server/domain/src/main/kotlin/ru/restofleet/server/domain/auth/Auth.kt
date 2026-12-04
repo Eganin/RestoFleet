@@ -1,6 +1,6 @@
 package ru.restofleet.server.domain.auth
 
-/** Пользователь консоли/Swagger (FR-BE-52; в К одна роль `admin`, реш. 216). */
+/** Пользователь консоли/Swagger (FR-BE-52): роль `admin`, `support` или `observer` (реш. 612). */
 data class User(
     val id: String,
     val login: String,
@@ -86,6 +86,8 @@ interface UserRepository {
     suspend fun findById(id: String): User?
 
     suspend fun updatePassword(id: String, passwordHash: String)
+
+    suspend fun updateRole(id: String, role: String)
 }
 
 /** Порт refresh-токенов. Только в транзакции. */

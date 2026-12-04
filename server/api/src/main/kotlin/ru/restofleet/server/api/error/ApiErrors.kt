@@ -63,6 +63,7 @@ fun <T> Outcome<T, ServerError>.orThrow(): T = when (this) {
 internal object ErrorCodes {
     const val BAD_REQUEST = "bad_request"
     const val UNAUTHORIZED = "unauthorized"
+    const val FORBIDDEN = "forbidden"
     const val NOT_FOUND = "not_found"
     const val RATE_LIMITED = "rate_limited"
     const val PAYLOAD_TOO_LARGE = "payload_too_large"

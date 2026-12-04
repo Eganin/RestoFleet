@@ -25,6 +25,12 @@ class CliAndConfigTest {
             .isEqualTo(Command.Seed("r.yaml", "u.yaml", null))
         val reordered = listOf("seed", "--users", "u.yaml", "--restaurants", "r.yaml", "--secrets-dir", "/s")
         assertThat(Cli.parse(reordered).getOrNull()).isEqualTo(Command.Seed("r.yaml", "u.yaml", "/s"))
+        // Пользователь VPS (реш. 601, 612): пароль только файлом
+        val user =
+            listOf("user", "--login", "obs", "--role", "observer", "--password-file", "/p", "--restaurants", "A, B")
+        assertThat(Cli.parse(user).getOrNull()).isEqualTo(Command.User("obs", "observer", "/p", listOf("A", "B")))
+        assertThat(Cli.parse(listOf("user", "--login", "a", "--role", "admin", "--password-file", "/p")).getOrNull())
+            .isEqualTo(Command.User("a", "admin", "/p", emptyList()))
 
         listOf(
             listOf("serve", "now"),
@@ -33,6 +39,8 @@ class CliAndConfigTest {
             listOf("seed", "--restaurants", "r.yaml", "--users"),
             listOf("seed", "--restaurants", "r.yaml", "--users", "u.yaml", "--password", "x"),
             listOf("drop-database"),
+            listOf("user", "--login", "a", "--role", "admin"),
+            listOf("user", "--login", "a", "--role", "admin", "--password-file", "/p", "--password", "x"),
         ).forEach { assertThat(Cli.parse(it).errorOrNull()).isEqualTo(Cli.USAGE) }
     }
 

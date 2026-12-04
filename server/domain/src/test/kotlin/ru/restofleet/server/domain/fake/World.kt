@@ -41,6 +41,7 @@ class World {
     val commands = FakeCommandRepository(db)
     val users = FakeUserRepository(db)
     val refreshTokens = FakeRefreshTokenRepository(db)
+    val userRestaurants = FakeUserRestaurantRepository(db)
     val broker = FakeBrokerAccounts()
     val publisher = FakePublisher(db)
     val hasher = FakePasswordHasher()

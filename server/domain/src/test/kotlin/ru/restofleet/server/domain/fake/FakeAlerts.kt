@@ -60,6 +60,7 @@ class FakeAlertRepository(private val db: InMemoryDb) : AlertRepository {
             .filter { filter.state == null || it.state == filter.state }
             .filter { !filter.activeOnly || it.isActive }
             .filter { filter.restaurantId == null || it.restaurantId == filter.restaurantId }
+            .filter { filter.restaurantIds == null || it.restaurantId in filter.restaurantIds }
             .filter { filter.deviceId == null || it.deviceId == filter.deviceId }
             .filter { filter.rule == null || it.rule == filter.rule }
             .filter { filter.includeSuppressed || it.parentIncidentId == null }
