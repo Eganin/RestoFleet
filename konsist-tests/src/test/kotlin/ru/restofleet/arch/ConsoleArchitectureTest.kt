@@ -41,7 +41,7 @@ class ConsoleArchitectureTest {
         // FR-CN-01…12 (реш. 401, 623): потеря фичи при слиянии или переименовании ловится здесь
         assertWithMessage("features").that(features.map { it.name }).containsAtLeast(
             "auth", "dashboard", "restaurants", "devices", "device-details", "shadow", "commands",
-            "alerts", "incidents", "provisioning", "availability", "profiles",
+            "alerts", "incidents", "provisioning", "availability", "profiles", "rules", "reports",
         )
     }
 

@@ -63,6 +63,8 @@ class NetworkTest {
         assertThat(ApiErrorMapper.map(404, null)).isEqualTo(ConsoleError.NotFound)
         assertThat(ApiErrorMapper.map(409, err)).isEqualTo(ConsoleError.Conflict("r"))
         assertThat(ApiErrorMapper.map(409, ApiErrorDto("code", "m"))).isEqualTo(ConsoleError.Conflict("code"))
+        assertThat(ApiErrorMapper.map(412, ApiErrorDto("confirmation_invalid", "m", reason = "expired"))).isEqualTo(ConsoleError.Conflict("confirmation_invalid"))
+        assertThat(ApiErrorMapper.map(412, null)).isEqualTo(ConsoleError.Conflict(CONFIRMATION_INVALID))
         assertThat(ApiErrorMapper.map(400, err)).isEqualTo(ConsoleError.Validation("f", "m"))
         assertThat(ApiErrorMapper.map(422, null)).isEqualTo(ConsoleError.Validation(null, "invalid request"))
         assertThat(ApiErrorMapper.map(429, null, " 7 ")).isEqualTo(ConsoleError.RateLimited(7))

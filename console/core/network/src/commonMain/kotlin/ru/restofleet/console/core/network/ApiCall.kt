@@ -18,8 +18,12 @@ private const val HTTP_UNAUTHORIZED = 401
 private const val HTTP_FORBIDDEN = 403
 private const val HTTP_NOT_FOUND = 404
 private const val HTTP_CONFLICT = 409
+private const val HTTP_PRECONDITION_FAILED = 412
 private const val HTTP_UNPROCESSABLE = 422
 private const val HTTP_TOO_MANY = 429
+
+/** Причина конфликта по умолчанию для 412: подтверждение недействительно или истекло. */
+const val CONFIRMATION_INVALID = "confirmation_invalid"
 
 /** Перевод ответа сервера в [ConsoleError] (одно место, одна таблица). */
 object ApiErrorMapper {
@@ -28,6 +32,8 @@ object ApiErrorMapper {
         HTTP_FORBIDDEN -> ConsoleError.Forbidden
         HTTP_NOT_FOUND -> ConsoleError.NotFound
         HTTP_CONFLICT -> ConsoleError.Conflict(error?.reason ?: error?.code)
+        // 412: токен подтверждения опасной команды не принят (реш. 647); в консоли это отдельная причина конфликта
+        HTTP_PRECONDITION_FAILED -> ConsoleError.Conflict(error?.code ?: CONFIRMATION_INVALID)
         HTTP_BAD_REQUEST, HTTP_UNPROCESSABLE ->
             ConsoleError.Validation(error?.field, error?.message ?: "invalid request")
         HTTP_TOO_MANY -> ConsoleError.RateLimited(retryAfter?.trim()?.toIntOrNull())

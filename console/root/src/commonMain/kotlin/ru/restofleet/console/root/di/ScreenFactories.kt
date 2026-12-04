@@ -23,6 +23,12 @@ import ru.restofleet.console.feature.profiles.component.ProfileEditorComponentFa
 import ru.restofleet.console.feature.profiles.component.ProfilesComponentFactory
 import ru.restofleet.console.feature.profiles.component.ProfilesOutput
 import ru.restofleet.console.feature.provisioning.component.ProvisioningComponentFactory
+import ru.restofleet.console.feature.reports.component.ReportsComponentFactory
+import ru.restofleet.console.feature.reports.component.ReportsOutput
+import ru.restofleet.console.feature.reports.domain.ReportTab
+import ru.restofleet.console.feature.rules.component.RuleDetailsComponentFactory
+import ru.restofleet.console.feature.rules.component.RulesComponentFactory
+import ru.restofleet.console.feature.rules.component.RulesOutput
 import ru.restofleet.console.feature.provisioning.component.ProvisioningOutput
 import ru.restofleet.console.feature.restaurants.component.RestaurantCardComponentFactory
 import ru.restofleet.console.feature.restaurants.component.RestaurantsComponentFactory
@@ -30,7 +36,6 @@ import ru.restofleet.console.feature.restaurants.component.RestaurantsOutput
 import ru.restofleet.console.feature.shadow.component.ShadowComponentFactory
 import ru.restofleet.console.root.AlertsHostComponent
 import ru.restofleet.console.root.MainNavigator
-import ru.restofleet.console.root.PlaceholderComponent
 import ru.restofleet.console.root.Screen
 import ru.restofleet.console.root.ScreenFactory
 import ru.restofleet.console.root.Tab
@@ -55,6 +60,9 @@ internal fun Scope.screenFactory(): ScreenFactory {
     val availability = get<AvailabilityComponentFactory>()
     val profiles = get<ProfilesComponentFactory>()
     val profileEditors = get<ProfileEditorComponentFactory>()
+    val rules = get<RulesComponentFactory>()
+    val ruleDetails = get<RuleDetailsComponentFactory>()
+    val reports = get<ReportsComponentFactory>()
     return ScreenFactory { context, screen, nav ->
         when (screen) {
             Screen.Dashboard -> dashboard.create(context) { dashboardOutput(it, nav) }
@@ -89,9 +97,10 @@ internal fun Scope.screenFactory(): ScreenFactory {
             Screen.Availability -> availability.create(context) { availabilityOutput(it, nav) }
             Screen.Profiles -> profiles.create(context) { profilesOutput(it, nav) }
             is Screen.ProfileEditor -> profileEditors.create(context, screen.scope, screen.ref, screen.title)
-            Screen.Rules -> PlaceholderComponent("Правила")
-            Screen.Reports -> PlaceholderComponent("Отчёты")
-            Screen.Audit -> PlaceholderComponent("Аудит")
+            Screen.Rules -> rules.create(context) { rulesOutput(it, nav) }
+            is Screen.RuleDetails -> ruleDetails.create(context, screen.ruleId)
+            Screen.Reports -> reports.create(context, ReportTab.Restaurants) { reportsOutput(it, nav) }
+            Screen.Audit -> reports.create(context, ReportTab.Audit) { reportsOutput(it, nav) }
         }
     }
 }
@@ -117,6 +126,16 @@ private fun availabilityOutput(output: AvailabilityOutput, nav: MainNavigator) =
 
 private fun profilesOutput(output: ProfilesOutput, nav: MainNavigator) = when (output) {
     is ProfilesOutput.OpenEditor -> nav.open(Screen.ProfileEditor(output.scope, output.ref, output.title))
+}
+
+private fun rulesOutput(output: RulesOutput, nav: MainNavigator) = when (output) {
+    is RulesOutput.OpenRule -> nav.open(Screen.RuleDetails(output.ruleId))
+}
+
+private fun reportsOutput(output: ReportsOutput, nav: MainNavigator) = when (output) {
+    is ReportsOutput.OpenDevice -> nav.open(Screen.DeviceDetails(output.deviceId))
+    is ReportsOutput.OpenRestaurant -> nav.open(Screen.RestaurantCard(output.restaurantId))
+    is ReportsOutput.OpenIncident -> nav.open(Screen.IncidentDetails(output.incidentId))
 }
 
 private fun alertsOutput(output: AlertsOutput, nav: MainNavigator) = when (output) {

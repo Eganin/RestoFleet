@@ -89,12 +89,15 @@ class CommandsUiStateMapper(private val available: AvailableCommands = Available
         ConsoleError.Network -> "Нет связи с сервером"
         ConsoleError.Forbidden -> "Недостаточно прав"
         ConsoleError.NotFound -> "Устройство не найдено"
-        is ConsoleError.Conflict -> "Устройство не принимает команду: ${e.reason ?: "конфликт"}"
+        is ConsoleError.Conflict ->
+            if (e.reason == CONFIRMATION_INVALID) CONFIRM_TEXT else "Устройство не принимает команду: ${e.reason ?: "конфликт"}"
         is ConsoleError.Validation -> "Сервер отклонил параметры: ${e.message}"
         else -> "Не удалось выполнить"
     }
 
     private companion object {
+        const val CONFIRMATION_INVALID = "confirmation_invalid"
+        const val CONFIRM_TEXT = "Подтверждение недействительно или истекло. Отправьте команду заново."
         const val MS_PER_TENTH = 100L
         const val TENTH = 10L
     }

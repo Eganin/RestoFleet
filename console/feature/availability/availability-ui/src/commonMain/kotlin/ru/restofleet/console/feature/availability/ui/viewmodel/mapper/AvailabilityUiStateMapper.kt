@@ -1,13 +1,14 @@
 package ru.restofleet.console.feature.availability.ui.viewmodel.mapper
 
 import ru.restofleet.console.core.common.ConsoleError
+import ru.restofleet.console.core.common.LocalTime
+import ru.restofleet.console.core.common.Percent
 import ru.restofleet.console.core.common.TimeZones
 import ru.restofleet.console.feature.availability.domain.AvailabilityAnalysis
 import ru.restofleet.console.feature.availability.domain.AvailabilityLevel
 import ru.restofleet.console.feature.availability.domain.AvailabilityMap
 import ru.restofleet.console.feature.availability.domain.AvailabilityPeriod
 import ru.restofleet.console.feature.availability.domain.AvailabilityTarget
-import ru.restofleet.console.feature.availability.domain.LocalTime
 import ru.restofleet.console.feature.availability.ui.viewmodel.AvailabilitySession
 import ru.restofleet.console.feature.availability.ui.viewmodel.AvailabilityUiState
 import ru.restofleet.console.feature.availability.ui.viewmodel.CellUi
@@ -16,7 +17,6 @@ import ru.restofleet.console.feature.availability.ui.viewmodel.HeatRowUi
 import ru.restofleet.console.feature.availability.ui.viewmodel.IncidentUi
 import ru.restofleet.console.feature.availability.ui.viewmodel.LegendUi
 import ru.restofleet.console.feature.availability.ui.viewmodel.TileUi
-import kotlin.math.roundToInt
 
 /** [offset] — смещение местного пояса в минутах на момент времени: подписи колонок показываются по местному времени. */
 class AvailabilityUiStateMapper(private val offset: (Long) -> Int = TimeZones::offsetMinutes) {
@@ -76,10 +76,7 @@ class AvailabilityUiStateMapper(private val offset: (Long) -> Int = TimeZones::o
         )
     }
 
-    private fun percent(ratio: Double): String {
-        val tenths = (ratio * PERCENT * TENTHS).roundToInt()
-        return "${tenths / TENTHS}.${tenths % TENTHS} %"
-    }
+    private fun percent(ratio: Double): String = Percent.format(ratio)
 
     private fun kindText(kind: String) = when (kind) {
         "degradation" -> "Деградация"
@@ -95,8 +92,6 @@ class AvailabilityUiStateMapper(private val offset: (Long) -> Int = TimeZones::o
 
     private companion object {
         const val SECONDS_PER_DAY = 86_400
-        const val PERCENT = 100
-        const val TENTHS = 10
         val LEGEND = listOf(
             LegendUi(AvailabilityLevel.Excellent.ordinal, "≥ 99"),
             LegendUi(AvailabilityLevel.Good.ordinal, "95–99"),

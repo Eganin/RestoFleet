@@ -123,4 +123,24 @@ class AlertsRepositoryTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `after a 1013 close the console reloads on the next connect`() = runTest {
+        val first = Session()
+        val second = Session()
+        val sessions = ArrayDeque(listOf(first, second))
+        val rt = RealtimeClient({ _, _ -> sessions.removeFirst() }, Tokens(), { "wss://x/ws" }, backgroundScope)
+        val repo = AlertsRepositoryImpl(AlertsApi(MockHttp.client { json("""{"items":[]}""") }), rt, Clock { 1L })
+
+        repo.events().test {
+            rt.start()
+            assertThat(awaitItem()).isEqualTo(AlertsEvent.ReloadNeeded)
+            first.incoming.send(SocketEvent.Closed(1013))
+            expectNoEvents()
+            testScheduler.advanceTimeBy(1_100)
+            assertThat(awaitItem()).isEqualTo(AlertsEvent.ReloadNeeded)
+            second.incoming.send(SocketEvent.Text(Fixtures.text("ws-resync")))
+            assertThat(awaitItem()).isEqualTo(AlertsEvent.ReloadNeeded)
+        }
+    }
 }

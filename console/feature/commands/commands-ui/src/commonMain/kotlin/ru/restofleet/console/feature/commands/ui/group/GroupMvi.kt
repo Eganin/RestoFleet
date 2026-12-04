@@ -27,7 +27,10 @@ data class GroupSession(
     val canDangerous: Boolean = false,
     val confirm: GroupPending? = null,
     val confirmInput: String = "",
-) : MviState
+) : MviState {
+    /** Что вводят для подтверждения: название ресторана, а если оно неизвестно (переход из аудита) — его id. */
+    val confirmName: String get() = restaurantName.ifBlank { restaurantId }
+}
 
 sealed interface GroupIntent : MviIntent {
     sealed interface User : GroupIntent {

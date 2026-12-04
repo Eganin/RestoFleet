@@ -11,7 +11,7 @@
 - 05.12 — гейт ДМ6 №1 rc=1 (5 замечаний detekt: ReturnCount, MatchingDeclarationName, MaxLineLength), №2 rc=0.
 - 05.12 — ДМ6 начата: спайк `childPanels` (реш. 670), `PermissionGate`/`UserPermissions`/`Rights`, `GET /me` (`SyncCurrentUser`), `DesktopMainComponent` + `SectionComponent`, `app-desktop` (окно 1440×900, `--snapshot-tour`), права в UI (`LocalPermissions`), починка `AlertsRepositoryTest` (реш. 674).
 
-**Последний зелёный коммит:** ДМ8 (`feat(console): availability heatmap and parameter profiles`, гейт rc=0). **Текущий шаг:** ДМ9 (9.1 правила). **Осталось:** ДМ9. **Известные проблемы:** —
+**Последний зелёный коммит:** ДМ9 (`feat(console): rules editor, reports with CSV, audit, desktop finale`, гейт rc=0). **Текущий шаг:** ДМ6–ДМ9 закрыты. **Осталось:** слияние оркестратором (ДМ15), валидация (ДМ17). **Известные проблемы:** —
 
 ## Изменения контракта (заявки к A)
 
@@ -21,3 +21,19 @@
 ## Отклонения
 
 - —
+
+## Итоги ДМ6–ДМ9
+
+**Метрики.** Гейт каждой вехи rc=0 (повторы из-за detekt: ДМ6 №2, ДМ7 №2, ДМ9 №3). Тестов консоли и Konsist — 525 в отчётах Gradle, 0 упавших (у каждой фичи — domain, data, ui). Пороги Kover модулей (domain ≥ 90, ui ≥ 85, data ≥ 80, проект ≥ 80) выполнены — иначе гейт не был бы зелёным.
+
+**Что сделано.** ДМ6 — `DesktopMainComponent` (10 секций, «список + карточка», одна панель при ширине < 1100 dp), права `GET /me` (`PermissionGate`, `LocalPermissions`), `app-desktop` (окно 1440×900, `--snapshot-tour`). ДМ7 — рестораны (создание, правка, часы, общая фикстура валидации), QR и безопасное копирование, подтверждение опасных команд (428/412), групповые команды. ДМ8 — доступность (тепловая карта), профили (слои, JSON, проверка итога, 409, «применено X из Y»). ДМ9 — правила, отчёты с CSV, аудит, ручное обновление списков, `shadow_changed`, починка `AlertsRepositoryTest`.
+
+**Запуск Desktop против стенда.** Свойства JVM: `-Drf.server=https://<стенд> -Drf.standCa=<ca.pem>`; обычный запуск — `./gradlew :console:app-desktop:run`. Обход без окна: `-Drf.devTools=true`, переменные `RF_CONSOLE_LOGIN` и `RF_CONSOLE_PASSWORD_FILE` (файл с паролем), аргумент `--snapshot-tour <каталог>`; снимки тестов на `MockEngine` — `RF_TOUR_KEEP=<каталог> ./gradlew :console:app-desktop:test`.
+
+## Отклонения
+
+- Счётчики устройств в таблице ресторанов считаются клиентом по `GET /devices` (до 1000 устройств; реш. 676).
+- «Часы не заданы» после заданных — неделя 00:00–24:00 (реш. 677).
+- `shadow_changed` разобран из `Unknown`: ждёт тип в контракте A (реш. 680).
+- Карточка в `--snapshot-tour` — по эвристике нажатий, на пустых списках её нет (реш. 684).
+- Ручных запусков Desktop и эмулятора внутри вех не было (указание этапа); визуально проверены только PNG теста обхода на `MockEngine`.

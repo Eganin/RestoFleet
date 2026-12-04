@@ -89,6 +89,20 @@ class RealtimeClientTest {
     }
 
     @Test
+    fun `shadow_changed is forwarded as an unknown message while the contract has no type for it`() = runTest {
+        val session = FakeSession()
+        val rt = client(FakeConnector(mutableListOf({ session })), FakeTokens())
+        rt.events.test {
+            rt.start()
+            assertThat(awaitItem()).isEqualTo(RealtimeEvent.Connected)
+            session.incoming.send(SocketEvent.Text("""{"v":1,"type":"shadow_changed","ts":5,"data":{"deviceId":"d1"}}"""))
+            val msg = (awaitItem() as RealtimeEvent.Message).message as WsServerMessage.Unknown
+            assertThat(msg.type).isEqualTo("shadow_changed")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `token goes only into connect call and repeated start does not reconnect`() = runTest {
         val connector = FakeConnector(mutableListOf({ FakeSession() }))
         val rt = client(connector, FakeTokens("secret-token"))

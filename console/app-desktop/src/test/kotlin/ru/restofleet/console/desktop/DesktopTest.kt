@@ -7,6 +7,7 @@ import com.arkivanov.essenty.lifecycle.resume
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import okhttp3.tls.HeldCertificate
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -14,6 +15,8 @@ import org.koin.dsl.koinApplication
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import ru.restofleet.console.core.testing.Fixtures
+import ru.restofleet.console.core.common.UserPermissions
+import ru.restofleet.console.feature.auth.domain.Logout
 import ru.restofleet.console.root.di.consoleModules
 import ru.restofleet.console.root.di.createRootComponent
 import java.io.File
@@ -122,9 +125,16 @@ class DesktopTest {
      * Один Koin на оба теста обхода: модули-`val` консоли (`authModule` и др.) хранят singleton'ы в самом модуле,
      * второй Koin в том же процессе увидел бы клиентов первого. Сервер-заглушка различает пароли.
      */
+    private var loggedIn = "support"
+
+    private val roles = mapOf(
+        "support" to listOf(
+            "summary.read", "incident.read", "availability.read", "restaurant.read", "device.read", "alert.read", "report.read",
+        ),
+        "admin" to ru.restofleet.shared.protocol.rest.console.PermissionCodes.ALL,
+    )
+
     private val tourKoin by lazy {
-        val me = """{"userId":"u1","login":"support","role":"support","permissions":[
-            "summary.read","incident.read","availability.read","restaurant.read","device.read","alert.read","report.read"]}"""
         val token = Fixtures.text("rest-console-token-response")
         val engine = {
             io.ktor.client.engine.mock.MockEngine { request ->
@@ -132,8 +142,14 @@ class DesktopTest {
                 val (status, text) = when {
                     request.url.encodedPath == "/api/v1/auth/login" && "\"bad\"" in body ->
                         io.ktor.http.HttpStatusCode.Unauthorized to ""
-                    request.url.encodedPath == "/api/v1/auth/login" -> io.ktor.http.HttpStatusCode.OK to token
-                    request.url.encodedPath == "/api/v1/me" -> io.ktor.http.HttpStatusCode.OK to me
+                    request.url.encodedPath == "/api/v1/auth/login" -> {
+                        loggedIn = if ("\"admin\"" in body) "admin" else "support"
+                        io.ktor.http.HttpStatusCode.OK to token
+                    }
+                    request.url.encodedPath == "/api/v1/me" -> {
+                        val perms = roles.getValue(loggedIn).joinToString("\",\"", "\"", "\"")
+                        io.ktor.http.HttpStatusCode.OK to """{"userId":"u1","login":"$loggedIn","role":"$loggedIn","permissions":[$perms]}"""
+                    }
                     else -> io.ktor.http.HttpStatusCode.OK to """{"items":[]}"""
                 }
                 respond(text, status, io.ktor.http.headersOf(io.ktor.http.HttpHeaders.ContentType, "application/json"))
@@ -146,17 +162,32 @@ class DesktopTest {
     }
 
     @Test
-    fun `tour against a mock server logs in and shoots every section the role may see`() {
+    fun `tour shoots every section the role may see - support sees seven, admin all ten`() {
         System.setProperty("java.awt.headless", "true")
-        val out = File(tmp.root, "tour")
+        val support = File(tmp.root, "tour-support")
 
-        val code = runSnapshotTour(tourKoin, TourConfig(out, "support", "pw", settleMs = 50), "https://rf.test", 1440, 900)
+        assertThat(runSnapshotTour(tourKoin, TourConfig(support, "support", "pw", settleMs = 50), "https://rf.test", 1440, 900)).isEqualTo(0)
 
-        assertThat(code).isEqualTo(0)
-        val names = out.list().orEmpty().sorted()
-        assertThat(names).contains("01-overview.png")
-        assertThat(names.filter { !it.contains("card") }).hasSize(7)
-        assertThat(names.none { it.contains("profiles") || it.contains("rules") || it.contains("audit") }).isTrue()
+        val supportNames = support.list().orEmpty().sorted()
+        assertThat(supportNames).contains("01-overview.png")
+        assertThat(supportNames.filter { !it.contains("card") }).hasSize(7)
+        assertThat(supportNames.none { it.contains("profiles") || it.contains("rules") || it.contains("audit") }).isTrue()
+
+        // тот же процесс, другой пользователь: выход и права предыдущего стираются (корень первого обхода уже закрыт)
+        runBlocking { tourKoin.get<Logout>()() }
+        tourKoin.get<UserPermissions>().clear()
+        val admin = File(tmp.root, "tour-admin")
+
+        assertThat(runSnapshotTour(tourKoin, TourConfig(admin, "admin", "pw", settleMs = 50), "https://rf.test", 1440, 900)).isEqualTo(0)
+
+        val adminNames = admin.list().orEmpty().filter { !it.contains("card") }.sorted()
+        assertThat(adminNames).containsExactly(
+            "01-overview.png", "02-incidents.png", "03-availability.png", "04-restaurants.png", "05-devices.png",
+            "06-alerts.png", "07-profiles.png", "08-rules.png", "09-reports.png", "10-audit.png",
+        ).inOrder()
+        assertThat(adminNames.all { File(admin, it).length() > 3_000 }).isTrue()
+        // Для просмотра снимков глазами: RF_TOUR_KEEP=<каталог> ./gradlew :console:app-desktop:test
+        System.getenv("RF_TOUR_KEEP")?.let { admin.copyRecursively(File(it), overwrite = true) }
     }
 
     @Test

@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,7 +43,11 @@ fun RestaurantsScreen(state: RestaurantsUiState, onIntent: (RestaurantsIntent) -
     Column(modifier.fillMaxSize().padding(horizontal = RfSpacing.L)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text("Рестораны", color = colors.fg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            if (state.canAdd) Button(onClick = { onIntent(RestaurantsIntent.User.Add) }) { Text("Добавить ресторан") }
+            Row {
+                // Ручное обновление (V-7): на Desktop нет жеста «потянуть»
+                TextButton(onClick = { onIntent(RestaurantsIntent.User.Refresh) }) { Text("Обновить") }
+                if (state.canAdd) Button(onClick = { onIntent(RestaurantsIntent.User.Add) }) { Text("Добавить ресторан") }
+            }
         }
         OutlinedTextField(
             value = state.query,

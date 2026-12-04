@@ -20,3 +20,5 @@ include(":console:feature:incidents:incidents-domain", ":console:feature:inciden
 include(":console:feature:provisioning:provisioning-domain", ":console:feature:provisioning:provisioning-data", ":console:feature:provisioning:provisioning-ui", ":console:feature:provisioning:provisioning-component")
 include(":console:feature:availability:availability-domain", ":console:feature:availability:availability-data", ":console:feature:availability:availability-ui", ":console:feature:availability:availability-component")
 include(":console:feature:profiles:profiles-domain", ":console:feature:profiles:profiles-data", ":console:feature:profiles:profiles-ui", ":console:feature:profiles:profiles-component")
+include(":console:feature:rules:rules-domain", ":console:feature:rules:rules-data", ":console:feature:rules:rules-ui", ":console:feature:rules:rules-component")
+include(":console:feature:reports:reports-domain", ":console:feature:reports:reports-data", ":console:feature:reports:reports-ui", ":console:feature:reports:reports-component")

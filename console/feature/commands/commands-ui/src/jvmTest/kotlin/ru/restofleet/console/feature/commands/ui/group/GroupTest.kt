@@ -179,6 +179,7 @@ class GroupTest {
         assertThat(text(ConsoleError.Forbidden)).contains("Недостаточно прав")
         assertThat(text(ConsoleError.NotFound)).isEqualTo("Ресторан не найден")
         assertThat(text(ConsoleError.Conflict(null))).contains("конфликт")
+        assertThat(text(ConsoleError.Conflict("confirmation_invalid"))).contains("Подтверждение недействительно")
         assertThat(text(ConsoleError.Validation("p", "bad"))).contains("bad")
         assertThat(text(ConsoleError.Server(500, null))).isEqualTo("Не удалось отправить команду")
     }

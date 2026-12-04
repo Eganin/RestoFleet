@@ -3,6 +3,7 @@ package ru.restofleet.console.feature.shadow.domain
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import ru.restofleet.console.core.common.ConsoleError
@@ -183,5 +184,32 @@ class ShadowDomainTest {
         repo.result = Outcome.Success(state(pending = true))
         AwaitShadowApplied(repo, intervalMs = 1_000, attempts = 3)("d").collect { stuck += it.pending }
         assertThat(stuck).containsExactly(true, true, true)
+    }
+
+    @Test
+    fun `a shadow change event reloads at once, without waiting for the polling interval`() = runTest {
+        val events = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+        val repo = object : ShadowRepository {
+            var pending = true
+            val loads = mutableListOf<Long>()
+            override suspend fun load(deviceId: String): Outcome<ShadowState, ConsoleError> {
+                loads += currentTime
+                return Outcome.Success(state(pending = pending))
+            }
+            override suspend fun put(deviceId: String, patch: ShadowDocument): Outcome<ShadowState, ConsoleError> =
+                Outcome.Failure(ConsoleError.Network)
+            override fun changes(deviceId: String) = events
+        }
+        val seen = mutableListOf<Boolean>()
+        val job = launch { AwaitShadowApplied(repo, intervalMs = 60_000, attempts = 3)("d").collect { seen += it.pending } }
+        advanceTimeBy(10)
+
+        repo.pending = false
+        events.emit(Unit)
+        advanceTimeBy(10)
+
+        assertThat(repo.loads).containsExactly(10L)
+        assertThat(seen).containsExactly(false)
+        assertThat(job.isCompleted).isTrue()
     }
 }

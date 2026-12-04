@@ -29,8 +29,8 @@ class GroupUiStateMapper {
             errorText = s.error?.let { errorText(it, missing) },
             confirm = s.confirm?.let {
                 GroupConfirmUi(
-                    "Подтвердить: ${it.confirmation.summary}", s.restaurantName, s.confirmInput,
-                    !s.sending && confirmationMatches(s.confirmInput, s.restaurantName),
+                    "Подтвердить: ${it.confirmation.summary}", s.confirmName, s.confirmInput,
+                    !s.sending && confirmationMatches(s.confirmInput, s.confirmName),
                 )
             },
         )
@@ -63,8 +63,14 @@ class GroupUiStateMapper {
         e == ConsoleError.Network -> "Нет связи с сервером"
         e == ConsoleError.Forbidden -> "Недостаточно прав для групповой команды"
         e == ConsoleError.NotFound -> "Ресторан не найден"
+        e is ConsoleError.Conflict && e.reason == CONFIRMATION_INVALID ->
+            "Подтверждение недействительно или истекло. Отправьте команду заново."
         e is ConsoleError.Conflict -> "Команда не принята: ${e.reason ?: "конфликт"}"
         e is ConsoleError.Validation -> "Сервер отклонил параметры: ${e.message}"
         else -> "Не удалось отправить команду"
+    }
+
+    private companion object {
+        const val CONFIRMATION_INVALID = "confirmation_invalid"
     }
 }

@@ -34,7 +34,9 @@ import ru.restofleet.console.feature.devices.component.di.devicesModule
 import ru.restofleet.console.feature.incidents.component.di.incidentsModule
 import ru.restofleet.console.feature.profiles.component.di.profilesModule
 import ru.restofleet.console.feature.provisioning.component.di.provisioningModule
+import ru.restofleet.console.feature.reports.component.di.reportsModule
 import ru.restofleet.console.feature.restaurants.component.di.restaurantsModule
+import ru.restofleet.console.feature.rules.component.di.rulesModule
 import ru.restofleet.console.feature.shadow.component.di.shadowModule
 import ru.restofleet.console.feature.auth.domain.ObserveSession
 import ru.restofleet.console.feature.auth.domain.RestoreSession
@@ -101,6 +103,8 @@ fun consoleModules(platform: PlatformDependencies): List<Module> = listOf(
     provisioningModule,
     availabilityModule,
     profilesModule,
+    rulesModule,
+    reportsModule,
     screensModule,
 )
 

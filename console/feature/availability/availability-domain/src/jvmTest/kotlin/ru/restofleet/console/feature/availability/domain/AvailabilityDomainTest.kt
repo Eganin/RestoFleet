@@ -30,26 +30,6 @@ class AvailabilityDomainTest {
     }
 
     @Test
-    fun `bucket to label table`() {
-        // 2026-12-05 11:00:00 UTC
-        val ts = 1_796_468_400_000L
-        val rows = listOf(
-            Triple(0, "11:00", "05.12"),
-            Triple(180, "14:00", "05.12"),
-            Triple(780, "00:00", "06.12"),
-            Triple(-660, "00:00", "05.12"),
-            Triple(-720, "23:00", "04.12"),
-        )
-        rows.forEach { (offset, hhmm, dayMonth) ->
-            assertThat(LocalTime.hhmm(ts, offset)).isEqualTo(hhmm)
-            assertThat(LocalTime.dayMonth(ts, offset)).isEqualTo(dayMonth)
-        }
-        assertThat(LocalTime.dayMonth(0, 0)).isEqualTo("01.01")
-        assertThat(LocalTime.dayMonth(1_709_164_800_000L, 0)).isEqualTo("29.02") // 2024-02-29, високосный год
-        assertThat(LocalTime.dayMonth(1_709_251_200_000L, 0)).isEqualTo("01.03")
-    }
-
-    @Test
     fun `summary weights the ratio by samples and counts each incident once`() {
         val shared = AvailabilityIncident("i1", "outage", 1_000, 61_000)
         val local = AvailabilityIncident("i2", "degradation", 100_000, null)

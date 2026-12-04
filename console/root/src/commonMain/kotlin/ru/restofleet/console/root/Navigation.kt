@@ -52,6 +52,9 @@ sealed interface Screen {
 
     data object Rules : Screen
 
+    /** Правило R-xx: переопределения и редактор. */
+    data class RuleDetails(val ruleId: String) : Screen
+
     /** Отчёты (вкладки «Доступность ресторанов · Проблемные устройства · Бэкенд»). */
     data object Reports : Screen
 

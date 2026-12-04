@@ -53,6 +53,10 @@ fun AlertsScreen(state: AlertsUiState, onIntent: (AlertsIntent) -> Unit, modifie
     val manage = can(Rights.ALERT_MANAGE)
     Column(modifier.fillMaxSize()) {
         RfTabs(state.tabs, state.selectedTab, { onIntent(AlertsIntent.User.SelectTab(AlertsTab.entries[it])) })
+        // Ручное обновление (V-7): на Desktop нет жеста «потянуть»
+        TextButton(onClick = { onIntent(AlertsIntent.User.Refresh) }, modifier = Modifier.padding(horizontal = RfSpacing.S)) {
+            Text("Обновить")
+        }
         state.actionErrorText?.let { Text(it, color = colors.crit, modifier = Modifier.padding(horizontal = RfSpacing.L)) }
         when {
             state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }

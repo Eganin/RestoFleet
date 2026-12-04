@@ -118,6 +118,7 @@ class CommandsTest {
         fun err(e: ConsoleError) = mapper.map(CommandsSession(sendError = e)).sendErrorText
         assertThat(err(ConsoleError.Conflict("device_offline"))).isEqualTo("Устройство не принимает команду: device_offline")
         assertThat(err(ConsoleError.Conflict(null))).contains("конфликт")
+        assertThat(err(ConsoleError.Conflict("confirmation_invalid"))).contains("Подтверждение недействительно")
         assertThat(err(ConsoleError.Validation("p", "bad"))).contains("bad")
         assertThat(err(ConsoleError.Network)).isEqualTo("Нет связи с сервером")
         assertThat(err(ConsoleError.Forbidden)).isEqualTo("Недостаточно прав")

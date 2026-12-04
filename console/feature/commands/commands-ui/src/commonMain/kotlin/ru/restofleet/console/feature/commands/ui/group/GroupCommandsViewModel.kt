@@ -55,7 +55,7 @@ class GroupCommandsViewModel(
 
     private fun confirm() {
         val pending = state.confirm ?: return
-        if (state.sending || !confirmationMatches(state.confirmInput, state.restaurantName)) return
+        if (state.sending || !confirmationMatches(state.confirmInput, state.confirmName)) return
         send(pending.type, pending.params, pending.roles, pending.confirmation.token)
     }
 
