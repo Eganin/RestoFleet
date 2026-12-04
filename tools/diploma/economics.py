@@ -1,10 +1,10 @@
-"""Экономическое обоснование ВКР (глава 5): расчёт по economics_inputs.json и таблицы в docs/diploma/05-economics.md (реш. 607).
+"""Экономическое обоснование ВКР (подраздел 4.3): расчёт по economics_inputs.json и таблицы в docs/diploma/40-organization.md (реш. 607).
 
 Только стандартная библиотека. Таблицы пишутся между маркерами
     <!-- econ:begin <id> -->
     …
     <!-- econ:end -->
-и только туда: текст главы вокруг маркеров скрипт не трогает. Подпись «Таблица 5.N — …» стоит в тексте главы над
+и только туда: текст главы вокруг маркеров скрипт не трогает. Подпись «Таблица 4.N — …» стоит в тексте главы над
 маркером; build_thesis.py убирает строки-комментарии до разбора, поэтому подпись и таблица остаются рядом.
 
 Модель:
@@ -20,7 +20,7 @@
   число ресторанов, при котором NPV за горизонт ≥ 0.
 
 Запуск:
-  python3 -I tools/diploma/economics.py            # пересчитать и записать таблицы в 05-economics.md
+  python3 -I tools/diploma/economics.py            # пересчитать и записать таблицы в 40-organization.md
   python3 -I tools/diploma/economics.py --check    # код 1, если таблицы в главе устарели
   python3 -I tools/diploma/economics.py --print    # только напечатать итоги
   python3 -I -m unittest discover -s tools/diploma -p 'test_*.py'
@@ -35,7 +35,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 INPUTS = HERE / "economics_inputs.json"
-CHAPTER = ROOT / "docs" / "diploma" / "05-economics.md"
+CHAPTER = ROOT / "docs" / "diploma" / "40-organization.md"
+LABOR_TABLE = "4.5"          # номер таблицы «Трудоёмкость по этапам» в главе 4 (ссылка из таблицы исходных данных)
 
 NBSP = " "
 MINUS = "−"
@@ -197,7 +198,7 @@ def fmt_value(p):
     val, unit = p["value"], p["unit"]
     if isinstance(val, dict):
         if unit == "ч":
-            return f"{rub(sum(val.values()))} ч (по этапам — таблица 5.3)"
+            return f"{rub(sum(val.values()))} ч (по этапам — таблица {LABOR_TABLE})"
         return " / ".join(rub(x) for x in val.values()) + f" {unit} ({' / '.join(val)})"
     if unit == "доля":
         return pct(val)
@@ -358,7 +359,7 @@ def main(argv=None):
     new = render(text, tables(data, res, sens))
     if args.check:
         stale = new != text
-        print("таблицы главы 5 " + ("устарели: запустите economics.py без --check" if stale else "актуальны"))
+        print("таблицы главы 4 " + ("устарели: запустите economics.py без --check" if stale else "актуальны"))
         return 1 if stale else 0
     if new != text:
         args.chapter.write_text(new, encoding="utf-8")

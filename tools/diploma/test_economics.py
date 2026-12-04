@@ -1,4 +1,4 @@
-"""Тесты расчёта главы 5 (tools/diploma/economics.py): python3 -I -m unittest discover -s tools/diploma -p 'test_*.py'"""
+"""Тесты расчёта подраздела 4.3 (tools/diploma/economics.py): python3 -I -m unittest discover -s tools/diploma -p 'test_*.py'"""
 import importlib.util
 import sys
 import tempfile
@@ -113,12 +113,12 @@ class FinanceTest(unittest.TestCase):
 
 class FormatTest(unittest.TestCase):
     def test_rub_groups_and_minus(self):
-        self.assertEqual(econ.rub(1234567.4), "1 234 567")
-        self.assertEqual(econ.rub(-1500), "−1 500")
+        self.assertEqual(econ.rub(1234567.4), "1\u00a0234\u00a0567")
+        self.assertEqual(econ.rub(-1500), "−1\u00a0500")
 
     def test_pct_and_num(self):
-        self.assertEqual(econ.pct(0.302), "30,2 %")
-        self.assertEqual(econ.pct(0.3), "30 %")
+        self.assertEqual(econ.pct(0.302), "30,2\u00a0%")
+        self.assertEqual(econ.pct(0.3), "30\u00a0%")
         self.assertEqual(econ.num(3.14159, 2), "3,14")
 
     def test_plural(self):
@@ -135,7 +135,7 @@ class FormatTest(unittest.TestCase):
 
 
 class RenderTest(unittest.TestCase):
-    TEXT = ("Текст до.\n\nТаблица 5.1 — Т\n\n<!-- econ:begin t1 -->\nстарое\n<!-- econ:end -->\n\nТекст между.\n"
+    TEXT = ("Текст до.\n\nТаблица 4.1 — Т\n\n<!-- econ:begin t1 -->\nстарое\n<!-- econ:end -->\n\nТекст между.\n"
             "<!-- econ:begin t2 -->\n<!-- econ:end -->\nТекст после.\n")
 
     def test_replaces_only_between_markers(self):
@@ -143,7 +143,7 @@ class RenderTest(unittest.TestCase):
         self.assertIn("<!-- econ:begin t1 -->\n| a |\n|---|\n<!-- econ:end -->", out)
         self.assertIn("<!-- econ:begin t2 -->\nабзац\n<!-- econ:end -->", out)
         self.assertNotIn("старое", out)
-        for keep in ("Текст до.", "Таблица 5.1 — Т", "Текст между.", "Текст после."):
+        for keep in ("Текст до.", "Таблица 4.1 — Т", "Текст между.", "Текст после."):
             self.assertIn(keep, out)
 
     def test_idempotent(self):

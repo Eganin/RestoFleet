@@ -5,7 +5,8 @@
   architecture-d — 2.2, состав системы в ВКР: агенты (Device Owner), брокер с mTLS, backend по пакетам, Timescale,
                    УЦ устройств, Desktop- и Android-консоль, симулятор 10 000;
   deploy-vps     — 2.2, развёртывание на VPS: firewall, compose-сеть, наружу только 443 и 8883, бэкап, CI по тегу;
-  access-model   — 2.6, проверка доступа к API: роль → права → область ресторанов → подтверждение → аудит;
+  access-model   — 5.2, проверка доступа к API: роль → права → область ресторанов → подтверждение → аудит;
+  mtls-trust     — 5.4, цепочка доверия (корневой УЦ, device-ca), выпуск сертификата по CSR, mTLS, DynSec, отзыв;
   profile-layers — 2.7, слои профиля параметров, ResolveDesired, тень и отчёт «применено X из Y»;
   bpmn-to-be     — 2.8, процесс «как будет» практики, дополненный Desktop-консолью, R-10 и подтверждением команд.
 Рисунки, общие с курсовой и практикой (it-landscape, bpmn-as-is, incident-pipeline, topic-tree), берутся из их img/
@@ -282,12 +283,192 @@ def bpmn_to_be():
     return c.save("bpmn-to-be")
 
 
+# ---------- 2.2.2 Модель данных ВКР ----------
+
+def er_model_d():
+    from matplotlib.patches import Rectangle
+    c = Canvas(13.6)
+    RH, HH = 0.32, 0.44
+    MONO = cw.MONO
+
+    def table(x, top, w, name, rows, *, new=False):
+        h = HH + RH * len(rows) + 0.08
+        y = top - h
+        c.ax.add_patch(Rectangle((x, y), w, h, fc="white", ec=INK, lw=0.8, zorder=2))
+        c.ax.add_patch(Rectangle((x, top - HH), w, HH, fc=IN_F if new else cw.F3, ec=INK, lw=0.8, zorder=2))
+        c.text(x + w / 2, top - HH / 2, name, size=7.0, weight="bold", family=MONO, z=4)
+        for k, (field, fresh) in enumerate(rows):
+            ry = top - HH - RH * (k + 0.5) - 0.04
+            c.text(x + 0.12, ry, field, size=6.2, ha="left", z=4, color=IN_L if fresh else INK,
+                   weight="bold" if fresh else "normal")
+        return cw.Box(x, y, w, h)
+
+    line = dict(head="-", lw=0.8, z=1)
+    W = 3.6
+    col = [0.1, 4.1, 8.1, 12.1]
+    rest = table(col[0], 13.4, W, "restaurants", [("id, code (UK)", False), ("name, city, address", False),
+                                                  ("timezone", False), ("work_hours jsonb", True)])
+    users = table(col[0], 9.3, W, "users", [("id, login (UK)", False), ("password_hash", False),
+                                            ("role: admin | support |", True), ("observer", True)])
+    ur = table(col[0], 11.35, W, "user_restaurants", [("user_id, restaurant_id", False)], new=True)
+    dev = table(col[1], 13.4, W, "devices", [("id, restaurant_id", False), ("role, name, status", False),
+                                             ("mode: normal | DO", False), ("agent_version", False)])
+    shad = table(col[1], 10.85, W, "shadows", [("desired, reported", False), ("desired_version", False),
+                                               ("delta_since (R-12)", True)])
+    apps = table(col[1], 8.55, W, "device_apps", [("device_id, pkg", False), ("version_code (R-11)", False)],
+                 new=True)
+    cert = table(col[1], 6.85, W, "device_certificates", [("serial, device_id", False),
+                                                          ("not_after, revoked_at", False)], new=True)
+    prof = table(col[2], 13.4, W, "param_profiles", [("scope: global | restaurant", False),
+                                                     ("| role | device; ref", False), ("document jsonb", False),
+                                                     ("version, updated_by", False)], new=True)
+    rule = table(col[2], 10.6, W, "alert_rules", [("rule_id, scope, ref", False), ("enabled, params jsonb", False),
+                                                  ("duration_sec", False), ("work_hours_only, version", False)],
+                 new=True)
+    grp = table(col[2], 7.8, W, "group_commands", [("id, restaurant_id", False), ("type, params, roles[]", False),
+                                                   ("created_by", False)], new=True)
+    audit = table(col[3], 13.4, W, "audit_log", [("ts, user_id, login, role", False), ("action, object_type,", False),
+                                                 ("object_id, summary", False), ("details jsonb", False)], new=True)
+    conf = table(col[3], 10.6, W, "command_confirmations", [("token_hash, user_id", False),
+                                                            ("target, payload_hash", False),
+                                                            ("expires_at, used_at", False)], new=True)
+    cmd = table(col[3], 7.8, W, "commands", [("cmd_id, device_id", False), ("type, status, params", False),
+                                             ("group_id", True)])
+    # связи
+    y = rest.top - 0.75
+    c.arrow([(rest.right, y), (dev.x, y)], **line)
+    c.arrow([(1.9, rest.y), (1.9, ur.top)], **line)
+    c.arrow([(1.9, ur.y), (1.9, users.top)], **line)
+    c.arrow([(dev.cx, dev.y), (dev.cx, shad.top)], **line)
+    c.arrow([(dev.x + 0.4, dev.y), (dev.x + 0.4, dev.y - 0.3), (dev.x - 0.2, dev.y - 0.3), (dev.x - 0.2, cert.cy),
+             (cert.x, cert.cy)], **line)
+    c.arrow([(dev.x - 0.2, apps.cy), (apps.x, apps.cy)], **line)
+    c.arrow([(grp.right, grp.cy), (cmd.x, grp.cy)], **line)
+    # Timescale
+    ts = c.frame(col[1], 0.15, 11.6, 4.55, "TimescaleDB: временные ряды", size=7.4, fill=F1)
+    hyp = c.box(col[1] + 0.3, 1.25, 4.6, 2.3, "Гипертаблицы", sub="telemetry, probe_results,\nevents, probe_agg_1m;\n"
+                                                                 "хранение сырых — 30 сут",
+                fill="white", weight="bold", size=7.0, sub_size=6.1, sub_color=INK)
+    agg = c.box(col[3] - 1.0, 1.25, 4.6, 2.3, "Непрерывные агрегаты", sub="probe_1h, telemetry_1h;\n"
+                                                                         "хранение — 1 год",
+                fill="white", weight="bold", size=7.0, sub_size=6.1, sub_color=INK)
+    c.arrow([hyp.r(), agg.l()], hs=6, label="политика\nобновления", size=6.0, lbg=F1)
+    c.text(ts.cx, 0.6, "чанк — 1 сут; p95 в агрегатах — по гистограмме корзин времени ответа", size=6.1, color=MUTED)
+    c.text(col[0] + 0.1, 3.9, "Обозначения:", size=6.6, ha="left", weight="bold")
+    c.box(col[0] + 0.1, 3.05, 0.6, 0.35, fill=IN_F, r=0)
+    c.text(col[0] + 0.85, 3.22, "новая таблица ВКР", size=6.4, ha="left")
+    c.box(col[0] + 0.1, 2.45, 0.6, 0.35, fill=cw.F3, r=0)
+    c.text(col[0] + 0.85, 2.62, "существующая таблица", size=6.4, ha="left")
+    c.text(col[0] + 0.1, 2.0, "выделено — новое поле;\nсвязи через область\n(scope, ref) не показаны",
+           size=6.3, ha="left", va="top", color=MUTED)
+    c.text(col[0] + 0.1, 6.85, "Не изменились:\ndevice_credentials,\nprovisioning_tokens,\ndevice_sessions, alerts,\n"
+                               "alert_conditions, incidents,\nprobe_states, refresh_tokens", size=6.2, ha="left",
+           va="top", color=MUTED)
+    return c.save("er-model-d")
+
+
+# ---------- 2.3.1 Раскладка Desktop-консоли ----------
+
+def desktop_layout():
+    c = Canvas(9.6)
+    win = c.frame(0.1, 0.9, 15.8, 8.6, None, lw=1.0, fill="white")
+    c.box(0.1, 8.95, 15.8, 0.55, "RestoFleet — рабочее место поддержки", fill=F2, size=7.2, weight="bold", r=0)
+    nav = c.box(0.1, 0.9, 2.9, 8.05, fill=F1, r=0)
+    items = ["Обзор", "Инциденты", "Доступность", "Рестораны", "Устройства", "Тревоги", None, "Профили", "Правила",
+             "Отчёты", "Аудит"]
+    y = 8.55
+    for it in items:
+        if it is None:
+            c.text(0.3, y + 0.05, "Управление", size=6.0, ha="left", color=MUTED, style="italic")
+            y -= 0.45
+            continue
+        sel = it == "Устройства"
+        c.box(0.25, y - 0.22, 2.6, 0.48, it, fill=OUT_F if sel else "white", edge=OUT_L if sel else F2, size=6.8,
+              ha="left", weight="bold" if sel else "normal")
+        y -= 0.62
+    c.text(0.3, 1.15, "логин · роль", size=6.2, ha="left", color=MUTED)
+    lst = c.frame(3.2, 1.1, 6.0, 7.65, None, fill="white")
+    c.box(3.35, 8.05, 5.7, 0.5, "поиск · ресторан ▾ · роль ▾ · проблемы", fill=F1, size=6.4, r=0.05)
+    c.text(3.35, 7.7, "Список (main)", size=6.8, ha="left", weight="bold")
+    for k in range(9):
+        yy = 7.15 - k * 0.6
+        c.box(3.35, yy - 0.22, 5.7, 0.48, "", fill=IN_F if k == 2 else "white", edge=F2, r=0.03)
+        c.text(3.5, yy + 0.02, ["устройство · ресторан", "проблема", "заряд · t", "статус"][0], size=6.2, ha="left",
+               color=INK if k == 2 else MUTED)
+        c.text(8.95, yy + 0.02, "онлайн" if k % 3 else "офлайн", size=6.2, ha="right", color=MUTED)
+    det = c.frame(9.4, 1.1, 6.35, 7.65, None, fill="white")
+    c.text(9.55, 8.45, "Карточка (details)", size=6.8, ha="left", weight="bold")
+    tabs = ["Состояние", "Проверки", "События", "Тень", "Команды"]
+    x = 9.55
+    for k, t in enumerate(tabs):
+        w = 0.26 + 0.115 * len(t)
+        c.box(x, 7.65, w, 0.45, t, fill=OUT_F if k == 0 else F1, edge=OUT_L if k == 0 else F2, size=6.0, r=0.03)
+        x += w + 0.08
+    c.box(9.55, 5.2, 6.05, 2.25, "графики телеметрии,\nпроверки целей, режим (обычный / DO)", fill=F1, size=6.4,
+          color=MUTED)
+    c.box(9.55, 3.6, 6.05, 1.35, "тень: desired / reported / delta,\nисточник значения — слой профиля", fill=F1,
+          size=6.4, color=MUTED)
+    c.box(9.55, 2.4, 2.6, 0.75, "Сообщение", fill="white", size=6.6)
+    dang = c.box(12.4, 2.4, 3.2, 0.75, "Перезагрузить…", fill=NOTE, edge=IN_L, size=6.6, weight="bold")
+    c.text(9.55, 1.75, "опасные команды — только admin, подтверждение\nвводом имени устройства", size=6.1,
+           ha="left", va="center", color=IN_L)
+    c.text(0.1, 0.45, "Секции «Профили», «Правила», «Аудит» и опасные действия скрыты по правам роли (GET /me). "
+                      "Окно уже 1100 dp — одна панель.", size=6.3, ha="left", color=MUTED)
+    c.arrow([(lst.right, 5.95), (det.x, 5.95)], hs=6, color=OUT_L)
+    _ = (win, nav, dang)
+    return c.save("desktop-layout")
+
+
+# ---------- 5.4 Цепочка доверия и сертификат устройства ----------
+
+def mtls_trust():
+    c = Canvas(8.2)
+    c.frame(0.1, 0.2, 5.4, 7.8, "Цепочка доверия", size=7.6)
+    root = c.box(0.45, 5.6, 4.7, 1.35, "Корневой УЦ системы", sub="собственный, выпускается\nскриптом make-ca.sh",
+                 fill=NOTE, weight="bold", size=7.2, sub_size=6.3, sub_color=INK)
+    srv = c.box(0.45, 3.1, 2.2, 1.7, "Серверные", sub="nginx, брокер;\nимя домена\nв SAN", fill=F1,
+                weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
+    dca = c.box(2.95, 3.1, 2.2, 1.7, "device-ca", sub="промежуточный;\nключ — только\nу backend", fill=F1,
+                weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
+    dev = c.box(2.95, 0.55, 2.2, 1.85, "Устройство", sub="CN = deviceId,\nclientAuth,\n90 сут", fill=OUT_F,
+                edge=OUT_L, weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
+    c.arrow([(srv.cx, root.y), (srv.cx, srv.top)], hs=6)
+    c.arrow([(dca.cx, root.y), (dca.cx, dca.top)], hs=6)
+    c.arrow([(dca.cx, dca.y), (dca.cx, dev.top)], hs=6)
+    c.frame(5.9, 0.2, 10.0, 7.8, "Выпуск, проверка и отзыв сертификата устройства", size=7.6)
+    ag = c.box(6.2, 5.3, 2.9, 1.75, "Агент", sub="ключ EC P-256\nв AndroidKeyStore,\nне извлекается", fill=OUT_F,
+               edge=OUT_L, weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
+    pr = c.box(9.6, 5.3, 2.9, 1.75, "POST /provision", sub="CSR → сертификат;\nпродление при\nостатке < 1/3 срока",
+               fill="white", weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
+    be = c.box(13.0, 5.3, 2.7, 1.75, "Backend", sub="проверка CSR,\nCN := deviceId,\nучёт серийных №", fill=F1,
+               weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
+    br = c.box(6.2, 1.9, 2.9, 1.9, "Брокер :8884", sub="mTLS: цепочка\ndevice-ca, имя\nклиента = CN", fill=F1,
+               weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
+    ds = c.box(9.6, 1.9, 2.9, 1.9, "DynSec", sub="ACL роли device\nи роли ресторана\nrest-<id>", fill=F1,
+               weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
+    rv = c.box(13.0, 1.9, 2.7, 1.9, "Отзыв", sub="disableClient\n+ revoked_at\nв базе", fill=NOTE, weight="bold",
+               size=7.0, sub_size=6.2, sub_color=INK)
+    c.arrow([ag.r(), pr.l()], head="<|-|>", hs=6)
+    c.arrow([pr.r(), be.l()], head="<|-|>", hs=6)
+    c.arrow([(ag.cx, ag.y), (br.cx, br.top)], hs=6, label="TLS с сертификатом", size=6.2, lha="left",
+            off=(0.1, 0))
+    c.arrow([br.r(), ds.l()], hs=6, label="CN", size=6.2)
+    c.arrow([(be.cx, be.y), (rv.cx, rv.top)], hs=6, label="вывод\nустройства", size=6.2, lha="right", off=(-0.1, 0))
+    c.arrow([rv.l(), ds.r()], hs=6)
+    c.text(6.2, 0.75, "на VPS листенер с паролем (8883 брокера) — только внутри сети compose", size=6.2,
+           ha="left", color=MUTED, style="italic")
+    return c.save("mtls-trust")
+
+
 FIGURES = {
+    "mtls-trust": mtls_trust,
     "architecture-d": architecture_d,
     "deploy-vps": deploy_vps,
     "access-model": access_model,
     "profile-layers": profile_layers,
     "bpmn-to-be": bpmn_to_be,
+    "er-model-d": er_model_d,
+    "desktop-layout": desktop_layout,
 }
 
 
