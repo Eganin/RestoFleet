@@ -198,7 +198,7 @@ def fmt_value(p):
     val, unit = p["value"], p["unit"]
     if isinstance(val, dict):
         if unit == "ч":
-            return f"{rub(sum(val.values()))} ч (по этапам — таблица {LABOR_TABLE})"
+            return f"{rub(sum(val.values()))} ч (таблица {LABOR_TABLE})"
         return " / ".join(rub(x) for x in val.values()) + f" {unit} ({' / '.join(val)})"
     if unit == "доля":
         return pct(val)
@@ -221,6 +221,41 @@ def mark(p):
     return p["source"]
 
 
+# Строки таблицы открытых данных (inputs-open): однотипные параметры сведены в одну строку, чтобы таблица была
+# короче; значения — из economics_inputs.json, заглушки [[TODO проверить]] — у каждого параметра, где todo = true.
+# Каждый параметр, кроме данных предприятия, входит ровно в одну строку (проверяет test_economics.py).
+# (подпись строки, параметры, основание; None — подпись или источник первого параметра)
+OPEN_ROWS = [
+    ("Среднемесячная заработная плата разработчика ПО", ["dev_salary_month"], "Росстат, раздел J ОКВЭД 2"),
+    ("Среднемесячный фонд рабочего времени", ["hours_per_month"], "40-часовая неделя (ТК РФ, ст. 91)"),
+    ("Страховые взносы: тариф в пределах предельной базы / сверх неё", ["insurance_rate", "insurance_rate_above"],
+     "НК РФ, ст. 425"),
+    (None, ["insurance_base_limit"], "Постановление Правительства РФ № 1705"),
+    ("Взносы на страхование от несчастных случаев (I класс)", ["injury_rate"], "Федеральный закон № 179-ФЗ"),
+    (None, ["dev_hours"], "журнал работ автора"),
+    ("Компьютер разработчика: стоимость / срок линейной амортизации", ["equipment_cost", "equipment_life_months"],
+     "оценка автора; допущение"),
+    ("Накладные расходы / лицензии на программные средства", ["overhead_rate", "license_cost"],
+     "допущение; свободные средства разработки"),
+    ("Аренда VPS 4 vCPU / 8 ГБ (в расчёте — наибольший тариф)", ["vps_month"], "тарифы провайдеров"),
+    ("Домен .ru / сертификат TLS в год", ["domain_year", "tls_year"], "тарифы регистраторов; Let's Encrypt"),
+    ("Сопровождение платформы по ставке разработчика", ["maintenance_hours_month"], "допущение"),
+    ("Установка агента / диагностика с карточкой инцидента / повторное обращение / сокращение простоя",
+     ["install_minutes_per_device", "diag_minutes_to_be", "call_minutes", "detection_gain_minutes"],
+     "допущения"),
+    ("Ставка дисконтирования / горизонт расчёта", ["discount_rate", "horizon_years"],
+     "ключевая ставка Банка России; допущение"),
+]
+
+
+def open_row(p, label, keys, source):
+    first = p[keys[0]]
+    value = " / ".join(fmt_value(p[k]) for k in keys)
+    todos = "; ".join(f"[[TODO проверить: {p[k]['note']}]]" for k in keys if p[k].get("todo"))
+    basis = source or first["source"]
+    return [label or first["label"], value, f"{basis}; {todos}" if todos else basis]
+
+
 def table(header, rows, align=None):
     align = align or ["---"] + ["---:"] * (len(header) - 1)
     lines = ["| " + " | ".join(header) + " |", "|" + "|".join(align) + "|"]
@@ -233,10 +268,9 @@ def tables(data, res, sens):
     d, o, e, a, b = res["dev"], res["own"], res["effect"], res["a"], res["b"]
     v = values(data)
     out = {}
-    general = [k for k, x in p.items() if x["kind"] != "enterprise"]
-    out["inputs-open"] = table(["Показатель", "Значение", "Вид", "Источник или основание"],
-                               [[p[k]["label"], fmt_value(p[k]), KIND[p[k]["kind"]], mark(p[k])] for k in general],
-                               ["---", "---", "---", "---"])
+    out["inputs-open"] = table(["Показатель", "Значение", "Источник или основание"],
+                               [open_row(p, label, keys, source) for label, keys, source in OPEN_ROWS],
+                               ["---", "---", "---"])
     ent = [k for k, x in p.items() if x["kind"] == "enterprise"]
     out["inputs-enterprise"] = table(["Показатель", "Примерное значение в расчёте", "Что вписать"],
                                      [[p[k]["label"], fmt_value(p[k]), mark(p[k])] for k in ent],

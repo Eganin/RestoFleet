@@ -173,6 +173,19 @@ class InputsTest(unittest.TestCase):
         text = econ.CHAPTER.read_text(encoding="utf-8")
         econ.render(text, blocks)                   # бросит KeyError, если маркеров не хватает
 
+    def test_open_rows_cover_each_general_param_once(self):
+        data = econ.load_inputs()
+        general = sorted(k for k, p in data["params"].items() if p["kind"] != "enterprise")
+        listed = sorted(k for _, keys, _ in econ.OPEN_ROWS for k in keys)
+        self.assertEqual(listed, general)
+
+    def test_open_row_keeps_every_todo(self):
+        p = {"a": {"label": "A", "value": 1, "unit": "шт", "source": "s", "todo": True, "note": "na"},
+             "b": {"label": "B", "value": 2, "unit": "шт", "source": "s", "todo": True, "note": "nb"}}
+        row = econ.open_row(p, None, ["a", "b"], "осн")
+        self.assertEqual(row[0], "A")
+        self.assertEqual(row[2], "осн; [[TODO проверить: na]]; [[TODO проверить: nb]]")
+
     def test_main_check_detects_stale_chapter(self):
         with tempfile.TemporaryDirectory() as tmp:
             chapter = Path(tmp) / "ch.md"

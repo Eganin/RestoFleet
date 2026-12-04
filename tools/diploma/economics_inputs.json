@@ -65,9 +65,10 @@
       "source": "допущение: вторая амортизационная группа, более 2 до 3 лет"
     },
     "license_cost": {
-      "value": 0, "unit": "₽", "kind": "assumption", "todo": false,
+      "value": 0, "unit": "₽", "kind": "assumption", "todo": true,
       "label": "Лицензии на программные средства",
-      "source": "используются свободные и бесплатные средства: Kotlin, Ktor, PostgreSQL, TimescaleDB (Apache 2.0), Mosquitto, Android SDK"
+      "source": "используются свободные и бесплатные средства: Kotlin, Ktor, PostgreSQL, TimescaleDB (редакция Community, лицензия Timescale License — без оплаты при собственном использовании), Mosquitto, Android SDK",
+      "note": "условия Timescale License для размещения на собственном VPS на дату сдачи"
     },
     "vps_month": {
       "value": {"Timeweb Cloud": 2000, "Selectel": 4500, "REG.RU": 3500},
