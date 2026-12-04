@@ -1,5 +1,6 @@
 package ru.restofleet.server.api.restaurant
 
+import ru.restofleet.shared.protocol.dto.WorkHoursDto
 import ru.restofleet.server.api.access.actor
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -63,7 +64,9 @@ fun Route.restaurantRoutes(useCases: RestaurantUseCases) {
 private const val RESTAURANTS_PATH = "/api/v1/restaurants"
 private const val MAX_TEXT = 200
 
-internal fun Restaurant.toDto() = RestaurantDto(id.value, code, name, city, address, timezone, createdAt, updatedAt)
+internal fun Restaurant.toDto() = RestaurantDto(
+    id.value, code, name, city, address, timezone, createdAt, updatedAt, workHours?.let(WorkHoursDto::from),
+)
 
 private fun CreateRestaurantRequestDto.toDraft() = RestaurantDraft(
     code = requireText("code", code, MAX_TEXT),
@@ -71,6 +74,7 @@ private fun CreateRestaurantRequestDto.toDraft() = RestaurantDraft(
     city = requireText("city", city, MAX_TEXT),
     address = requireText("address", address, MAX_TEXT),
     timezone = requireText("timezone", timezone, MAX_TEXT),
+    workHours = workHours?.toSchedule(),
 )
 
 /** Код ресторана неизменяем (реш. 620): в PATCH его нет, лишнее поле `code` игнорируется. */
@@ -79,4 +83,5 @@ private fun UpdateRestaurantRequestDto.toPatch() = RestaurantPatch(
     city = city?.let { requireText("city", it, MAX_TEXT) },
     address = address?.let { requireText("address", it, MAX_TEXT) },
     timezone = timezone?.let { requireText("timezone", it, MAX_TEXT) },
+    workHours = workHours?.toSchedule(),
 )

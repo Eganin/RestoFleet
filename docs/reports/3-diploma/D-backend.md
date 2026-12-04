@@ -21,6 +21,8 @@
 
 - **ДМ3 закоммичена: `be419ac`** (DynSec-роли ресторанов, CA устройств, mTLS 8884, сертификаты) — поток C может начинать ДМ13 после `git merge stage/3-diploma`.
 
+- 05.12 — ДМ4 4.1: рабочие часы ресторана (domain, `RestaurantRules` + `WorkSchedule.validate`, код неизменяем), `RestaurantRulesTest` по общей фикстуре (32 случая), V7 (`work_hours`, `param_profiles`, `alert_rules`, `device_apps`, `shadows.delta_since`), API `workHours`. Гейт №1 rc=1 (длина строки), №2 rc=0 → коммит.
+
 **Последний зелёный коммит:** `be419ac` (ДМ3). **Текущий шаг:** ДМ4. **Дальше:** ДМ5. **Известные проблемы:** `console/feature/alerts/alerts-data` `AlertsRepositoryTest` «lists load three states in parallel» нестабилен (порядок параллельных запросов; при повторе зелёный) — для B. Тест агента `CommandMapperTest` исключает `unlock_task` до ДМ10 (C снимает, реш. 641).
 
 ## Изменения контракта

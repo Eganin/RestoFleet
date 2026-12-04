@@ -17,6 +17,7 @@ internal object RestaurantsTable : Table("restaurants") {
     val timezone = varchar("timezone", 64)
     val createdAt = timestampWithTimeZone("created_at")
     val updatedAt = timestampWithTimeZone("updated_at")
+    val workHours = json("work_hours").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
