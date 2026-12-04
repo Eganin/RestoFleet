@@ -1,5 +1,6 @@
 package ru.restofleet.console.feature.restaurants.domain
 
+import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -26,13 +27,30 @@ class RestaurantsTest {
 
     @Test
     fun `load passes through the repository result`() = runTest {
-        val ok = LoadRestaurants(object : RestaurantsRepository {
-            override suspend fun list() = Outcome.Success(all)
-        })
-        assertThat(ok()).isEqualTo(Outcome.Success(all))
-        val bad = LoadRestaurants(object : RestaurantsRepository {
-            override suspend fun list() = Outcome.Failure(ConsoleError.Network)
-        })
-        assertThat(bad()).isEqualTo(Outcome.Failure(ConsoleError.Network))
+        val repo = FakeRestaurantsRepository(all)
+        assertThat(LoadRestaurants(repo)()).isEqualTo(Outcome.Success(all))
+        repo.listResult = Outcome.Failure(ConsoleError.Network)
+        assertThat(LoadRestaurants(repo)()).isEqualTo(Outcome.Failure(ConsoleError.Network))
+    }
+
+    @Test
+    fun `load one restaurant and observe changes`() = runTest {
+        val repo = FakeRestaurantsRepository(all)
+        assertThat(LoadRestaurant(repo)("2")).isEqualTo(Outcome.Success(all[1]))
+        assertThat(LoadRestaurant(repo)("zz")).isEqualTo(Outcome.Failure(ConsoleError.NotFound))
+
+        ObserveRestaurantChanges(repo)().test {
+            repo.changeEvents.emit(Unit)
+            assertThat(awaitItem()).isEqualTo(Unit)
+        }
+    }
+
+    @Test
+    fun `an empty patch is empty and any field makes it non-empty`() {
+        assertThat(RestaurantPatch().isEmpty).isTrue()
+        assertThat(RestaurantPatch(name = "x").isEmpty).isFalse()
+        assertThat(RestaurantPatch(city = "x").isEmpty).isFalse()
+        assertThat(RestaurantPatch(address = "x").isEmpty).isFalse()
+        assertThat(RestaurantPatch(timezone = "x").isEmpty).isFalse()
     }
 }

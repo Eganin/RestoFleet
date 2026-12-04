@@ -47,6 +47,10 @@ class DesktopMainComponent(
         }
 
         override fun logout() = onLogout()
+
+        override fun openRestaurant(restaurantId: String, name: String) = open(Screen.RestaurantCard(restaurantId, name))
+
+        override val restaurantEditing: Boolean = true
     }
 
     private val navigation = StackNavigation<Section>()

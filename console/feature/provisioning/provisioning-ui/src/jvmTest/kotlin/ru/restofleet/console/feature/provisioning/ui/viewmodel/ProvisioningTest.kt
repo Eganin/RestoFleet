@@ -185,4 +185,18 @@ class ProvisioningTest {
         verify { router.back() }
         vm.onDestroy()
     }
+
+    @Test
+    fun `restaurant search narrows the choices and the qr appears only while a code is alive`() {
+        val searched = reducer.reduce(ProvisioningAction.RestaurantQueryChanged("хим"), ProvisioningSession(restaurants = listOf(sokol, himki)))
+        assertThat(mapper.map(searched).restaurants.map { it.value }).containsExactly("r2")
+        assertThat(mapper.map(searched).restaurantQuery).isEqualTo("хим")
+
+        val withQr = ProvisioningSession(issued = code.copy(qrPayload = "restofleet://provision?v=1"), remainingMs = 1_000)
+        assertThat(mapper.map(withQr).qr).isEqualTo("restofleet://provision?v=1")
+        val expired = reducer.reduce(ProvisioningAction.Tick(0), withQr)
+        assertThat(mapper.map(expired).qr).isNull()
+        assertThat(mapper.map(withQr).toString()).doesNotContain("restofleet://")
+        assertThat(mapper.map(ProvisioningSession()).toString()).contains("code=none")
+    }
 }

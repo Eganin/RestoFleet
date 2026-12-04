@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
@@ -23,6 +24,7 @@ import ru.restofleet.console.core.ui.StatusChip
 import ru.restofleet.console.feature.commands.ui.viewmodel.CommandsIntent
 import ru.restofleet.console.feature.commands.ui.viewmodel.CommandsUiState
 import ru.restofleet.console.feature.commands.ui.viewmodel.CommandsViewModel
+import ru.restofleet.console.feature.commands.ui.viewmodel.ConfirmUi
 
 @Composable
 fun CommandsContainer(viewModel: CommandsViewModel, modifier: Modifier = Modifier) {
@@ -82,4 +84,36 @@ fun CommandsScreen(state: CommandsUiState, onIntent: (CommandsIntent) -> Unit, m
             }
         }
     }
+    state.confirm?.let { confirm ->
+        ConfirmDialog(
+            confirm,
+            onInput = { onIntent(CommandsIntent.User.ConfirmInputChanged(it)) },
+            onConfirm = { onIntent(CommandsIntent.User.ConfirmSend) },
+            onDismiss = { onIntent(CommandsIntent.User.CancelConfirm) },
+        )
+    }
+}
+
+/** Двухшаговое подтверждение опасной команды (реш. 613): ввести имя, чтобы кнопка включилась. */
+@Composable
+internal fun ConfirmDialog(
+    confirm: ConfirmUi,
+    onInput: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(confirm.title) },
+        text = {
+            OutlinedTextField(
+                value = confirm.input,
+                onValueChange = onInput,
+                label = { Text("Введите имя: ${confirm.expectedName}") },
+                singleLine = true,
+            )
+        },
+        confirmButton = { TextButton(onClick = onConfirm, enabled = confirm.canConfirm) { Text("Подтвердить") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+    )
 }

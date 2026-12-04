@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -17,33 +18,36 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.restofleet.console.core.designsystem.RfFonts
 import ru.restofleet.console.core.designsystem.RfSpacing
 import ru.restofleet.console.core.designsystem.RfTheme
 import ru.restofleet.console.core.ui.ObserveEffects
+import ru.restofleet.console.core.ui.QrCode
+import ru.restofleet.console.core.ui.rememberSensitiveCopy
 import ru.restofleet.console.feature.provisioning.domain.DeviceRole
 import ru.restofleet.console.feature.provisioning.ui.viewmodel.ProvisioningEffect
 import ru.restofleet.console.feature.provisioning.ui.viewmodel.ProvisioningIntent
 import ru.restofleet.console.feature.provisioning.ui.viewmodel.ProvisioningUiState
 import ru.restofleet.console.feature.provisioning.ui.viewmodel.ProvisioningViewModel
 
-@Suppress("DEPRECATION")
 @Composable
 fun ProvisioningContainer(viewModel: ProvisioningViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsState()
-    val clipboard = LocalClipboardManager.current
+    // Секретная запись: на Android система не показывает её в предпросмотре буфера (RV-12)
+    val copy = rememberSensitiveCopy()
     ObserveEffects(viewModel.effect) {
         when (it) {
-            is ProvisioningEffect.CopyToClipboard -> clipboard.setText(AnnotatedString(it.text))
+            is ProvisioningEffect.CopyToClipboard -> copy(it.text)
             is ProvisioningEffect.ShowMessage -> Unit
         }
     }
     ProvisioningScreen(state, viewModel::onIntent, modifier)
 }
+
+private val QR_SIZE = 220.dp
 
 /** «Новое устройство» (FR-CN-09): ресторан, роль, имя → одноразовый код с обратным отсчётом и подсказкой для эмулятора. */
 @Composable
@@ -59,6 +63,13 @@ fun ProvisioningScreen(state: ProvisioningUiState, onIntent: (ProvisioningIntent
         }
         if (state.code == null) {
             Text("Ресторан", color = colors.muted, fontSize = 13.sp)
+            OutlinedTextField(
+                value = state.restaurantQuery,
+                onValueChange = { onIntent(ProvisioningIntent.User.SearchRestaurant(it)) },
+                label = { Text("Поиск: название или код") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
             state.restaurants.forEach { r ->
                 FilterChip(
                     selected = r.selected,
@@ -94,6 +105,10 @@ fun ProvisioningScreen(state: ProvisioningUiState, onIntent: (ProvisioningIntent
             Text("Код регистрации", color = colors.muted, fontSize = 13.sp)
             Text(state.code, color = colors.fg, fontFamily = RfFonts.Mono, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             state.countdown?.let { Text(it, color = colors.muted, fontSize = 13.sp) }
+            state.qr?.let { payload ->
+                Text("Или отсканируйте QR камерой агента:", color = colors.muted, fontSize = 13.sp)
+                QrCode(payload, Modifier.size(QR_SIZE))
+            }
             Text(
                 "Как зарегистрировать: RestoFleet Agent → «Регистрация» → ввести код. На эмуляторе:",
                 color = colors.muted, fontSize = 13.sp,

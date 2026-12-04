@@ -21,12 +21,16 @@ import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import ru.restofleet.console.core.network.realtime.WsHandshakeException
 import ru.restofleet.shared.protocol.RfJson
+import ru.restofleet.shared.protocol.rest.console.ConsolePaths
 
 /** Фабрика клиентов Ktor. Движок (OkHttp) передаёт composition root: у приложений разное доверие к TLS. */
 object HttpClientFactory {
     const val CONNECT_TIMEOUT_MS = 10_000L
     const val REQUEST_TIMEOUT_MS = 30_000L
     const val PING_INTERVAL_MS = 20_000L
+
+    /** Заголовки, значения которых не попадают в debug-журнал: токен доступа и токен подтверждения команды (реш. 613). */
+    private val SENSITIVE_HEADERS = listOf(HttpHeaders.Authorization, ConsolePaths.CONFIRM_HEADER)
 
     /** Клиент без токенов: вход и refresh. [debugLogger] — только в debug; заголовок Authorization вырезается. */
     fun bare(engine: HttpClientEngine, endpoint: ServerEndpoint, debugLogger: Logger? = null): HttpClient =
@@ -45,7 +49,7 @@ object HttpClientFactory {
                 install(Logging) {
                     logger = debugLogger
                     level = LogLevel.HEADERS
-                    sanitizeHeader { it.equals(HttpHeaders.Authorization, ignoreCase = true) }
+                    sanitizeHeader { SENSITIVE_HEADERS.any { name -> name.equals(it, ignoreCase = true) } }
                 }
             }
         }

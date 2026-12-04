@@ -13,6 +13,8 @@ data class RestaurantsSession(
     val query: String = "",
     val loading: Boolean = true,
     val error: ConsoleError? = null,
+    /** Есть право добавлять рестораны (`restaurant.write`) и экран это умеет (Desktop). */
+    val canAdd: Boolean = false,
 ) : MviState
 
 sealed interface RestaurantsIntent : MviIntent {
@@ -20,6 +22,7 @@ sealed interface RestaurantsIntent : MviIntent {
         data class SearchChanged(val query: String) : User
         data object Refresh : User
         data class Open(val restaurantId: String) : User
+        data object Add : User
     }
 }
 
@@ -28,6 +31,7 @@ sealed interface RestaurantsAction : MviAction {
     data class Loaded(val restaurants: List<Restaurant>) : RestaurantsAction
     data class LoadFailed(val error: ConsoleError) : RestaurantsAction
     data class QueryChanged(val query: String) : RestaurantsAction
+    data class CanAddChanged(val canAdd: Boolean) : RestaurantsAction
 }
 
 sealed interface RestaurantsEffect : MviEffect {
@@ -35,7 +39,7 @@ sealed interface RestaurantsEffect : MviEffect {
 }
 
 @Immutable
-data class RestaurantRowUi(val id: String, val title: String, val subtitle: String)
+data class RestaurantRowUi(val id: String, val title: String, val subtitle: String, val devices: String? = null)
 
 @Immutable
 data class RestaurantsUiState(
@@ -44,4 +48,5 @@ data class RestaurantsUiState(
     val loading: Boolean,
     val errorText: String?,
     val emptyText: String?,
+    val canAdd: Boolean = false,
 )

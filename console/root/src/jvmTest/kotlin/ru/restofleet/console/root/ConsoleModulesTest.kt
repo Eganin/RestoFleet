@@ -68,6 +68,10 @@ class ConsoleModulesTest {
         override fun back() = Unit
 
         override fun logout() = Unit
+
+        override fun openRestaurant(restaurantId: String, name: String) = Unit
+
+        override val restaurantEditing: Boolean = false
     }
 
     @Test

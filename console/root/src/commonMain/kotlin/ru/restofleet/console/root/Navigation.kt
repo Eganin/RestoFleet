@@ -33,6 +33,9 @@ sealed interface Screen {
 
     data object Provisioning : Screen
 
+    /** Карточка ресторана (Desktop): [restaurantId] `null` — создание. */
+    data class RestaurantCard(val restaurantId: String?, val restaurantName: String? = null) : Screen
+
     // Desktop (реш. 623): корневые экраны секций и новые разделы Д
     /** Список инцидентов без переключателя (на Desktop у него своя секция). */
     data object IncidentList : Screen
@@ -72,6 +75,12 @@ interface MainNavigator {
     fun back()
 
     fun logout()
+
+    /** Открыть ресторан из списка: Android — его устройства, Desktop — карточка рядом со списком. */
+    fun openRestaurant(restaurantId: String, name: String)
+
+    /** Экран умеет создавать и править рестораны (Desktop, FR-CN-15). */
+    val restaurantEditing: Boolean
 }
 
 /** Создаёт компонент экрана. Реализация (composition root) знает фабрики фич и `Output`-ы. */

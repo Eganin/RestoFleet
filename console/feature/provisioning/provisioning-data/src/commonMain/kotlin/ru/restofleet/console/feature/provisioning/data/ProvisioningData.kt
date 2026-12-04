@@ -17,6 +17,8 @@ import ru.restofleet.shared.protocol.rest.console.ConsolePaths
 import ru.restofleet.shared.protocol.rest.console.IssueTokenRequestDto
 import ru.restofleet.shared.protocol.rest.console.IssuedTokenDto
 import ru.restofleet.shared.protocol.rest.console.ItemsDto
+import ru.restofleet.shared.protocol.rest.ProvisioningQr
+import ru.restofleet.shared.protocol.rest.ProvisioningQrPayload
 import ru.restofleet.shared.protocol.rest.console.RestaurantDto
 
 class ProvisioningApi(private val client: HttpClient) {
@@ -26,7 +28,11 @@ class ProvisioningApi(private val client: HttpClient) {
         apiCall { client.post(ConsolePaths.PROVISIONING_TOKENS) { setBody(request) } }
 }
 
-class ProvisioningRepositoryImpl(private val api: ProvisioningApi) : ProvisioningRepository {
+/** [apiBase] — адрес сервера текущей сессии: он попадает в QR вместе с кодом (реш. 624). */
+class ProvisioningRepositoryImpl(
+    private val api: ProvisioningApi,
+    private val apiBase: () -> String? = { null },
+) : ProvisioningRepository {
     override suspend fun restaurants(): Outcome<List<RestaurantChoice>, ConsoleError> = api.restaurants().map { dto ->
         dto.items.sortedBy { it.name }.map { RestaurantChoice(it.id, "${it.name} · ${it.code}") }
     }
@@ -40,6 +46,12 @@ class ProvisioningRepositoryImpl(private val api: ProvisioningApi) : Provisionin
                 role = DeviceRole.entries.firstOrNull { r -> r.wire == it.role } ?: request.role,
                 name = it.name,
                 expiresAt = it.expiresAt,
+                qrPayload = qr(it.code),
             )
         }
+
+    /** Нагрузка QR; сервер без `https` или неподходящий код — QR не строится, остаётся сам код. */
+    private fun qr(code: String): String? = apiBase()?.let { base ->
+        runCatching { ProvisioningQr.encode(ProvisioningQrPayload(base, code)) }.getOrNull()
+    }
 }

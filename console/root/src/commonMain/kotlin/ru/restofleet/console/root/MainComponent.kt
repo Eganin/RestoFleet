@@ -39,6 +39,11 @@ class MainComponent(
         }
 
         override fun logout() = onLogout()
+
+        override fun openRestaurant(restaurantId: String, name: String) =
+            open(Screen.Devices(restaurantId, name, problemsOnly = false))
+
+        override val restaurantEditing: Boolean = false
     }
 
     private val navigation: Map<Tab, StackNavigation<Screen>> = Tab.entries.associateWith { StackNavigation() }

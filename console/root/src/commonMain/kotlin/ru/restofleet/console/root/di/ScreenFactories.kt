@@ -5,6 +5,7 @@ import org.koin.core.scope.Scope
 import ru.restofleet.console.feature.alerts.component.AlertsComponentFactory
 import ru.restofleet.console.feature.alerts.component.AlertsOutput
 import ru.restofleet.console.feature.commands.component.CommandsComponentFactory
+import ru.restofleet.console.feature.commands.component.GroupCommandsComponentFactory
 import ru.restofleet.console.feature.dashboard.component.DashboardComponentFactory
 import ru.restofleet.console.feature.dashboard.component.DashboardOutput
 import ru.restofleet.console.feature.devicedetails.component.DeviceDetailsComponentFactory
@@ -18,6 +19,7 @@ import ru.restofleet.console.feature.incidents.component.IncidentsComponentFacto
 import ru.restofleet.console.feature.incidents.component.IncidentsOutput
 import ru.restofleet.console.feature.provisioning.component.ProvisioningComponentFactory
 import ru.restofleet.console.feature.provisioning.component.ProvisioningOutput
+import ru.restofleet.console.feature.restaurants.component.RestaurantCardComponentFactory
 import ru.restofleet.console.feature.restaurants.component.RestaurantsComponentFactory
 import ru.restofleet.console.feature.restaurants.component.RestaurantsOutput
 import ru.restofleet.console.feature.shadow.component.ShadowComponentFactory
@@ -36,9 +38,11 @@ internal fun Scope.screenFactory(): ScreenFactory {
     val dashboard = get<DashboardComponentFactory>()
     val devices = get<DevicesComponentFactory>()
     val restaurants = get<RestaurantsComponentFactory>()
+    val restaurantCards = get<RestaurantCardComponentFactory>()
     val details = get<DeviceDetailsComponentFactory>()
     val shadow = get<ShadowComponentFactory>()
     val commands = get<CommandsComponentFactory>()
+    val groupCommands = get<GroupCommandsComponentFactory>()
     val alerts = get<AlertsComponentFactory>()
     val incidents = get<IncidentsComponentFactory>()
     val incidentDetails = get<IncidentDetailsComponentFactory>()
@@ -57,7 +61,13 @@ internal fun Scope.screenFactory(): ScreenFactory {
                 shadow.create(context.childContext("shadow"), screen.deviceId),
                 commands.create(context.childContext("commands"), screen.deviceId),
             ) { if (it == DeviceDetailsOutput.Back) nav.back() }
-            Screen.Restaurants -> restaurants.create(context) { restaurantsOutput(it, nav) }
+            Screen.Restaurants -> restaurants.create(context, nav.restaurantEditing) { restaurantsOutput(it, nav) }
+            is Screen.RestaurantCard -> restaurantCards.create(
+                context,
+                screen.restaurantId,
+                // «Команда устройствам ресторана» — слот родителя: фича `restaurants` о `commands` не знает
+                screen.restaurantId?.let { groupCommands.create(context.childContext("group"), it, screen.restaurantName.orEmpty()) },
+            ) { restaurantsOutput(it, nav) }
             Screen.Alerts -> AlertsHostComponent(
                 alerts = alerts.create(context.childContext("alerts")) { alertsOutput(it, nav) },
                 incidents = incidents.create(context.childContext("incidents")) { incidentsOutput(it, nav) },
@@ -99,6 +109,8 @@ private fun incidentsOutput(output: IncidentsOutput, nav: MainNavigator) = when 
 }
 
 private fun restaurantsOutput(output: RestaurantsOutput, nav: MainNavigator) = when (output) {
+    is RestaurantsOutput.OpenRestaurant -> nav.openRestaurant(output.restaurantId, output.name)
+    RestaurantsOutput.CreateRestaurant -> nav.open(Screen.RestaurantCard(null))
     is RestaurantsOutput.OpenRestaurantDevices ->
         nav.open(Screen.Devices(output.restaurantId, output.name, problemsOnly = false))
 }

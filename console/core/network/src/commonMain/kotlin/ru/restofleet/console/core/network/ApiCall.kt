@@ -74,3 +74,26 @@ internal suspend inline fun <T> guardedCall(block: () -> Outcome<T, ConsoleError
 } catch (e: Exception) {
     Outcome.Failure(ConsoleError.Network)
 }
+
+/** Ответ, у которого один статус несёт другое тело: успех [Ok] или [Alt] (например, 428 с токеном подтверждения). */
+sealed interface Reply<out T, out A> {
+    data class Ok<T>(val value: T) : Reply<T, Nothing>
+
+    data class Alt<A>(val value: A) : Reply<Nothing, A>
+}
+
+/**
+ * Как [apiCall], но статус [altStatus] — не ошибка, а второй вид ответа [A]. Остальные неуспешные статусы
+ * превращаются в [ConsoleError] как обычно.
+ */
+suspend inline fun <reified T, reified A> apiCallAlt(
+    altStatus: Int,
+    crossinline request: suspend () -> HttpResponse,
+): Outcome<Reply<T, A>, ConsoleError> = guardedCall {
+    val response = request()
+    when {
+        response.status.value == altStatus -> Outcome.Success(Reply.Alt(response.body<A>()))
+        response.status.isSuccess() -> Outcome.Success(Reply.Ok(response.body<T>()))
+        else -> Outcome.Failure(response.toConsoleError())
+    }
+}

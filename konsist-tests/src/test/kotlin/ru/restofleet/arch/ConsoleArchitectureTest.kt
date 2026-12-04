@@ -158,7 +158,7 @@ class ConsoleArchitectureTest {
         )
         val DOMAIN_CONSOLE_ALLOWED = listOf("ru.restofleet.console.core.common")
         val UI_FORBIDDEN = listOf("io.ktor.", "org.koin.", "com.arkivanov.decompose", "ru.restofleet.shared.protocol")
-        val ALLOWED_VM_TYPES = setOf("CoroutineScope", "String", "Int", "Long", "Boolean")
+        val ALLOWED_VM_TYPES = setOf("CoroutineScope", "String", "Int", "Long", "Boolean", "ObservePermissions")
         val COMPOSITION_ROOT = Regex("(/console/root/src/|/console/app-[a-z]+/src/|-component/src/.*/di/)")
         val FEATURE_REF = Regex("""projects\.console\.feature\.([A-Za-z0-9]+)\.""")
         val DOMAIN_BUILD_FORBIDDEN = listOf(

@@ -2,29 +2,48 @@ package ru.restofleet.console.feature.commands.ui.viewmodel.mapper
 
 import ru.restofleet.console.core.common.ConsoleError
 import ru.restofleet.console.core.designsystem.StatusTone
+import ru.restofleet.console.feature.commands.domain.AvailableCommands
 import ru.restofleet.console.feature.commands.domain.CommandRecord
 import ru.restofleet.console.feature.commands.domain.CommandState
-import ru.restofleet.console.feature.commands.domain.CommandType
-import ru.restofleet.console.feature.commands.domain.Disabled
+import ru.restofleet.console.feature.commands.domain.confirmationMatches
+import ru.restofleet.console.feature.commands.ui.viewmodel.mapper.CommandTexts.label
+import ru.restofleet.console.feature.commands.ui.viewmodel.mapper.CommandTexts.reason
+import ru.restofleet.console.feature.commands.ui.viewmodel.mapper.CommandTexts.subtitle
+import ru.restofleet.console.feature.commands.ui.viewmodel.mapper.CommandTexts.title
 import ru.restofleet.console.feature.commands.ui.viewmodel.CommandRowUi
+import ru.restofleet.console.feature.commands.ui.viewmodel.ConfirmUi
+import ru.restofleet.console.feature.commands.ui.viewmodel.PendingConfirm
 import ru.restofleet.console.feature.commands.ui.viewmodel.CommandsSession
 import ru.restofleet.console.feature.commands.ui.viewmodel.CommandsUiState
 import ru.restofleet.console.feature.commands.ui.viewmodel.FieldUi
 import ru.restofleet.console.feature.commands.ui.viewmodel.SpecUi
 
-class CommandsUiStateMapper {
+class CommandsUiStateMapper(private val available: AvailableCommands = AvailableCommands()) {
     fun map(s: CommandsSession): CommandsUiState {
         val missing = (s.sendError as? ConsoleError.InvalidInput)?.field
         return CommandsUiState(
-            specs = s.specs.map { SpecUi(it.type, title(it.type), subtitle(it.type), it.enabled, reason(it.disabled)) },
+            specs = available.withRights(s.specs, s.canSend, s.canSendDangerous)
+                .map { SpecUi(it.type, title(it.type), subtitle(it.type), it.enabled, reason(it.disabled)) },
             history = s.history.map(::row),
             loading = s.loading,
             errorText = s.error?.let { text(it) },
             formTitle = s.form?.let(::title),
             fields = s.form?.params.orEmpty().map { FieldUi(it, label(it), s.inputs[it].orEmpty(), it == missing) },
             sending = s.sending,
+            confirm = s.confirm?.let { confirmUi(s, it) },
             sendErrorText = s.sendError?.takeIf { it !is ConsoleError.InvalidInput }?.let { text(it) }
                 ?: missing?.let { "Заполните поле «${label(it)}»" },
+        )
+    }
+
+    private fun confirmUi(s: CommandsSession, pending: PendingConfirm): ConfirmUi {
+        val name = s.device?.name.orEmpty()
+        return ConfirmUi(
+            title = "Подтвердить: ${pending.confirmation.summary}",
+            expectedName = name,
+            input = s.confirmInput,
+            canConfirm = !s.sending && confirmationMatches(s.confirmInput, name),
+            sending = s.sending,
         )
     }
 
@@ -62,40 +81,9 @@ class CommandsUiStateMapper {
         else -> reason
     }
 
-    private fun title(t: CommandType): String = when (t) {
-        CommandType.Ping -> "Ping"
-        CommandType.ShowMessage -> "Показать сообщение"
-        CommandType.CollectDiagnostics -> "Собрать диагностику"
-        CommandType.LaunchApp -> "Открыть приложение"
-        CommandType.Reboot -> "Перезагрузить"
-        CommandType.LockTask -> "Киоск"
-        CommandType.InstallUpdate -> "Установить обновление"
-    }
 
-    private fun subtitle(t: CommandType): String = when (t) {
-        CommandType.Ping -> "ответ со временем устройства"
-        CommandType.ShowMessage -> "текст персоналу на экране"
-        CommandType.CollectDiagnostics -> "снимок + прогон всех проверок"
-        CommandType.LaunchApp -> "открыть приложение по имени пакета"
-        CommandType.Reboot -> "устройство перезагрузится через 3 с"
-        CommandType.LockTask -> "закрепить приложение на экране"
-        CommandType.InstallUpdate -> "тихая установка APK"
-    }
 
-    private fun reason(d: Disabled?): String? = when (d) {
-        null -> null
-        Disabled.NeedsDeviceOwner -> "Нужен режим Device Owner"
-        Disabled.NotInThisStage -> "Параметры команды недоступны в консоли (диплом)"
-    }
 
-    private fun label(key: String): String = when (key) {
-        "text" -> "Текст сообщения"
-        "pkg" -> "Пакет приложения"
-        "package" -> "Пакет"
-        "url" -> "Адрес APK"
-        "sha256" -> "SHA-256"
-        else -> key
-    }
 
     private fun text(e: ConsoleError): String = when (e) {
         ConsoleError.Network -> "Нет связи с сервером"
