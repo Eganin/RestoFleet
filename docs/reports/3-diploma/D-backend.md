@@ -19,7 +19,9 @@
 
 - 05.12 — ДМ3: CA устройств — отдельный корень (`make-ca.sh`, `test-make-ca.sh` зелёный локально), листенер 8884 (`require_certificate`, `use_identity_as_username false`), compose (8884, секрет `device-ca-key` только у backend, `RF_PROVISIONING_MTLSPORT`); DynSec-роли ресторанов (`ensureRestaurantRole`, клиент с ролями `device` + `rest-<id>`, снятие при выводе, ACL backend на broadcast), `dynsec-sync` (CLI, `SyncBrokerAccounts`); `CertificateAuthority` → `BouncyCastleCertificateAuthority`, V6 `device_certificates`, CSR при провижининге, `POST /devices/self/certificate`, отзыв при выводе; `test-security.sh` (`bash -n`). Rulings 650–652. Гейт rc=0 → коммит.
 
-**Последний зелёный коммит:** ДМ1 `feat(contract): diploma DTO, MQTT extensions, shadow merge and work schedule`. **Текущий шаг:** ДМ1 закрыта. **Дальше:** ДМ2. **Известные проблемы:** `console/feature/alerts/alerts-data` `AlertsRepositoryTest` «lists load three states in parallel» нестабилен (порядок параллельных запросов; при повторе зелёный) — для B. Тест агента `CommandMapperTest` исключает `unlock_task` до ДМ10 (C снимает, реш. 641).
+- **ДМ3 закоммичена: `be419ac`** (DynSec-роли ресторанов, CA устройств, mTLS 8884, сертификаты) — поток C может начинать ДМ13 после `git merge stage/3-diploma`.
+
+**Последний зелёный коммит:** `be419ac` (ДМ3). **Текущий шаг:** ДМ4. **Дальше:** ДМ5. **Известные проблемы:** `console/feature/alerts/alerts-data` `AlertsRepositoryTest` «lists load three states in parallel» нестабилен (порядок параллельных запросов; при повторе зелёный) — для B. Тест агента `CommandMapperTest` исключает `unlock_task` до ДМ10 (C снимает, реш. 641).
 
 ## Изменения контракта
 
