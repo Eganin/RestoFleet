@@ -48,6 +48,11 @@ data class MqttSection(
     val clientId: String = "backend",
     val passwordFile: String,
     val caFile: String,
+    /**
+     * Пароль учётки `<username>-sync` (CLI `dynsec-sync`, реш. 761): у сверки своя учётка DynSec с ролью
+     * `backend-sync`, потому что клиент `backend` привязан к clientId `backend` и вытеснял бы работающий бэкенд.
+     */
+    val syncPasswordFile: String = "/run/secrets/backend-sync-mqtt-password",
 )
 
 data class JwtSection(

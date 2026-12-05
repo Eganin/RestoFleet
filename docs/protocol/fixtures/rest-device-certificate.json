@@ -1,1 +1,1 @@
-{ "certificate": "-----BEGIN CERTIFICATE-----\nEXAMPLE-device-cert\n-----END CERTIFICATE-----\n", "notAfter": 1802776000000 }
+{ "certificate": "-----BEGIN CERTIFICATE-----\nEXAMPLE-device-cert\n-----END CERTIFICATE-----\n", "notAfter": 1802776000000, "mtls": { "host": "fleet.example.org", "port": 8883 } }

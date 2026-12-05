@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # DynSec VPS (ДМ13.3): роли продукта `device` и `backend-service` (общий deploy/mosquitto/dynsec-roles.sh) и учётка
-# `backend` — без dev-клиентов и роли operator-dev стенда. Идемпотентно; пароль `backend` создаётся один раз и пишется
-# только в vps/out/backend-mqtt-password (600). Роли ресторанов `rest-<id>` создаёт бэкенд (провижининг, dynsec-sync).
+# `backend`, учётка `backend-sync` (CLI dynsec-sync, роль backend-sync — только $CONTROL, реш. 761) — без dev-клиентов
+# и роли operator-dev стенда. Идемпотентно; пароли создаются один раз и пишутся только в
+# vps/out/backend-mqtt-password и vps/out/backend-sync-mqtt-password (600). Роли ресторанов `rest-<id>` создаёт бэкенд
+# (провижининг, dynsec-sync).
 # Пароль admin DynSec — из vps/.env (DYNSEC_ADMIN_PASSWORD), уходит в контейнер только через stdin.
 #
 #   deploy/vps/dynsec-prod.sh            (из любого каталога; брокер VPS-стека должен работать)
@@ -17,6 +19,7 @@ DYNSEC_ADMIN_PASSWORD=$(sed -n 's/^DYNSEC_ADMIN_PASSWORD=//p' "$env_file" | tail
 [ -n "$DYNSEC_ADMIN_PASSWORD" ] || fail "DYNSEC_ADMIN_PASSWORD не задан в $env_file"
 read -r -a compose <<<"${RF_COMPOSE:-docker compose --env-file $env_file -f docker-compose.yml -f docker-compose.vps.yml}"
 pw_file=vps/out/backend-mqtt-password
+sync_pw_file=vps/out/backend-sync-mqtt-password
 
 in_broker() {
   {
@@ -38,6 +41,12 @@ if ! grep -qx backend <<<"$existing"; then
   printf '%s\n' "$new_pw" >"$pw_file"
   chmod 600 "$pw_file"
 fi
+new_sync_pw=""
+if ! grep -qx backend-sync <<<"$existing"; then
+  new_sync_pw=$(openssl rand -base64 32 | tr -d '\n')
+  printf '%s\n' "$new_sync_pw" >"$sync_pw_file"
+  chmod 600 "$sync_pw_file"
+fi
 
 script=$(mktemp)
 trap 'rm -f "$script"' EXIT
@@ -56,6 +65,10 @@ SH
     broker_create_client backend "$new_pw" -i backend
     echo "run addClientRole backend backend-service"
   fi
+  if [ -n "$new_sync_pw" ]; then
+    broker_create_client backend-sync "$new_sync_pw" -i backend-sync
+    echo "run addClientRole backend-sync backend-sync"
+  fi
 } >"$script"
 in_broker <"$script" || fail "настройка DynSec не завершилась"
 
@@ -64,4 +77,9 @@ if [ -n "$new_pw" ]; then
 elif [ ! -s "$pw_file" ]; then
   echo "WARN: клиент backend уже есть, но нет $pw_file (пароль не менялся)" >&2
 fi
-echo "DynSec: роли device и backend-service готовы"
+if [ -n "$new_sync_pw" ]; then
+  echo "DynSec: учётка backend-sync создана, пароль — $sync_pw_file"
+elif [ ! -s "$sync_pw_file" ]; then
+  echo "WARN: клиент backend-sync уже есть, но нет $sync_pw_file (пароль не менялся)" >&2
+fi
+echo "DynSec: роли device, backend-service и backend-sync готовы"

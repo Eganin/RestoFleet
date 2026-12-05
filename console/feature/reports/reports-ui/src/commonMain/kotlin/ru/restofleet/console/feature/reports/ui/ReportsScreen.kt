@@ -43,7 +43,10 @@ import ru.restofleet.console.feature.reports.ui.viewmodel.TableUi
 fun ReportsContainer(viewModel: ReportsViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsState()
     ObserveEffects(viewModel.effect) {
-        if (it is ReportsEffect.SaveCsv) FileSaver.save(it.file.name, it.file.bytes)
+        when (it) {
+            is ReportsEffect.SaveCsv ->
+                viewModel.onIntent(ReportsIntent.User.ExportSaved(FileSaver.save(it.file.name, it.file.bytes)))
+        }
     }
     ReportsScreen(state, viewModel::onIntent, modifier)
 }
@@ -73,6 +76,12 @@ fun ReportsScreen(state: ReportsUiState, onIntent: (ReportsIntent) -> Unit, modi
                 Button(onClick = { onIntent(ReportsIntent.User.Export) }, enabled = state.canExport) {
                     Text(if (state.exporting) "Формирование…" else "Экспорт CSV")
                 }
+            }
+        }
+        state.notice?.let { notice ->
+            Row(horizontalArrangement = Arrangement.spacedBy(RfSpacing.S)) {
+                Text(notice, color = colors.fg, fontSize = 14.sp)
+                TextButton(onClick = { onIntent(ReportsIntent.User.DismissNotice) }) { Text("Скрыть") }
             }
         }
         if (state.restaurants.isNotEmpty()) {

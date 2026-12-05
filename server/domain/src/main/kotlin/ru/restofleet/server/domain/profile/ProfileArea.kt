@@ -6,6 +6,7 @@ import ru.restofleet.server.domain.device.Device
 import ru.restofleet.server.domain.device.DeviceFilter
 import ru.restofleet.server.domain.device.DeviceRepository
 import ru.restofleet.server.domain.device.DeviceRole
+import ru.restofleet.server.domain.device.DeviceStatus
 import ru.restofleet.server.domain.restaurant.RestaurantId
 import ru.restofleet.server.domain.restaurant.RestaurantRepository
 import ru.restofleet.shared.kernel.DeviceId
@@ -33,6 +34,34 @@ class ProfileArea(
         }
     }
 
+    /** Все активные устройства области (RV-16: список читается один раз, пересчёт — пачками отдельных транзакций). */
+    suspend fun devices(key: ProfileKey): List<Device> {
+        val all = mutableListOf<Device>()
+        forEachBatch(key) { all += it }
+        return all
+    }
+
+    /**
+     * Типовые устройства области для проверки слоя (RV-19, реш. 772): по одному на роль (у области роли — только эта
+     * роль, у ресторана — в этом ресторане); у области устройства — нет (проверяется само устройство). Устройства
+     * не существуют в БД: тень и слой устройства у них не ищутся.
+     */
+    fun samples(key: ProfileKey): List<Device> {
+        val roles =
+            if (key.scope == ProfileScope.ROLE) listOfNotNull(DeviceRole.fromCode(key.ref)) else DeviceRole.entries
+        val restaurant = RestaurantId(if (key.scope == ProfileScope.RESTAURANT) key.ref else SAMPLE_RESTAURANT)
+        return if (key.scope == ProfileScope.DEVICE) {
+            emptyList()
+        } else {
+            roles.map { role ->
+                Device(
+                    checkNotNull(DeviceId.parse("$SAMPLE_PREFIX${role.code}")), restaurant, role, null,
+                    DeviceStatus.PROVISIONED, null, null, null, 0, null, null, null,
+                )
+            }
+        }
+    }
+
     /** Активные устройства области, страницами по [BATCH] (реш. 618: пересчёт пачками). */
     suspend fun forEachBatch(key: ProfileKey, action: suspend (List<Device>) -> Unit) {
         if (key.scope == ProfileScope.DEVICE) {
@@ -55,5 +84,7 @@ class ProfileArea(
 
     private companion object {
         const val BATCH = 500
+        const val SAMPLE_PREFIX = "sample-"
+        const val SAMPLE_RESTAURANT = "-"
     }
 }

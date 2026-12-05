@@ -34,7 +34,7 @@ class ProfilesTest {
     private val w = World()
     private val admin = AuditActor("u-1", "admin", "admin")
     private val update =
-        UpdateProfile(w.profiles, w.area, w.resolver, w.shadows, w.publisher, w.bus, w.audit, w.tx, w.clock)
+        UpdateProfile(w.profiles, w.area, w.recompute, w.jobs, w.audit, w.tx, w.clock)
     private val applied = GetAppliedReport(w.area, w.shadows, w.tx)
     private val resolved = GetResolvedDesired(w.devices, w.resolver, w.tx)
     private val desired = UpdateDesired(

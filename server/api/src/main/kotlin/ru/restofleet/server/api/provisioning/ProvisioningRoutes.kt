@@ -113,13 +113,14 @@ private fun ProvisionedDevice.toDto() = ProvisionResponseDto(
 
 /**
  * Продление сертификата устройства (Basic `deviceId:password`, реш. 616): новый CSR → новый сертификат; не чаще раза
- * в час (409 `renew_too_soon`), выведенному — 410. Ответ — только сертификат (секрета нет).
+ * в час (409 `renew_too_soon`), выведенному — 410. Ответ — сертификат и адрес mTLS-листенера (реш. 776; секрета нет).
  */
 fun Route.certificateRoute(useCases: ProvisioningUseCases) {
     post("/devices/self/certificate") {
         val request = call.receive<CertificateRenewRequestDto>()
         val csr = requireText("csr", request.csr, MAX_CSR)
         val issued = withContext(Dispatchers.Default) { useCases.renewCertificate(call.device(), csr) }.orThrow()
-        call.respond(HttpStatusCode.Created, CertificateDto(issued.pemChain, issued.notAfter))
+        val mtls = useCases.mtlsEndpoint?.let { MqttEndpointDto(it.host, it.port) }
+        call.respond(HttpStatusCode.Created, CertificateDto(issued.pemChain, issued.notAfter, mtls))
     }
 }

@@ -15,6 +15,14 @@ internal class LockTaskAllowlist(
     /** Текущий список (`desired.allowedApps`) плюс [pkg] — для входа в киоск с [pkg]. */
     fun add(pkg: String): DeviceAdminError? = guarded { write(listOf(self) + dpm.getLockTaskPackages(admin) + pkg) }
 
+    /** Текущий список (RV-10); `SecurityException` (роль потеряна) — пусто. */
+    @Suppress("SwallowedException") // потеря роли — пустой список, как у не-DO
+    fun current(): List<String> = try {
+        dpm.getLockTaskPackages(admin).toList()
+    } catch (e: SecurityException) {
+        emptyList()
+    }
+
     /** Allowlist `desired.allowedApps`. */
     fun set(allowed: List<String>): DeviceAdminError? = guarded { write(listOf(self) + allowed) }
 

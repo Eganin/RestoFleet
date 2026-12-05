@@ -176,6 +176,22 @@ internal class TelemetryAndUserRepositoriesTest : PostgresTest() {
     }
 
     @Test
+    fun `user block and session epoch are stored and cleared`() {
+        // V12 (реш. 767): блокировка и «эпоха сессий» пользователя
+        val user = User(Samples.uuid(), "blocked", "h", "support", T0).also { tx { users.insert(it) } }
+
+        tx { users.setDisabled(user.id, T0 + 1_000) }
+        tx { users.invalidateSessions(user.id, T0 + 2_000) }
+        val stored = tx { users.findByLogin("blocked") }!!
+        tx { users.setDisabled(user.id, null) }
+
+        assertThat(stored.disabledAt).isEqualTo(T0 + 1_000)
+        assertThat(stored.sessionsValidAfter).isEqualTo(T0 + 2_000)
+        assertThat(tx { users.findById(user.id) }!!.disabledAt).isNull()
+        assertThat(tx { users.findById(user.id) }!!.sessionsValidAfter).isEqualTo(T0 + 2_000)
+    }
+
+    @Test
     fun `refresh token is consumed once, not after expiry, and revokeAll stops the rest`() {
         val user = User(Samples.uuid(), "admin", "h", User.ROLE_ADMIN, T0).also { tx { users.insert(it) } }
         fun token(n: Int, expiresAt: Long = T0 + 1_000, family: String = Samples.uuid()) = RefreshToken(

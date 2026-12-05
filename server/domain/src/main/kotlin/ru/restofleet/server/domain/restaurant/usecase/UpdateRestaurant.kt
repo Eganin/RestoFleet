@@ -7,6 +7,9 @@ import ru.restofleet.server.domain.audit.AuditObjects
 import ru.restofleet.server.domain.audit.AuditTrail
 import ru.restofleet.server.domain.common.ServerError
 import ru.restofleet.server.domain.common.TransactionRunner
+import ru.restofleet.server.domain.profile.AreaRecompute
+import ru.restofleet.server.domain.profile.ProfileKey
+import ru.restofleet.server.domain.profile.ProfileScope
 import ru.restofleet.server.domain.restaurant.Restaurant
 import ru.restofleet.server.domain.restaurant.RestaurantDraft
 import ru.restofleet.server.domain.restaurant.RestaurantId
@@ -16,19 +19,26 @@ import ru.restofleet.server.domain.restaurant.RestaurantRules
 import ru.restofleet.shared.kernel.Clock
 import ru.restofleet.shared.kernel.Outcome
 
-/** Частичное изменение ресторана (FR-BE-01). Новый `code`, занятый другим рестораном, — [ServerError.Conflict]. */
+/**
+ * Частичное изменение ресторана (FR-BE-01). Новый `code`, занятый другим рестораном, — [ServerError.Conflict].
+ * Рабочие часы и пояс входят в публикуемый `desired` устройств ресторана (реш. 653): при их изменении после commit
+ * пересчитывается область `restaurant/<id>` в фоне (RV-14, реш. 772).
+ */
+@Suppress("LongParameterList")
 class UpdateRestaurant(
     private val restaurants: RestaurantRepository,
     private val audit: AuditTrail,
     private val tx: TransactionRunner,
     private val clock: Clock,
+    private val areaRecompute: AreaRecompute,
 ) {
     suspend operator fun invoke(
         id: RestaurantId,
         patch: RestaurantPatch,
         actor: AuditActor = AuditActor.SYSTEM,
-    ): Outcome<Restaurant, ServerError> =
-        tx.transactional {
+    ): Outcome<Restaurant, ServerError> {
+        var scheduleChanged = false
+        val result = tx.transactional<Restaurant, ServerError> {
             val current = restaurants.findById(id)
                 ?: return@transactional Outcome.Failure(ServerError.NotFound("restaurant", id.value))
             val draft = RestaurantRules.normalize(
@@ -54,6 +64,7 @@ class UpdateRestaurant(
                         updatedAt = clock.nowMillis(),
                     )
                     restaurants.update(updated)
+                    scheduleChanged = updated.workHours != current.workHours || updated.timezone != current.timezone
                     val changes = AuditTrail.diff(current.auditFields(), updated.auditFields())
                     if (!changes.isEmpty) {
                         audit.record(
@@ -65,4 +76,9 @@ class UpdateRestaurant(
                 }
             }
         }
+        if (result is Outcome.Success && scheduleChanged) {
+            areaRecompute.request(ProfileKey(ProfileScope.RESTAURANT, id.value))
+        }
+        return result
+    }
 }

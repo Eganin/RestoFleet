@@ -68,13 +68,9 @@ services:
         limits: { cpus: "${RF_LIM_DB_CPUS:-1.25}", memory: "${RF_LIM_DB_MEM:-3072M}" }
     logging: *logging
 
-  # Конфиг бэкенда при включённом mTLS читает CA устройств и в одноразовых командах (migrate, user) — монтируются те
-  # же файлы, что у backend (в docker-compose.yml у migrate их нет — заявка A, реш. 716)
+  # Одноразовые команды (migrate, user, dynsec-sync) CA устройств не читают (реш. 760): ключ CA — только у backend
   migrate:
     <<: *backend-image
-    secrets: [postgres-password, device-ca-key]
-    volumes:
-      - ./certs/out/device-ca/device-ca.crt:/certs/device-ca.crt:ro
     deploy:
       resources:
         limits: { cpus: "0.5", memory: "512M" }
@@ -106,12 +102,18 @@ services:
     security_opt: ["no-new-privileges:true"]
     command: ["user", "--login", "admin", "--role", "admin", "--password-file", "/run/secrets/admin-password"]
     restart: "no"
-    secrets: [postgres-password, admin-password, device-ca-key]
-    volumes:
-      - ./certs/out/device-ca/device-ca.crt:/certs/device-ca.crt:ro
+    secrets: [postgres-password, admin-password]
     depends_on:
       migrate:
         condition: service_completed_successfully
+    logging: *logging
+
+  # Сверка DynSec (deploy.sh после /health): своя учётка backend-sync (реш. 761)
+  dynsec-sync:
+    <<: *backend-image
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: "512M" }
     logging: *logging
 
   # Ежедневный бэкап БД (pg_dump -Fc в 03:00 по TZ сервера): 7 дневных + 4 недельных, файлы 600
@@ -147,6 +149,8 @@ secrets:
     file: ./vps/out/postgres-password
   backend-mqtt-password:
     file: ./vps/out/backend-mqtt-password
+  backend-sync-mqtt-password:
+    file: ./vps/out/backend-sync-mqtt-password
   jwt-secret:
     file: ./vps/out/jwt-secret
   admin-password:

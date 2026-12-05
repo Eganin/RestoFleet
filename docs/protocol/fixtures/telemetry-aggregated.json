@@ -1,0 +1,13 @@
+{
+  "ts": 1795003540000,
+  "seq": 160,
+  "battery": { "level": 71, "charging": true, "plugged": "ac", "tempC": 32.4 },
+  "thermal": { "status": "NONE", "headroom": 0.31 },
+  "net": { "type": "wifi", "rssi": -61, "validated": true, "ssid": "Kitchen-5G" },
+  "storage": { "freeMb": 20480 },
+  "memory": { "availMb": 1210 },
+  "foregroundApp": "com.restofleet.pos",
+  "apps": [],
+  "aggregated": true,
+  "samples": 120
+}

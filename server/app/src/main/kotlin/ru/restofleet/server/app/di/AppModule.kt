@@ -1,5 +1,6 @@
 package ru.restofleet.server.app.di
 
+import ru.restofleet.server.domain.profile.AreaRecompute
 import ru.restofleet.server.api.ReportUseCases
 import ru.restofleet.server.api.RuleUseCases
 import ru.restofleet.server.domain.alert.usecase.MatureConditions
@@ -38,6 +39,7 @@ import ru.restofleet.server.data.ingest.IngestMetrics
 import ru.restofleet.server.data.ingest.RestPayloadDecoder
 import ru.restofleet.server.data.mqtt.MqttBackend
 import ru.restofleet.server.domain.command.CommandReport
+import ru.restofleet.server.domain.provisioning.ProvisioningSettings
 import ru.restofleet.server.domain.command.usecase.ExpireCommands
 import ru.restofleet.server.domain.ingest.DeviceDataBatch
 import ru.restofleet.server.domain.incident.IncidentSettings
@@ -104,9 +106,18 @@ class ServeJobs(
 }
 
 /** Модули `serve`; для `migrate`/`seed` — без [apiModule] (JWT им не нужен). */
+/**
+ * Одноразовые команды (`migrate`, `seed`, `user`): брокера нет — пересчёт области не запускается (реш. 772);
+ * заменяет `BackgroundAreaRecompute` из `domainModule`.
+ */
+private val oneShotRecomputeModule = module {
+    single<AreaRecompute> { AreaRecompute { } }
+}
+
 fun serveModules(runtime: RuntimeConfig): List<Module> = listOf(appModule(runtime), dataModule, domainModule, apiModule)
 
-fun databaseModules(runtime: RuntimeConfig): List<Module> = listOf(appModule(runtime), dataModule, domainModule)
+fun databaseModules(runtime: RuntimeConfig): List<Module> =
+    listOf(appModule(runtime), dataModule, domainModule, oneShotRecomputeModule)
 
 /** Use cases маршрутам — параметрами (арх. разд. 8): `get()` только здесь, в composition root. */
 fun apiUseCases(koin: Koin): ApiUseCases = with(koin) {
@@ -121,7 +132,7 @@ fun apiUseCases(koin: Koin): ApiUseCases = with(koin) {
         devices = DeviceUseCases(get(), get(), get(), get(), get(), get()),
         shadows = ShadowUseCases(get(), get()),
         commands = CommandUseCases(get(), get(), get(), get(), get()),
-        provisioning = ProvisioningUseCases(get(), get(), get()),
+        provisioning = ProvisioningUseCases(get(), get(), get(), get<ProvisioningSettings>().mtls),
         poll = PollUseCases(get(), get(), get(), get(), get()),
         health = get(),
         alerts = AlertUseCases(get(), get(), get(), get()),

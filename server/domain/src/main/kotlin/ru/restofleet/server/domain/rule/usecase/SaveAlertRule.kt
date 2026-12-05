@@ -42,7 +42,11 @@ class SaveAlertRule(
                 params = write.params, durationSec = write.durationSec, workHoursOnly = write.workHoursOnly,
                 version = (current?.version ?: 0) + 1, updatedAt = clock.nowMillis(), updatedBy = actor.login,
             )
-            if (current == null) rules.insert(saved) else rules.update(saved)
+            if (current == null) {
+                rules.insert(saved)
+            } else if (!rules.update(saved, current.version)) {
+                return@transactional Outcome.Failure(ServerError.Conflict("version_mismatch"))
+            }
             audit.record(
                 actor, if (current == null) AuditActions.RULE_CREATE else AuditActions.RULE_UPDATE, AuditObjects.RULE,
                 saved.id, "${saved.rule.code} ${saved.scope.code}/${saved.ref}: версия ${saved.version}",

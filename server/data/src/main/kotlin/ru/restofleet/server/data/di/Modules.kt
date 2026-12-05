@@ -1,5 +1,10 @@
 package ru.restofleet.server.data.di
 
+import ru.restofleet.server.domain.profile.AreaRecompute
+import ru.restofleet.server.domain.profile.BackgroundAreaRecompute
+import ru.restofleet.server.data.jobs.CoroutineBackgroundJobs
+import ru.restofleet.server.domain.common.BackgroundJobs
+import ru.restofleet.server.domain.profile.DesiredRecompute
 import ru.restofleet.server.domain.availability.usecase.GetAvailability
 import ru.restofleet.server.domain.report.usecase.BuildRestaurantsReport
 import ru.restofleet.server.domain.report.usecase.BuildProblemDevicesReport
@@ -111,6 +116,7 @@ import ru.restofleet.server.domain.auth.UserRepository
 import ru.restofleet.server.domain.auth.usecase.Login
 import ru.restofleet.server.domain.auth.usecase.Logout
 import ru.restofleet.server.domain.auth.usecase.RefreshSession
+import ru.restofleet.server.domain.auth.usecase.DisableUser
 import ru.restofleet.server.domain.auth.usecase.UpsertUser
 import ru.restofleet.server.domain.command.CommandRepository
 import ru.restofleet.server.domain.command.usecase.ExpireCommands
@@ -208,6 +214,7 @@ val domainModule = module {
     factoryOf(::RefreshSession)
     factoryOf(::Logout)
     factoryOf(::UpsertUser)
+    factoryOf(::DisableUser)
     // Кэш ресторанов наблюдателя на 30 с — один на процесс (реш. 612)
     singleOf(::ResolvePrincipal)
     factoryOf(::CheckDeviceAccess)
@@ -222,6 +229,9 @@ val domainModule = module {
     single<DesiredDefaults> { get<ProvisioningSettings>().desired }
     factoryOf(::DesiredResolver)
     factoryOf(::ProfileArea)
+    single { DesiredRecompute(get(), get(), get(), get(), get(), get(), get()) }
+    // serve: пересчёт области в фоне; одноразовые команды подменяют на пустой (server:app, реш. 772)
+    single<AreaRecompute> { BackgroundAreaRecompute(get(), get()) }
     factoryOf(::ListProfiles)
     factoryOf(::GetProfile)
     factoryOf(::UpdateProfile)
@@ -296,6 +306,7 @@ val dataModule = module {
     single<ProbeHistoryRepository> { ExposedProbeHistoryRepository(get<IncidentSettings>().classifier.refTarget) }
     single<JobLock> { PostgresJobLock() }
     single { SharedFlowEventBus() }
+    single<BackgroundJobs> { CoroutineBackgroundJobs() } onClose { (it as? AutoCloseable)?.close() }
     single<EventBus> { get<SharedFlowEventBus>() }
 
     single<PasswordHasher> { BcryptHasher() }

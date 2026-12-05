@@ -78,7 +78,8 @@ class RefreshSession(
     }
 
     private suspend fun issueFrom(token: RefreshToken, now: Long): Outcome<SessionTokens, ServerError> {
-        val user = users.findById(token.userId) ?: return Outcome.Failure(ServerError.Unauthorized)
+        val user = users.findById(token.userId)?.takeIf { it.disabledAt == null } // блокировка, реш. 767
+            ?: return Outcome.Failure(ServerError.Unauthorized)
         return Outcome.Success(sessions.rotate(user, token, now))
     }
 

@@ -1,5 +1,7 @@
 package ru.restofleet.server.data.db
 
+import org.jetbrains.exposed.v1.jdbc.update
+import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import kotlinx.serialization.json.JsonObject
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -29,12 +31,38 @@ internal class ExposedParamProfileRepository : ParamProfileRepository {
         ParamProfilesTable.upsert {
             it[scope] = profile.key.scope.code
             it[ref] = profile.key.ref
-            it[document] = RfJson.encodeToString(JsonObject.serializer(), ShadowJson.layerToJson(profile.layer))
+            it[document] = documentOf(profile)
             it[version] = profile.version
             it[updatedAt] = profile.updatedAt.toTimestamp()
             it[updatedBy] = profile.updatedBy
         }
     }
+
+    /** RV-15 (реш. 773): 0 — вставка без `ON CONFLICT UPDATE`; иначе `UPDATE … WHERE version = ?`. */
+    override suspend fun saveVersioned(profile: ParamProfile, expectedVersion: Long): Boolean =
+        if (expectedVersion == 0L) {
+            ParamProfilesTable.insertIgnore {
+                it[scope] = profile.key.scope.code
+                it[ref] = profile.key.ref
+                it[document] = documentOf(profile)
+                it[version] = profile.version
+                it[updatedAt] = profile.updatedAt.toTimestamp()
+                it[updatedBy] = profile.updatedBy
+            }.insertedCount == 1
+        } else {
+            ParamProfilesTable.update({
+                (ParamProfilesTable.scope eq profile.key.scope.code) and (ParamProfilesTable.ref eq profile.key.ref) and
+                    (ParamProfilesTable.version eq expectedVersion)
+            }) {
+                it[document] = documentOf(profile)
+                it[version] = profile.version
+                it[updatedAt] = profile.updatedAt.toTimestamp()
+                it[updatedBy] = profile.updatedBy
+            } == 1
+        }
+
+    private fun documentOf(profile: ParamProfile): String =
+        RfJson.encodeToString(JsonObject.serializer(), ShadowJson.layerToJson(profile.layer))
 
     /** Строка с неизвестной областью или не-объектом (CHECK и запись это исключают) — пропускается. */
     private fun ResultRow.toProfile(): ParamProfile? {

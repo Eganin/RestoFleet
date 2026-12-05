@@ -81,8 +81,9 @@ suspend fun ApplicationCall.principalUser(): Principal? {
         jwt == null -> null
         else -> {
             val login = jwt.getClaim(JwtClaims.LOGIN).asString().orEmpty()
-            application.attributes[ResolverKey](jwt.subject, login, jwt.getClaim(JwtClaims.ROLE).asString())
-                ?.also { attributes.put(PrincipalKey, it) }
+            application.attributes[ResolverKey](
+                jwt.subject, login, jwt.getClaim(JwtClaims.ROLE).asString(), jwt.issuedAt?.time,
+            )?.also { attributes.put(PrincipalKey, it) }
         }
     }
 }

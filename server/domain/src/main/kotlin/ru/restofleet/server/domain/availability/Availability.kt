@@ -53,12 +53,12 @@ data class BucketPlan(val size: BucketSize, val from: Long, val to: Long) {
 }
 
 /**
- * Выбор корзины (план 5.2, реш. 657): ≤ 24 ч — 5 мин по сырым данным (если окно внутри хранения сырых 30 сут),
- * ≤ 30 сут — час, длиннее — сутки. Запрошенный размер может быть только крупнее выбранного и не больше [MAX_BUCKETS]
+ * Выбор корзины (план 5.2, реш. 657, 774): ≤ 6 ч — 5 мин по сырым данным (если окно внутри хранения сырых 30 сут;
+ * дольше — перцентили по миллионам сырых проб, RV-17), ≤ 30 сут — час из `probe_1h`, длиннее — сутки. Запрошенный размер может быть только крупнее выбранного и не больше [MAX_BUCKETS]
  * корзин; неизвестный — 400 `bucket:unsupported`, мельче — `bucket:too_fine`.
  */
 object BucketPlanner {
-    const val RAW_SPAN_MS: Long = DAY_MS
+    const val RAW_SPAN_MS: Long = 6 * HOUR_MS
     const val HOURLY_SPAN_MS: Long = 30 * DAY_MS
     const val RAW_RETENTION_MS: Long = 30 * DAY_MS
     const val MAX_BUCKETS = 2_000
@@ -141,9 +141,10 @@ data class TargetSample(
 interface AvailabilityRepository {
     /**
      * Непустые корзины цели [target] плана [plan] по ресторанам: [BucketSize.FIVE_MINUTES] — сырые пробы и
-     * `percentile_cont`, час и сутки — сумма часов `probe_1h` с гистограммой.
+     * `percentile_cont`, час и сутки — сумма часов `probe_1h` с гистограммой. [restaurantIds] — только эти рестораны
+     * (фильтр в SQL, RV-17); `null` — все.
      */
-    suspend fun buckets(target: String, plan: BucketPlan): List<TargetSample>
+    suspend fun buckets(target: String, plan: BucketPlan, restaurantIds: Set<RestaurantId>? = null): List<TargetSample>
 
     /** Итог по ресторанам за окно из `probe_1h` (часы, начавшиеся в окне); [TargetSample.ts] = `window.from`. */
     suspend fun totals(target: String, window: Window): List<TargetSample>
@@ -187,6 +188,7 @@ suspend fun RestaurantRepository.visible(
 }
 
 private const val DAY_MS: Long = 86_400_000L
+private const val HOUR_MS: Long = 3_600_000L
 private const val FIVE_MINUTES_SEC = 300
 private const val HOUR_SEC = 3_600
 private const val DAY_SEC = 86_400

@@ -330,7 +330,8 @@ ts_objects="$(docker compose exec -T postgres psql -U restofleet -d restofleet -
   "SELECT (SELECT count(*) FROM timescaledb_information.hypertables) || '/' ||
           (SELECT count(*) FROM timescaledb_information.continuous_aggregates)" | tr -d '[:space:]')"
 [ "$ts_objects" = "4/2" ] || fail "TimescaleDB: гипертаблиц/агрегатов $ts_objects (ожидалось 4/2)"
-month_ago=$(( $(date +%s) * 1000 - 30 * 86400000 ))
+# Окно чуть короче 30 сут: «сейчас» сервера позже клиентского, ровно 30 сут превратились бы в > 30 сут (корзина — сутки)
+month_ago=$(( $(date +%s) * 1000 - 30 * 86400000 + 300000 ))
 started=$(python3 -I -c 'import time; print(time.monotonic())')
 [ "$(api GET "/api/v1/availability?target=api&from=$month_ago" "" auth)" = 200 ] || fail "availability: $(cat "$tmp/resp")"
 elapsed_ms=$(python3 -I -c 'import sys,time; print(int((time.monotonic()-float(sys.argv[1]))*1000))' "$started")

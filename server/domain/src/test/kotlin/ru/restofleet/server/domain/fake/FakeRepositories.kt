@@ -416,6 +416,12 @@ class FakeUserRepository(private val db: InMemoryDb) : UserRepository {
 
     override suspend fun updateRole(id: String, role: String) =
         db.update { s -> s.copy(users = s.users + (id to s.users.getValue(id).copy(role = role))) }
+
+    override suspend fun setDisabled(id: String, at: Long?) =
+        db.update { s -> s.copy(users = s.users + (id to s.users.getValue(id).copy(disabledAt = at))) }
+
+    override suspend fun invalidateSessions(id: String, at: Long) =
+        db.update { s -> s.copy(users = s.users + (id to s.users.getValue(id).copy(sessionsValidAfter = at))) }
 }
 
 class FakeRefreshTokenRepository(private val db: InMemoryDb) : RefreshTokenRepository {
@@ -514,6 +520,14 @@ class FakeDeviceCertificateRepository(private val db: InMemoryDb) : DeviceCertif
             .maxByOrNull { it.issuedAt }
     }
 
+    /** Устройства, чьё продление шло под блокировкой (RV-5). */
+    val lockedForRenewal = mutableListOf<DeviceId>()
+
+    override suspend fun currentForUpdate(deviceId: DeviceId): DeviceCertificate? {
+        lockedForRenewal += deviceId
+        return current(deviceId)
+    }
+
     override suspend fun replaceCurrent(deviceId: DeviceId, at: Long) = db.update { s ->
         s.copy(
             certificates = s.certificates.map {
@@ -537,7 +551,21 @@ class FakeDeviceCertificateRepository(private val db: InMemoryDb) : DeviceCertif
 }
 
 class FakeParamProfileRepository(private val db: InMemoryDb) : ParamProfileRepository {
-    override suspend fun find(key: ProfileKey): ParamProfile? = db.read { it.profiles[key] }
+    /** Обращения к хранилищу (RV-16: слои читаются один раз на проход). */
+    var reads = 0
+        private set
+
+    /** Вызывается перед атомарной записью — имитация параллельной правки (RV-15). */
+    var beforeSave: (suspend () -> Unit)? = null
+
+    override suspend fun find(key: ProfileKey): ParamProfile? = db.read { it.profiles[key] }.also { reads++ }
+
+    override suspend fun saveVersioned(profile: ParamProfile, expectedVersion: Long): Boolean {
+        beforeSave?.invoke()
+        if ((db.read { it.profiles[profile.key] }?.version ?: 0L) != expectedVersion) return false
+        upsert(profile)
+        return true
+    }
 
     override suspend fun list(scope: ProfileScope?): List<ParamProfile> = db.read { s ->
         s.profiles.values.filter { scope == null || it.key.scope == scope }
@@ -557,7 +585,11 @@ class FakeAlertRuleRepository(private val db: InMemoryDb) : AlertRuleRepository 
     override suspend fun insert(rule: AlertRuleOverride) =
         db.update { it.copy(alertRules = it.alertRules + (rule.id to rule)) }
 
-    override suspend fun update(rule: AlertRuleOverride) = insert(rule)
+    override suspend fun update(rule: AlertRuleOverride, expectedVersion: Long): Boolean {
+        if (db.read { it.alertRules[rule.id]?.version } != expectedVersion) return false
+        insert(rule)
+        return true
+    }
 
     override suspend fun delete(id: String) = db.update { it.copy(alertRules = it.alertRules - id) }
 }

@@ -17,7 +17,7 @@ import ru.restofleet.shared.kernel.Outcome
 class RestaurantUseCasesTest {
     private val w = World()
     private val create = CreateRestaurant(w.restaurants, w.audit, w.tx, w.ids, w.clock)
-    private val update = UpdateRestaurant(w.restaurants, w.audit, w.tx, w.clock)
+    private val update = UpdateRestaurant(w.restaurants, w.audit, w.tx, w.clock, w.areaRecompute)
     private val get = GetRestaurant(w.restaurants, w.tx)
     private val list = ListRestaurants(w.restaurants, w.tx)
     private val upsert = UpsertRestaurantByCode(w.restaurants, w.tx, create, update)

@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Провижининг DynSec для dev-стенда: роли device и backend-service (общий файл dynsec-roles.sh), operator-dev;
 # клиенты dev-emu-26..37, dev-do-26, dev-do-36, dev-acl-test (только для test-dynsec-dev.sh, агентам не выдаётся),
-# operator и backend (учётка бэкенда, clientId = backend, роль backend-service; реш. 230).
+# operator, backend (учётка бэкенда, clientId = backend, роль backend-service; реш. 230) и backend-sync (CLI
+# `dynsec-sync`, clientId = backend-sync, роль backend-sync; реш. 761).
 # Идемпотентен: роли и ACL применяются заново, существующие клиенты пропускаются (пароль не меняется).
 # Пароли новых клиентов печатаются ОДИН раз — в deploy/out/dev-credentials.txt (600): "<username> <password>" на строку;
-# пароль backend — отдельным файлом deploy/out/backend-mqtt-password (600, одна строка): его монтирует контейнер бэкенда.
+# пароль backend — отдельным файлом deploy/out/backend-mqtt-password (600, одна строка): его монтирует контейнер бэкенда;
+# пароль backend-sync — deploy/out/backend-sync-mqtt-password (600): его монтирует только сервис dynsec-sync.
 # Команды уходят в контейнер через stdin; пароли — только в stdin и в файлах опций 600 во временном каталоге контейнера
 # (mosquitto/broker-opts.sh, реш. 308), в argv процессов ни хоста, ни контейнера они не попадают.
 set -euo pipefail
@@ -19,6 +21,7 @@ set -a; . ./.env; set +a
 
 creds=out/dev-credentials.txt
 backend_pw_file=out/backend-mqtt-password
+sync_pw_file=out/backend-sync-mqtt-password
 clients=()
 for api in 26 27 28 29 30 31 32 33 34 35 36 37; do clients+=("dev-emu-$api"); done
 # dev-acl-test — субъект test-dynsec-dev.sh: проверка не вытесняет работающих агентов (решение 178)
@@ -49,6 +52,12 @@ if ! has_client backend; then
   new_backend_pw="$(openssl rand -base64 32)"
   printf '%s\n' "$new_backend_pw" >"$backend_pw_file"
   chmod 600 "$backend_pw_file"
+fi
+new_sync_pw=""
+if ! has_client backend-sync; then
+  new_sync_pw="$(openssl rand -base64 32)"
+  printf '%s\n' "$new_sync_pw" >"$sync_pw_file"
+  chmod 600 "$sync_pw_file"
 fi
 
 # Новые клиенты: пароль генерируется на хосте и сразу записывается в файл учёток
@@ -98,6 +107,10 @@ SH
     broker_create_client backend "$new_backend_pw" -i backend
     echo "run addClientRole backend backend-service"
   fi
+  if [ -n "$new_sync_pw" ]; then
+    broker_create_client backend-sync "$new_sync_pw" -i backend-sync
+    echo "run addClientRole backend-sync backend-sync"
+  fi
   # Файл учёток — источник истины: если прошлый запуск оборвался, старую строку нового клиента заменяем
   if [ -s "$tmp_new" ]; then
     keep="$(mktemp)"
@@ -111,12 +124,15 @@ SH
 in_broker <"$script" || fail "провижининг DynSec не завершился (см. вывод выше)"
 
 new_backend_pw=""
+new_sync_pw=""
 has_client backend && [ ! -s "$backend_pw_file" ] \
   && echo "WARN: клиент backend уже есть в брокере, но нет $backend_pw_file (пароль не менялся)" >&2
+has_client backend-sync && [ ! -s "$sync_pw_file" ] \
+  && echo "WARN: клиент backend-sync уже есть в брокере, но нет $sync_pw_file (пароль не менялся)" >&2
 
 for name in "${clients[@]}" operator; do
   has_client "$name" && [ -z "$(awk -v n="$name" '$1==n' "$creds")" ] \
     && echo "WARN: клиент $name уже есть в брокере, но его пароля нет в $creds (пароль не менялся)" >&2
 done
 
-echo "DynSec: роли device, backend-service, operator-dev готовы; backend: deploy/$backend_pw_file; новых клиентов: ${#new_clients[@]}; учётки: deploy/$creds ($(wc -l <"$creds" | tr -d ' ') строк)"
+echo "DynSec: роли device, backend-service, backend-sync, operator-dev готовы; backend: deploy/$backend_pw_file; backend-sync: deploy/$sync_pw_file; новых клиентов: ${#new_clients[@]}; учётки: deploy/$creds ($(wc -l <"$creds" | tr -d ' ') строк)"

@@ -30,6 +30,7 @@ import ru.restofleet.server.domain.provisioning.ProvisioningSettings
 import ru.restofleet.server.domain.provisioning.ProvisioningToken
 import ru.restofleet.server.domain.provisioning.TokenRepository
 import ru.restofleet.server.domain.restaurant.RestaurantRepository
+import ru.restofleet.server.domain.shadow.DesiredRules
 import ru.restofleet.server.domain.shadow.Shadow
 import ru.restofleet.server.domain.shadow.ShadowRepository
 import ru.restofleet.shared.kernel.Clock
@@ -89,8 +90,15 @@ class ProvisionDevice(
                 devices.insert(device)
                 credentials.insert(device.id, hasher.hash(password), now)
                 tokens.attachDevice(token.id, device.id)
-                // Итоговый desired по профилям (реш. 618); без профилей — умолчание роли из конфигурации, как в П
-                val shadow = Shadow.initial(device.id, resolver.resolve(device).published, now)
+                // Итоговый desired по профилям (реш. 618); без профилей — умолчание роли из конфигурации, как в П.
+                // Недопустимый итог (слой обошёл проверку — RV-19, реш. 772) не публикуется: регистрация откатывается
+                val desired = resolver.resolve(device).published
+                DesiredRules.validate(desired)?.let { invalid ->
+                    return@transactional Outcome.Failure(
+                        ServerError.Validation("desired.${invalid.field}", invalid.reason),
+                    )
+                }
+                val shadow = Shadow.initial(device.id, desired, now)
                 shadows.insert(shadow)
                 val certificate = request.csr?.takeIf { settings.mtls != null }?.let { csr ->
                     when (val issued = authority.issue(device.id, csr, now)) {

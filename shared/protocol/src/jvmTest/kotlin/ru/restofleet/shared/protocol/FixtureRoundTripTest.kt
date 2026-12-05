@@ -279,6 +279,25 @@ class FixtureRoundTripTest {
     }
 
     @Test
+    fun aggregatedTelemetryCarriesItsSampleCountAndOrdinaryTelemetryOmitsTheMarks() {
+        // AG-77 (реш. 710, 763): свёрнутая агентом запись часа — признак и число образцов в контракте
+        val aggregated = RfJson.decodeFromString(
+            TelemetryDto.serializer(), File(fixturesDir, "telemetry-aggregated.json").readText(),
+        )
+        assertThat(aggregated.aggregated).isTrue()
+        assertThat(aggregated.samples).isEqualTo(120)
+
+        val ordinary = RfJson.decodeFromString(
+            TelemetryDto.serializer(), File(fixturesDir, "telemetry-kitchen.json").readText(),
+        )
+        assertThat(ordinary.aggregated).isNull()
+        assertThat(ordinary.samples).isNull()
+        val encoded = RfJson.encodeToString(TelemetryDto.serializer(), ordinary)
+        assertThat(encoded).doesNotContain("aggregated")
+        assertThat(encoded).doesNotContain("samples")
+    }
+
+    @Test
     fun unknownFieldsAreIgnored() {
         val withFuture = File(fixturesDir, "telemetry-kitchen.json").readText()
             .replaceFirst("{", """{ "futureField": { "x": 1 }, """)

@@ -129,6 +129,36 @@ class DangerousAndGroupCommandsTest {
     }
 
     @Test
+    fun groupConfirmationIsBoundToRolesAndTtlAndTheSummaryNamesThemWithTheRecipientCount() = runTest {
+        // RV-4 (реш. 766): подтверждённый reboot кухни нельзя отправить всему ресторану или с другим сроком
+        w.restaurant("r-1")
+        w.device("d-1", restaurantId = "r-1")
+        w.device("d-2", restaurantId = "r-1")
+        w.seed { s ->
+            val hall = s.devices.getValue(deviceId("d-2")).copy(role = DeviceRole.HALL)
+            s.copy(devices = s.devices + (hall.id to hall))
+        }
+        val kitchen = GroupCommandRequest(RestaurantId("r-1"), "reboot", roles = setOf(DeviceRole.KITCHEN))
+        fun tokenOf(asked: Outcome<*, ServerError>) =
+            ((asked as Outcome.Failure).error as ServerError.ConfirmationRequired)
+
+        val cases = listOf(
+            "all roles" to kitchen.copy(roles = emptySet()),
+            "other roles" to kitchen.copy(roles = setOf(DeviceRole.HALL)),
+            "other ttl" to kitchen.copy(ttlSec = kitchen.ttlSec + 60),
+        )
+        cases.forEach { (name, changed) ->
+            val token = tokenOf(sendGroup(kitchen, admin)).token
+            assertWithMessage(name).that(sendGroup(changed, admin, token))
+                .isEqualTo(Outcome.Failure(ServerError.ConfirmationInvalid("mismatch")))
+        }
+        val asked = tokenOf(sendGroup(kitchen, admin))
+        assertThat(asked.summary).contains("kitchen")
+        assertThat(asked.summary).contains("1 устр.")
+        assertThat(sendGroup(kitchen, admin, asked.token)).isInstanceOf(Outcome.Success::class.java)
+    }
+
+    @Test
     fun dangerousGroupCommandNeedsConfirmationAndBrokerFailureFailsTheRows() = runTest {
         w.restaurant("r-1")
         w.device("d-1", restaurantId = "r-1")

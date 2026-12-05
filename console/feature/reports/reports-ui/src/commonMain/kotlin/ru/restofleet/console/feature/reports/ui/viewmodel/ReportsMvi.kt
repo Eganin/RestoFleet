@@ -6,6 +6,7 @@ import ru.restofleet.console.core.mvi.contract.MviAction
 import ru.restofleet.console.core.mvi.contract.MviEffect
 import ru.restofleet.console.core.mvi.contract.MviIntent
 import ru.restofleet.console.core.mvi.contract.MviState
+import ru.restofleet.console.core.ui.SaveResult
 import ru.restofleet.console.feature.reports.domain.AuditFilter
 import ru.restofleet.console.feature.reports.domain.AuditPage
 import ru.restofleet.console.feature.reports.domain.CsvFile
@@ -25,6 +26,8 @@ data class ReportsSession(
     val loading: Boolean = true,
     val error: ConsoleError? = null,
     val exporting: Boolean = false,
+    /** Сообщение об итоге выгрузки (RV-12): ошибка сервера, сбой записи, «сохранён»; `null` — нет. */
+    val notice: String? = null,
     val canReport: Boolean = false,
     val canAudit: Boolean = false,
 ) : MviState
@@ -43,6 +46,10 @@ sealed interface ReportsIntent : MviIntent {
         data object NextPage : User
         data object PrevPage : User
         data class OpenAuditRow(val id: String) : User
+
+        /** Итог сохранения файла платформой после [ReportsEffect.SaveCsv] (RV-12, реш. 780). */
+        data class ExportSaved(val result: SaveResult) : User
+        data object DismissNotice : User
     }
 }
 
@@ -59,13 +66,12 @@ sealed interface ReportsAction : MviAction {
     data class RightsChanged(val canReport: Boolean, val canAudit: Boolean) : ReportsAction
     data object ExportStarted : ReportsAction
     data object ExportFinished : ReportsAction
+    data class NoticeChanged(val text: String?) : ReportsAction
 }
 
 sealed interface ReportsEffect : MviEffect {
     /** Файл выгрузки готов: сохраняет платформа (диалог «Сохранить как»). */
     data class SaveCsv(val file: CsvFile) : ReportsEffect
-
-    data class ShowMessage(val text: String) : ReportsEffect
 }
 
 @Immutable
@@ -112,4 +118,5 @@ data class ReportsUiState(
     val emptyText: String?,
     val canExport: Boolean,
     val exporting: Boolean,
+    val notice: String?,
 )

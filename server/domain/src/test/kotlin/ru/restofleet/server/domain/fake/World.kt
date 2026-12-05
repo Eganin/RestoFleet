@@ -1,5 +1,7 @@
 package ru.restofleet.server.domain.fake
 
+import ru.restofleet.server.domain.profile.BackgroundAreaRecompute
+import ru.restofleet.server.domain.profile.DesiredRecompute
 import ru.restofleet.server.domain.profile.DesiredResolver
 import ru.restofleet.server.domain.profile.ProfileArea
 import ru.restofleet.server.domain.alert.AlertProcessor
@@ -58,6 +60,9 @@ class World {
     val profiles = FakeParamProfileRepository(db)
     val resolver by lazy { DesiredResolver(profiles, restaurants, provisioningSettings.desired) }
     val area by lazy { ProfileArea(devices, restaurants) }
+    val jobs = FakeBackgroundJobs()
+    val recompute by lazy { DesiredRecompute(area, resolver, shadows, publisher, bus, tx, clock) }
+    val areaRecompute by lazy { BackgroundAreaRecompute(recompute, jobs) }
     val confirmationLog = FakeConfirmationRepository(db)
     val confirmations by lazy { CommandConfirmations(confirmationLog, secrets, digest, audit, clock) }
     val broker = FakeBrokerAccounts()

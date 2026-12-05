@@ -25,8 +25,11 @@ class BucketPlannerTest {
     fun `bucket size and source follow the span, the raw retention and the request`() {
         val cases = listOf(
             Case("1 ч", HOUR, 0, null, BucketSize.FIVE_MINUTES),
-            Case("ровно 24 ч", DAY, 0, null, BucketSize.FIVE_MINUTES),
-            Case("24 ч + 1 мс", DAY + 1, 0, null, BucketSize.HOUR),
+            // RV-17 (реш. 774): сырые 5-минутные корзины — только для окон ≤ 6 ч (24 ч на 10 000 — ≈ 14 млн проб)
+            Case("ровно 6 ч", 6 * HOUR, 0, null, BucketSize.FIVE_MINUTES),
+            Case("6 ч + 1 мс", 6 * HOUR + 1, 0, null, BucketSize.HOUR),
+            Case("24 ч по умолчанию — часы агрегата", DAY, 0, null, BucketSize.HOUR),
+            Case("5 мин за 24 ч — слишком мелко", DAY, 0, 300, null, "bucket:too_fine"),
             Case("сутки 40 сут назад — сырых нет", DAY, 40 * DAY, null, BucketSize.HOUR),
             Case("ровно 30 сут", 30 * DAY, 0, null, BucketSize.HOUR),
             Case("30 сут + 1 мс", 30 * DAY + 1, 0, null, BucketSize.DAY),

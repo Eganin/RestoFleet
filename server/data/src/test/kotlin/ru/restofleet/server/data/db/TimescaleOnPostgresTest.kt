@@ -20,15 +20,69 @@ internal class TimescaleOnPostgresTest : PostgresTest() {
             "SELECT hypertable_name FROM timescaledb_information.hypertables ORDER BY hypertable_name",
         )
         val chunkIntervals = column(
-            "SELECT DISTINCT time_interval::text FROM timescaledb_information.dimensions " +
+            "SELECT hypertable_name || '=' || time_interval::text FROM timescaledb_information.dimensions " +
                 "WHERE hypertable_name IN ('telemetry', 'probe_results', 'events', 'probe_agg_1m')",
         )
 
         assertThat(hypertables).containsAtLeast("events", "probe_agg_1m", "probe_results", "telemetry")
-        assertThat(chunkIntervals).containsExactly("1 day")
+        // V11 (реш. 764): сырые ряды 10 000 устройств — часовые чанки (≈ 1,7 ГиБ/ч), чтобы сжимать их через 2 ч
+        assertThat(chunkIntervals).containsExactly(
+            "telemetry=01:00:00", "probe_results=01:00:00", "events=1 day", "probe_agg_1m=1 day",
+        )
         assertThat(retention()).containsAtLeast(
             "telemetry=30 days", "probe_results=30 days", "events=30 days", "probe_agg_1m=30 days",
         )
+    }
+
+    @Test
+    fun `raw series and hourly aggregates are compressed by policy, segmented by device or restaurant`() {
+        // ДМ18, KD-4 (реш. 721, 764): без сжатия ≈ 41 ГиБ/сутки при 10 000 устройств
+        val settings = column(
+            "SELECT hypertable_name || ':' || string_agg(attname, ',' ORDER BY segmentby_column_index) " +
+                "FROM timescaledb_information.compression_settings WHERE segmentby_column_index IS NOT NULL " +
+                "GROUP BY hypertable_name",
+        )
+        val policies = column(
+            "SELECT coalesce(ca.view_name, j.hypertable_name) || '=' || (j.config ->> 'compress_after') " +
+                "FROM timescaledb_information.jobs j LEFT JOIN timescaledb_information.continuous_aggregates ca " +
+                "ON ca.materialization_hypertable_name = j.hypertable_name WHERE j.proc_name = 'policy_compression'",
+        )
+
+        assertThat(settings).containsAtLeast(
+            "telemetry:device_id", "probe_results:device_id", "events:device_id", "probe_agg_1m:restaurant_id,target",
+        )
+        assertThat(policies).containsExactly(
+            "telemetry=02:00:00", "probe_results=02:00:00", "events=1 day", "probe_agg_1m=2 days",
+            "probe_1h=30 days", "telemetry_1h=30 days",
+        )
+        // Хранение 30 сут сырых и 1 год агрегатов — на месте
+        assertThat(retention()).containsAtLeast("telemetry=30 days", "probe_results=30 days", "telemetry_1h=1 year")
+    }
+
+    @Test
+    fun `late telemetry lands in an already compressed chunk and a resent duplicate is still ignored`() {
+        // Досылка буфера агента (до ≈ 3,5 сут): вставка в сжатый чанк с ON CONFLICT DO NOTHING, как у ingest
+        val device = givenDevice()
+        val id = device.id.value
+        val first = "('$id', date_trunc('hour', now()) - interval '3 days', 1, '{}')"
+        val second = "('$id', date_trunc('hour', now()) - interval '3 days' + interval '1 min', 2, '{}')"
+        fun insert(rows: String) =
+            exec("INSERT INTO telemetry (device_id, ts, seq, payload) VALUES $rows ON CONFLICT DO NOTHING")
+        insert(first)
+        exec(
+            "SELECT compress_chunk(c, if_not_compressed => true) FROM show_chunks('telemetry', " +
+                "older_than => now() - interval '2 days', newer_than => now() - interval '4 days') c",
+        )
+
+        insert("$first, $second")
+
+        assertThat(TestDatabase.scalar("SELECT count(*) FROM telemetry WHERE device_id = '$id'")).isEqualTo("2")
+        assertThat(
+            TestDatabase.scalar(
+                "SELECT count(*) FROM timescaledb_information.chunks WHERE hypertable_name = 'telemetry' " +
+                    "AND is_compressed",
+            ),
+        ).isNotEqualTo("0")
     }
 
     @Test
@@ -129,6 +183,63 @@ internal class TimescaleOnPostgresTest : PostgresTest() {
                 assertThat(single(ds, "SELECT count(*) FROM events")).isEqualTo("2")
                 assertThat(single(ds, "SELECT count(*) FROM telemetry")).isEqualTo("2")
                 assertThat(single(ds, "SELECT count(*) FROM timescaledb_information.chunks")).isNotEqualTo("0")
+            }
+        } finally {
+            exec("DROP DATABASE IF EXISTS $name WITH (FORCE)")
+        }
+    }
+
+    @Test
+    fun `history older than the refresh window is materialized by the migration and survives the policy`() {
+        // RV-20 (реш. 771): агрегаты WITH NO DATA и окно политики 7 сут — без начального refresh история старше 7 сут
+        // в probe_1h/telemetry_1h не попала бы никогда (после первого прогона политики отметка уходит к now − 1 ч)
+        val name = "rf_backfill_${Samples.uuid().take(8).replace('-', '_')}"
+        exec("CREATE DATABASE $name")
+        try {
+            upgradeDatabase(name).use { ds ->
+                flyway(ds, target = "8").migrate()
+                ds.connection.use { c ->
+                    c.createStatement().use { st ->
+                        st.execute(
+                            "INSERT INTO restaurants (id, code, name, city, address, timezone, created_at, " +
+                                "updated_at) VALUES ('00000000-0000-0000-0000-000000000002', 'OLD', 'O', 'K', " +
+                                "'A', 'Europe/Moscow', now(), now())",
+                        )
+                        st.execute(
+                            "INSERT INTO devices (id, restaurant_id, role, status, created_at) VALUES " +
+                                "('d-old', '00000000-0000-0000-0000-000000000002', 'kitchen', 'online', now())",
+                        )
+                        st.execute(
+                            "INSERT INTO probe_results (device_id, ts, target, ok, total_ms) VALUES " +
+                                "('d-old', date_trunc('hour', now()) - interval '10 days', 'api', true, 80)",
+                        )
+                        st.execute(
+                            "INSERT INTO telemetry (device_id, ts, seq, battery_level, payload) VALUES " +
+                                "('d-old', date_trunc('hour', now()) - interval '10 days', 1, 50, '{}')",
+                        )
+                    }
+                    c.commit()
+                }
+
+                flyway(ds).migrate()
+                ds.connection.use { c ->
+                    c.autoCommit = true
+                    c.createStatement().use { st ->
+                        // как первый прогон политик: окно [now − 7 сут, now − 1 ч]
+                        st.execute(
+                            "CALL refresh_continuous_aggregate('probe_1h', now() - interval '7 days', " +
+                                "now() - interval '1 hour')",
+                        )
+                        st.execute(
+                            "CALL refresh_continuous_aggregate('telemetry_1h', now() - interval '7 days', " +
+                                "now() - interval '1 hour')",
+                        )
+                    }
+                }
+
+                val old = "date_trunc('hour', now()) - interval '10 days'"
+                assertThat(single(ds, "SELECT samples FROM probe_1h WHERE bucket = $old")).isEqualTo("1")
+                assertThat(single(ds, "SELECT samples FROM telemetry_1h WHERE bucket = $old")).isEqualTo("1")
             }
         } finally {
             exec("DROP DATABASE IF EXISTS $name WITH (FORCE)")

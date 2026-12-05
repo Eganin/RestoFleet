@@ -84,7 +84,9 @@ internal class MigrationsAndTransactionsTest : PostgresTest() {
     }
 
     companion object {
-        /** V1 — курсовая, V2 — тревоги (ПМ2), V3 — инциденты и сессии (ПМ3), V5…V10 — диплом (V9, V10 — Timescale). */
-        const val MIGRATIONS = 10
+        /**
+         * V1 — курсовая, V2 — тревоги (ПМ2), V3 — инциденты и сессии (ПМ3), V5…V13 — диплом (V9…V11, V13 — Timescale).
+         */
+        const val MIGRATIONS = 13
     }
 }

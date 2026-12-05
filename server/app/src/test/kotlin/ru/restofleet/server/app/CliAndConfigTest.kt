@@ -32,6 +32,11 @@ class CliAndConfigTest {
         assertThat(Cli.parse(user).getOrNull()).isEqualTo(Command.User("obs", "observer", "/p", listOf("A", "B")))
         assertThat(Cli.parse(listOf("user", "--login", "a", "--role", "admin", "--password-file", "/p")).getOrNull())
             .isEqualTo(Command.User("a", "admin", "/p", emptyList()))
+        // Блокировка пользователя (RV-2, реш. 767)
+        assertThat(Cli.parse(listOf("user-disable", "--login", "obs")).getOrNull())
+            .isEqualTo(Command.DisableUser("obs"))
+        assertThat(Cli.parse(listOf("user-disable")).getOrNull()).isNull()
+        assertThat(Cli.parse(listOf("user-disable", "--login", "obs", "--role", "admin")).getOrNull()).isNull()
 
         listOf(
             listOf("serve", "now"),
@@ -133,6 +138,36 @@ class CliAndConfigTest {
         assertThat(sync.api).isNull()
         assertThat(Cli.parse(listOf("dynsec-sync")).getOrNull()).isEqualTo(Command.DynsecSync)
         assertThat(Cli.parse(listOf("dynsec-sync", "now")).getOrNull()).isNull()
+    }
+
+    @Test
+    fun `with mtls on, one-off commands still read only the db password - the device CA key stays with serve`() {
+        // ДМ18 (реш. 716, 760): migrate/seed/user на стенде с mTLS падали на чтении CA устройств, которого у них нет
+        val config = AppConfigLoader.load(mapOf("RF_PROVISIONING_MTLSPORT" to "8884"))
+        val paths = mutableListOf<String>()
+
+        val db = RuntimeConfig.forDatabaseOnly(config) { path -> paths += path; "db" }
+
+        assertThat(paths).containsExactly("/run/secrets/postgres-password")
+        assertThat(db.data.deviceCa).isNull()
+    }
+
+    @Test
+    fun `dynsec-sync connects with its own broker account and reads neither the backend password nor the CA key`() {
+        // ДМ18 (реш. 716, 761): клиент DynSec `backend` привязан к clientId `backend` — у сверки своя учётка
+        val config = AppConfigLoader.load(mapOf("RF_PROVISIONING_MTLSPORT" to "8884"))
+        val paths = mutableListOf<String>()
+
+        val sync = RuntimeConfig.forBrokerSync(config) { path -> paths += path; "secret-of-$path" }
+
+        assertThat(paths).containsExactly("/run/secrets/postgres-password", "/run/secrets/backend-sync-mqtt-password")
+        assertThat(sync.data.mqtt.username).isEqualTo("backend-sync")
+        assertThat(sync.data.mqtt.clientId).isEqualTo("backend-sync")
+        assertThat(sync.data.deviceCa).isNull()
+        val custom = AppConfigLoader.load(mapOf("RF_MQTT_SYNCPASSWORDFILE" to "/run/secrets/other"))
+        val customPaths = mutableListOf<String>()
+        RuntimeConfig.forBrokerSync(custom) { path -> customPaths += path; "x" }
+        assertThat(customPaths).contains("/run/secrets/other")
     }
 
     @Test

@@ -19,11 +19,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import ru.restofleet.console.core.common.Rights
 import ru.restofleet.console.core.designsystem.RfSpacing
 import ru.restofleet.console.core.designsystem.RfTheme
 import ru.restofleet.console.core.ui.ErrorState
 import ru.restofleet.console.core.ui.RuleBadge
 import ru.restofleet.console.core.ui.StatusChip
+import ru.restofleet.console.core.ui.can
 
 @Composable
 fun IncidentDetailsContainer(viewModel: IncidentDetailsViewModel, modifier: Modifier = Modifier) {
@@ -39,6 +41,7 @@ fun IncidentDetailsScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = RfTheme.colors
+    val manage = can(Rights.INCIDENT_MANAGE)
     Column(modifier.fillMaxSize()) {
         TextButton(onClick = { onIntent(IncidentDetailsIntent.User.Back) }) { Text("‹ Назад") }
         when {
@@ -61,7 +64,8 @@ fun IncidentDetailsScreen(
                 state.explanation.forEach { line -> item { Text(line, color = colors.fg, fontSize = 14.sp) } }
                 state.errorsLine?.let { item { Text(it, color = colors.muted, fontSize = 13.sp) } }
                 state.ackInfo?.let { item { Text(it, color = colors.ok, fontSize = 14.sp) } }
-                if (state.canAcknowledge) {
+                // RV-11 (реш. 779): подтверждение — только с правом incident.manage (наблюдатель кнопки не видит)
+                if (manage && state.canAcknowledge) {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(RfSpacing.XS)) {
                             OutlinedTextField(

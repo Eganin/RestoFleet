@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import ru.restofleet.server.domain.alert.Alert
 import ru.restofleet.server.domain.alert.AlertState
 import ru.restofleet.server.domain.alert.AlertSubject
 import ru.restofleet.server.domain.alert.Condition
@@ -205,6 +206,18 @@ class RulesTest {
             AlertSubject(RuleId.R12, deviceId("d-2")),
         )
         assertThat(evaluate()).isEqualTo(0)
+        // RV-18 (реш. 770): > 1 000 более свежих тревог других правил не прячут активные R-11/R-12
+        w.clock.now += 1
+        w.seed { s ->
+            val flood = (1..1_001).associate { n ->
+                "flood-$n" to Alert(
+                    "flood-$n", AlertSubject(RuleId.R01, deviceId("d-1"), "t$n"), RestaurantId("r-1"),
+                    AlertState.OPEN, w.clock.now,
+                )
+            }
+            s.copy(alerts = s.alerts + flood)
+        }
+        assertThat(evaluate()).isEqualTo(0)
         w.seed { s ->
             val up = s.apps.mapValues { it.value.copy(versionCode = 700) }
             val applied =
@@ -212,7 +225,7 @@ class RulesTest {
             s.copy(apps = up, shadows = applied)
         }
         assertThat(evaluate()).isEqualTo(3)
-        assertThat(w.db.state.alerts.values.none { it.isActive }).isTrue()
+        assertThat(w.db.state.alerts.values.filter { it.isActive }.none { it.rule != RuleId.R01 }).isTrue()
     }
 
     @Test

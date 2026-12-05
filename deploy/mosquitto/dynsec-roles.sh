@@ -46,3 +46,12 @@ for acl in publishClientSend publishClientReceive subscribePattern; do
   try removeRoleACL backend-service "$acl" '$CONTROL/dynamic-security/#'
   run addRoleACL backend-service "$acl" '$CONTROL/dynamic-security/#' allow
 done
+
+# backend-sync (ДМ18, реш. 761): учётка CLI `dynsec-sync` — только управление DynSec (роли ресторанов, учётки
+# устройств). Отдельная от backend: клиент `backend` привязан к clientId `backend`, вход под ним вытеснил бы
+# работающий бэкенд. Каналов устройств у роли нет.
+has_role backend-sync || run createRole backend-sync
+for acl in publishClientSend publishClientReceive subscribePattern; do
+  try removeRoleACL backend-sync "$acl" '$CONTROL/dynamic-security/#'
+  run addRoleACL backend-sync "$acl" '$CONTROL/dynamic-security/#' allow
+done

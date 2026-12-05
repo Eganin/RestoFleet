@@ -22,8 +22,18 @@ data class FakeProbe(
 
 /** Доступность по [DbState.probeSamples]: сырые корзины — точный p95 (nearest rank), часовые — гистограмма. */
 class FakeAvailabilityRepository(private val db: InMemoryDb) : AvailabilityRepository {
-    override suspend fun buckets(target: String, plan: BucketPlan): List<TargetSample> = db.read { s ->
+    /** Последний набор ресторанов, переданный в [buckets] (RV-17: фильтр — в запросе). */
+    var lastRestaurantIds: Set<RestaurantId>? = null
+        private set
+
+    override suspend fun buckets(
+        target: String,
+        plan: BucketPlan,
+        restaurantIds: Set<RestaurantId>?,
+    ): List<TargetSample> = db.read { s ->
+        lastRestaurantIds = restaurantIds
         s.probeSamples.filter { it.target == target && it.ts >= plan.from && it.ts < plan.to }
+            .filter { restaurantIds == null || it.restaurantId in restaurantIds }
             .groupBy { it.restaurantId to floor(it.ts, plan.size.millis) }
             .map { (key, rows) -> sample(key.first, key.second, rows, plan.size.source == AvailabilitySource.RAW) }
     }

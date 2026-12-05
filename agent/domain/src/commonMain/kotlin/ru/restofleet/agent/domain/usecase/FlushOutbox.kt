@@ -3,8 +3,6 @@ package ru.restofleet.agent.domain.usecase
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import ru.restofleet.agent.domain.error.MessageRejected
 import ru.restofleet.agent.domain.model.FlushResult
 import ru.restofleet.agent.domain.model.FlushScope
@@ -15,6 +13,7 @@ import ru.restofleet.agent.domain.port.Outbox
 import ru.restofleet.shared.kernel.DomainError
 import ru.restofleet.shared.kernel.Outcome
 import kotlin.coroutines.cancellation.CancellationException
+import ru.restofleet.agent.domain.outbox.OutboxLock
 
 /**
  * Досылает outbox по одной записи, не быстрее [ratePerSec] в секунду. Запись удаляется сразу после своей успешной
@@ -28,7 +27,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * Окончательный отказ брокера ([MessageRejected], например PUBACK `0x87`) удаляет запись без повтора: в лог идут вид,
  * код и счётчик удалённых, payload — никогда (решение 171). Остальной сбой (`Failure` или исключение, решение 78)
  * останавливает досылку, запись остаётся. Параллельные вызовы не отправят одну запись дважды: `peek` и `remove` идут
- * под одним `Mutex`. Темп держится внутри вызова; на стыке двух параллельных вызовов возможна одна внеочередная
+ * под одним замком [OutboxLock] — общим со свёрткой телеметрии (RV-7).
+ * Темп держится внутри вызова; на стыке двух параллельных вызовов возможна одна внеочередная
  * отправка. Настоящая отмена и `Error` пробрасываются.
  */
 class FlushOutbox(
@@ -37,8 +37,8 @@ class FlushOutbox(
     private val batch: Int = DEFAULT_BATCH,
     private val ratePerSec: Int = DEFAULT_RATE_PER_SEC,
     private val log: (String) -> Unit = {},
+    private val lock: OutboxLock = OutboxLock(),
 ) {
-    private val mutex = Mutex()
     private val intervalMs = (MS_IN_SECOND + ratePerSec - 1) / ratePerSec
     private var droppedTotal = 0L
 
@@ -75,9 +75,9 @@ class FlushOutbox(
 
         when (scope) {
             FlushScope.ALL -> do {
-                val more = mutex.withLock { sendBatch() }
+                val more = lock.withLock { sendBatch() }
             } while (more)
-            FlushScope.COMMAND_RESULTS -> mutex.withLock {
+            FlushScope.COMMAND_RESULTS -> lock.withLock {
                 do {
                     val more = sendBatch()
                 } while (more)

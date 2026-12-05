@@ -41,12 +41,14 @@ object AuditActions {
     const val RULE_CREATE = "rule.create"
     const val RULE_UPDATE = "rule.update"
     const val RULE_DELETE = "rule.delete"
+    const val USER_UPSERT = "user.upsert"
+    const val USER_DISABLE = "user.disable"
 
     val ALL: List<String> = listOf(
         LOGIN, LOGIN_FAILED, LOGOUT, RESTAURANT_CREATE, RESTAURANT_UPDATE, SHADOW_UPDATE, DEVICE_DECOMMISSION,
         COMMAND_SEND, COMMAND_CONFIRM_REQUEST, GROUP_COMMAND_SEND, ALERT_ACKNOWLEDGE, ALERT_RESOLVE,
         INCIDENT_ACKNOWLEDGE, PROVISIONING_ISSUE, CERTIFICATE_ISSUE, PROFILE_UPDATE, RULE_CREATE, RULE_UPDATE,
-        RULE_DELETE,
+        RULE_DELETE, USER_UPSERT, USER_DISABLE,
     )
 }
 

@@ -5,6 +5,10 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import ru.restofleet.shared.shadow.ShadowLayer
+import ru.restofleet.server.domain.profile.ProfileScope
+import ru.restofleet.server.domain.profile.ProfileKey
+import ru.restofleet.server.domain.profile.ParamProfile
 import ru.restofleet.server.domain.common.ServerError
 import ru.restofleet.server.domain.device.DeviceRole
 import ru.restofleet.server.domain.device.DeviceStatus
@@ -158,6 +162,27 @@ class ProvisioningUseCasesTest {
     @Test
     fun codeNormalization() {
         assertThat(ProvisioningCode.normalize(" ab-cd ef\n")).isEqualTo("ABCDEF")
+    }
+
+    @Test
+    fun invalidResolvedDesiredRefusesProvisioningAndKeepsTheCode() = runTest {
+        // RV-19 (реш. 772): слой, обошедший проверку (старые данные), не публикуется новому устройству
+        issueOne()
+        val key = ProfileKey(ProfileScope.RESTAURANT, "r-1")
+        val bad = ShadowLayer(
+            ShadowDocument(mapOf("telemetry" to ShadowValue.Obj(mapOf("intervalSec" to ShadowValue.Num(1))))),
+        )
+        w.seed { it.copy(profiles = it.profiles + (key to ParamProfile(key, bad, 1, 0, "t"))) }
+
+        val result = provision(request("CODE1"))
+
+        assertThat(result).isEqualTo(
+            Outcome.Failure(
+                ServerError.Validation("desired.telemetryIntervalSec", "telemetryIntervalSec:out_of_range"),
+            ),
+        )
+        assertThat(w.db.state.devices).isEmpty()
+        assertThat(w.db.state.tokens.values.single().usedAt).isNull()
     }
 
     @Test

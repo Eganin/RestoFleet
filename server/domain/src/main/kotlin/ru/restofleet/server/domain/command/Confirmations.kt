@@ -51,15 +51,25 @@ class CommandConfirmations(
     private val audit: AuditTrail,
     private val clock: Clock,
 ) {
-    /** Вызывается в транзакции; результат — ответ 428. */
-    suspend fun issue(actor: AuditActor, target: String, type: String, params: ShadowDocument): ServerError {
+    /**
+     * Вызывается в транзакции; результат — ответ 428. [qualifier] — то, что ещё определяет команду помимо цели, типа и
+     * параметров (у групповой — роли и срок, реш. 766): входит в хэш; [detail] дописывается к сводке.
+     */
+    suspend fun issue(
+        actor: AuditActor,
+        target: String,
+        type: String,
+        params: ShadowDocument,
+        qualifier: String = "",
+        detail: String = "",
+    ): ServerError {
         val userId = actor.userId ?: return ServerError.Validation("confirm", "no_user")
         val token = secrets.refreshToken()
         val expiresAt = clock.nowMillis() + TTL_MS
         repository.insert(
-            CommandConfirmation(digest.sha256(token), userId, target, payloadHash(type, params), expiresAt),
+            CommandConfirmation(digest.sha256(token), userId, target, payloadHash(type, params, qualifier), expiresAt),
         )
-        val summary = "$type: $target"
+        val summary = "$type: $target" + if (detail.isEmpty()) "" else " ($detail)"
         audit.record(
             actor, AuditActions.COMMAND_CONFIRM_REQUEST, AuditObjects.COMMAND, target, "Подтверждение $summary",
         )
@@ -73,6 +83,7 @@ class CommandConfirmations(
         type: String,
         params: ShadowDocument,
         token: String,
+        qualifier: String = "",
     ): ServerError.ConfirmationInvalid? {
         val hash = digest.sha256(token)
         val stored = if (token.length <= MAX_TOKEN) repository.findForUpdate(hash) else null
@@ -82,15 +93,17 @@ class CommandConfirmations(
             stored.usedAt != null -> ConfirmationReasons.USED
             stored.expiresAt <= now -> ConfirmationReasons.EXPIRED
             stored.userId != actor.userId || stored.target != target ||
-                stored.payloadHash != payloadHash(type, params) -> ConfirmationReasons.MISMATCH
+                stored.payloadHash != payloadHash(type, params, qualifier) -> ConfirmationReasons.MISMATCH
             else -> null
         }
         if (reason == null) repository.markUsed(hash, now)
         return reason?.let { ServerError.ConfirmationInvalid(it) }
     }
 
-    private fun payloadHash(type: String, params: ShadowDocument): String =
-        digest.sha256(type + "\n" + canonical(ShadowValue.Obj(params.fields)))
+    private fun payloadHash(type: String, params: ShadowDocument, qualifier: String): String =
+        digest.sha256(
+            type + "\n" + canonical(ShadowValue.Obj(params.fields)) + if (qualifier.isEmpty()) "" else "\n$qualifier",
+        )
 
     companion object {
         const val TTL_MS = 120_000L

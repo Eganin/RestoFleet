@@ -16,6 +16,8 @@ mqtt:
   username: backend
   clientId: backend
   passwordFile: /run/secrets/backend-mqtt-password
+  # dynsec-sync: своя учётка backend-sync (роль backend-sync — только $CONTROL/dynamic-security, реш. 761)
+  syncPasswordFile: /run/secrets/backend-sync-mqtt-password
   caFile: /certs/ca.crt
 jwt:
   secretFile: /run/secrets/jwt-secret

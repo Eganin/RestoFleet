@@ -45,6 +45,12 @@ interface DeviceCertificateRepository {
     /** Последний не заменённый и не отозванный сертификат устройства. */
     suspend fun current(deviceId: DeviceId): DeviceCertificate?
 
+    /**
+     * То же, но под блокировкой строки устройства до конца транзакции (RV-5, реш. 769): два параллельных продления не
+     * проходят проверку интервала оба.
+     */
+    suspend fun currentForUpdate(deviceId: DeviceId): DeviceCertificate?
+
     /** Пометить действующие сертификаты устройства заменёнными (продление). */
     suspend fun replaceCurrent(deviceId: DeviceId, at: Long)
 

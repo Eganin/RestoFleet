@@ -34,6 +34,9 @@ interface DeviceAdmin {
      */
     suspend fun setLockTaskPackages(allowed: List<String>): Outcome<Unit, DomainError>
 
+    /** Текущий allowlist lock task (RV-10); не Device Owner или отказ системы — пусто. */
+    suspend fun lockTaskPackages(): List<String>
+
     /** Самовыдача разрешений (DO); ключ — имя разрешения, значение — выдано ли. */
     suspend fun grantSelfPermissions(): Map<String, Boolean>
 }

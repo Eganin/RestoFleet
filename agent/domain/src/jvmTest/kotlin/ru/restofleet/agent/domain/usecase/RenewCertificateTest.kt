@@ -5,6 +5,8 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import ru.restofleet.agent.domain.certificate.RenewalOutcome
 import ru.restofleet.agent.domain.error.ProvisionError
+import ru.restofleet.agent.domain.model.BrokerEndpoint
+import ru.restofleet.agent.domain.model.CertificateGrant
 import ru.restofleet.agent.domain.model.ClientKeyRequest
 import ru.restofleet.agent.domain.model.IssuedCertificate
 import ru.restofleet.agent.domain.model.MtlsCredentials
@@ -32,13 +34,17 @@ class RenewCertificateTest {
         override suspend fun load(): BrokerSettings? = settings
     }
     private val requests = mutableListOf<String>()
-    private var answer: Outcome<IssuedCertificate, ProvisionError> = Outcome.Success(fresh)
+    private var answer: Outcome<CertificateGrant, ProvisionError> = Outcome.Success(CertificateGrant(fresh, null))
     private val api = CertificateApi { url, id, password, csr ->
         requests += "$url|${id.value}|$password|$csr"
         answer
     }
-    private val keys = ClientKeySource { cn, active ->
-        ClientKeyRequest(if (active == "rf_mtls_a") "rf_mtls_b" else "x", "CSR-$cn")
+    private var keyProblem: String? = null
+    private val keys = object : ClientKeySource {
+        override suspend fun newKey(commonName: String, activeAlias: String?) =
+            ClientKeyRequest(if (activeAlias == "rf_mtls_a") "rf_mtls_b" else "x", "CSR-$commonName")
+
+        override fun keyProblem(alias: String, chainPem: String): String? = keyProblem
     }
     private var now = 10 * day
     private val sut = RenewCertificate(store, keys, api, Clock { now })
@@ -71,16 +77,65 @@ class RenewCertificateTest {
         now += sut.minAttemptIntervalMs - 1
         assertThat(sut()).isEqualTo(RenewalOutcome.Throttled)
         now += 1
-        answer = Outcome.Success(fresh)
+        answer = Outcome.Success(CertificateGrant(fresh, null))
         assertThat(sut()).isEqualTo(RenewalOutcome.Renewed(150 * day))
     }
 
     @Test
     fun withoutMtlsOrCredentialsThereIsNothingToRenew() = runTest {
-        settings = settings!!.copy(mtls = null)
+        settings = settings!!.copy(mtls = null, apiBaseUrl = null)
         assertThat(sut()).isEqualTo(RenewalOutcome.NotEnrolled)
         settings = null
         assertThat(sut()).isEqualTo(RenewalOutcome.NotEnrolled)
+    }
+
+    @Test
+    fun brokenOrMissingKeyIsRepairedAtOnceEvenLongBeforeTheDueDate() = runTest {
+        // RV-9 (реш. 776): сброс хранилища ключей или обновление ОС — без ремонта устройство офлайн на VPS до 2/3 срока
+        listOf("mtls_key_missing", "mtls_key_mismatch", "mtls_chain_invalid").forEach { code ->
+            settings = settings!!.copy(mtls = mtls)
+            keyProblem = code
+            val repair = RenewCertificate(store, keys, api, Clock { now })
+
+            assertThat(repair()).isEqualTo(RenewalOutcome.Renewed(150 * day))
+            assertThat(settings!!.mtls).isEqualTo(mtls.copy(certificate = fresh, keyAlias = "rf_mtls_b"))
+        }
+    }
+
+    @Test
+    fun deviceRegisteredWithoutCertificateEnrollsOnTheListenerFromTheAnswer() = runTest {
+        // RV-9: сбой ключа при регистрации — учётка без mTLS; на VPS парольный листенер закрыт
+        settings = settings!!.copy(mtls = null)
+        answer = Outcome.Success(CertificateGrant(fresh, BrokerEndpoint("fleet.example.org", 8883)))
+
+        assertThat(sut()).isEqualTo(RenewalOutcome.Renewed(150 * day))
+
+        assertThat(requests).containsExactly("https://stand.example|d-1|pw|CSR-d-1")
+        assertThat(settings!!.mtls).isEqualTo(MtlsCredentials("fleet.example.org", 8883, fresh, "x"))
+    }
+
+    @Test
+    fun enrollmentWithoutListenerInTheAnswerFailsAndRetriesHourlyNotDaily() = runTest {
+        settings = settings!!.copy(mtls = null)
+
+        assertThat(sut()).isEqualTo(RenewalOutcome.Failed(RenewCertificate.NO_MTLS_ENDPOINT))
+        assertThat(settings!!.mtls).isNull()
+
+        now += RenewCertificate.REPAIR_RETRY_MS - 1
+        assertThat(sut()).isEqualTo(RenewalOutcome.Throttled)
+        now += 1
+        answer = Outcome.Success(CertificateGrant(fresh, BrokerEndpoint("fleet.example.org", 8883)))
+        assertThat(sut()).isEqualTo(RenewalOutcome.Renewed(150 * day))
+    }
+
+    @Test
+    fun renewalTakesTheListenerFromTheAnswerWhenItMoved() = runTest {
+        now = 61 * day
+        answer = Outcome.Success(CertificateGrant(fresh, BrokerEndpoint("fleet.example.org", 8883)))
+
+        sut()
+
+        assertThat(settings!!.mtls).isEqualTo(MtlsCredentials("fleet.example.org", 8883, fresh, "rf_mtls_b"))
     }
 
     @Test
@@ -94,7 +149,7 @@ class RenewCertificateTest {
     @Test
     fun brokenKeyStoreIsIsolated() = runTest {
         now = 61 * day
-        val broken = RenewCertificate(store, { _, _ -> error("keystore") }, api, Clock { now })
+        val broken = RenewCertificate(store, ClientKeySource { _, _ -> error("keystore") }, api, Clock { now })
 
         assertThat(broken()).isEqualTo(RenewalOutcome.Failed("exception:IllegalStateException"))
         assertThat(settings!!.mtls).isEqualTo(mtls)

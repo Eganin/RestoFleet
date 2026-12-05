@@ -974,7 +974,7 @@ paths:
       summary: Доступность ресторанов по цели проверки, корзины времени и инциденты (FR-BE-38, CN-11)
       description: |
         Окно по умолчанию — последние 24 ч, не длиннее 366 сут (`from:range_too_long`), `from < to`
-        (`to:before_from`). Корзины выровнены по UTC: 5 мин — сырые пробы и точный p95 (окно ≤ 24 ч в пределах
+        (`to:before_from`). Корзины выровнены по UTC: 5 мин — сырые пробы и точный p95 (окно ≤ 6 ч, реш. 774, в пределах
         хранения сырых 30 сут), 1 ч — `probe_1h` (≤ 30 сут), 1 сут — суммы `probe_1h`; p95 агрегатов — по гистограмме
         (точность ± корзина, реш. 621, 657). `upRatio` — доля успешных проб; пустая корзина — `null`, а не 0.
         `bucket` может быть только крупнее выбранного (`bucket:too_fine`, `bucket:unsupported`). Наблюдатель видит
@@ -1093,7 +1093,7 @@ paths:
               schema: { $ref: "#/components/schemas/Certificate" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "409": { description: "renew_too_soon — не чаще раза в час; mtls_disabled — mTLS выключен", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "renew_too_soon — не чаще раза в сутки (реш. 769); mtls_disabled — mTLS выключен", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "410": { $ref: "#/components/responses/Gone" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
 
@@ -1687,7 +1687,10 @@ components:
     PollTelemetryRequest:
       type: object
       required: [telemetry]
-      description: Части — сообщения MQTT telemetry, probe и events (ТЗ 7.2) того же формата
+      description: >-
+        Части — сообщения MQTT telemetry, probe и events (ТЗ 7.2) того же формата. Свёрнутая агентом запись буфера
+        (AG-77, реш. 763) несёт в telemetry `aggregated: true` и `samples` (число образцов часа; фикстура
+        `telemetry-aggregated.json`); сервер хранит их в исходном JSON записи.
       properties:
         telemetry: { type: object, additionalProperties: true }
         probe: { type: object, additionalProperties: true }
@@ -1964,6 +1967,15 @@ components:
       properties:
         certificate: { type: string, description: "PEM-цепочка: сертификат устройства + device-ca" }
         notAfter: { type: integer, format: int64 }
+        mtls:
+          description: >-
+            Адрес mTLS-листенера (реш. 776): агент, зарегистрированный без сертификата (сбой ключа), дозаписывается на
+            mTLS по CSR этим же запросом. Нет поля — mTLS выключен
+          type: object
+          required: [host, port]
+          properties:
+            host: { type: string, example: fleet.example.org }
+            port: { type: integer, example: 8883 }
     WsShadowChanged:
       type: object
       required: [deviceId, restaurantId, version]

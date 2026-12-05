@@ -68,6 +68,19 @@ class DeviceMessageDecoderTest {
     }
 
     @Test
+    fun `aggregated telemetry of the agent buffer is accepted and keeps its marks in the raw payload`() {
+        // AG-77 (реш. 710, 763): отдельных колонок нет — признак и число образцов остаются в payload jsonb
+        val raw = fixture("telemetry-aggregated")
+
+        val snapshot = (decode(DeviceChannel.TELEMETRY, raw) as Decoded.Telemetry).snapshot
+
+        assertThat(snapshot.seq).isEqualTo(160L)
+        assertThat(snapshot.batteryLevel).isEqualTo(71)
+        assertThat(snapshot.payload).isEqualTo(raw.decodeToString())
+        assertThat(snapshot.payload).contains("\"samples\": 120")
+    }
+
+    @Test
     fun `missing readings stay null`() {
         val decoded = decode(DeviceChannel.TELEMETRY, fixture("telemetry-api26-minimal"))
         val snapshot = (decoded as Decoded.Telemetry).snapshot

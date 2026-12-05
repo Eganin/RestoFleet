@@ -84,12 +84,16 @@ class CertificatesAndBrokerRolesTest {
     }
 
     @Test
-    fun renewalIsHourlyReplacesThePreviousAndIsRefusedAfterDecommission() = runTest {
+    fun renewalIsDailyReplacesThePreviousAndIsRefusedAfterDecommission() = runTest {
+        // RV-5 (реш. 769): не чаще раза в сутки — не больше ≈ 90 параллельно действующих сертификатов за срок 90 сут
         val id = provisioned().deviceId
 
         assertThat(renew(id, "csr")).isEqualTo(Outcome.Failure(ServerError.Conflict("renew_too_soon")))
+        w.clock.now += 23L * 60 * 60 * 1000
+        assertThat(renew(id, "csr")).isEqualTo(Outcome.Failure(ServerError.Conflict("renew_too_soon")))
         w.clock.now += 60L * 60 * 1000
         val renewed = renew(id, "csr") as Outcome.Success
+        assertThat(w.certificates.lockedForRenewal).contains(id)
 
         assertThat(w.db.state.certificates).hasSize(2)
         assertThat(w.db.state.certificates.first().replacedAt).isEqualTo(w.clock.now)

@@ -237,6 +237,7 @@ internal class ShadowAndCommandRepositoriesTest : PostgresTest() {
         tx { certificates.insert(second) }
 
         assertThat(tx { certificates.current(d.id) }).isEqualTo(second)
+        assertThat(tx { certificates.currentForUpdate(d.id) }).isEqualTo(second)
         assertThat(tx { certificates.revokeAll(d.id, T0 + 20) }).isEqualTo(2)
         assertThat(tx { certificates.current(d.id) }).isNull()
         assertThat(tx { certificates.revokeAll(d.id, T0 + 30) }).isEqualTo(0)
@@ -262,6 +263,30 @@ internal class ShadowAndCommandRepositoriesTest : PostgresTest() {
     }
 
     @Test
+    fun `profile and rule writes check the expected version atomically`() {
+        // RV-15 (реш. 773): параллельная правка с той же ожидаемой версией — конфликт, а не перезапись
+        val profiles = ExposedParamProfileRepository()
+        val key = ProfileKey(ProfileScope.RESTAURANT, Samples.uuid())
+        val v1 = ParamProfile(key, ShadowLayer.EMPTY, 1, T0, "admin")
+
+        assertThat(tx { profiles.saveVersioned(v1, 0) }).isTrue()
+        assertThat(tx { profiles.saveVersioned(v1.copy(updatedBy = "other"), 0) }).isFalse()
+        assertThat(tx { profiles.saveVersioned(v1.copy(version = 2), 1) }).isTrue()
+        assertThat(tx { profiles.saveVersioned(v1.copy(version = 2, updatedBy = "late"), 1) }).isFalse()
+        assertThat(tx { profiles.find(key) }!!.updatedBy).isEqualTo("admin")
+        assertThat(tx { profiles.find(key) }!!.version).isEqualTo(2)
+
+        val rules = ExposedAlertRuleRepository()
+        val rule = AlertRuleOverride(
+            Samples.uuid(), RuleId.R04, RuleScope.RESTAURANT, Samples.uuid(), true, emptyMap(), 60, false, 1, T0, "a",
+        )
+        tx { rules.insert(rule) }
+        assertThat(tx { rules.update(rule.copy(version = 2), 1) }).isTrue()
+        assertThat(tx { rules.update(rule.copy(version = 2, enabled = false), 1) }).isFalse()
+        assertThat(tx { rules.find(rule.id) }!!.enabled).isTrue()
+    }
+
+    @Test
     fun `rule overrides, device apps and the app version filter round trip`() {
         val rules = ExposedAlertRuleRepository()
         val apps = ExposedDeviceAppRepository()
@@ -273,7 +298,7 @@ internal class ShadowAndCommandRepositoriesTest : PostgresTest() {
         )
 
         tx { rules.insert(rule) }
-        tx { rules.update(rule.copy(enabled = false, version = 2)) }
+        tx { rules.update(rule.copy(enabled = false, version = 2), 1) }
         tx { apps.upsert(d.id, listOf(InstalledApp("com.android.chrome", 500, "5.0")), T0) }
         tx { apps.upsert(other.id, listOf(InstalledApp("com.android.chrome", 700)), T0) }
         tx { apps.upsert(d.id, listOf(InstalledApp("com.android.chrome", 550)), T0 + 1) }

@@ -9,4 +9,10 @@ import ru.restofleet.agent.domain.model.ClientKeyRequest
  */
 fun interface ClientKeySource {
     suspend fun newKey(commonName: String, activeAlias: String?): ClientKeyRequest
+
+    /**
+     * Годится ли ключ слота [alias] к цепочке [chainPem] (RV-9, реш. 776): `null` — да, иначе код (`mtls_key_missing`,
+     * `mtls_key_mismatch`, `mtls_chain_invalid`) — сертификат нужно получить заново, не дожидаясь срока.
+     */
+    fun keyProblem(alias: String, chainPem: String): String? = null
 }

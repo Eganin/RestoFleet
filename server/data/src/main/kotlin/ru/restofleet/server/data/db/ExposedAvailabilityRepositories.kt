@@ -17,13 +17,19 @@ import ru.restofleet.server.domain.report.ReportRepository
 import ru.restofleet.server.domain.restaurant.RestaurantId
 import ru.restofleet.shared.kernel.DeviceId
 import java.sql.ResultSet
+import java.util.UUID
 
 /**
  * Доступность целей (FR-BE-38; реш. 621, 657): корзины 5 мин — по сырым `probe_results` (`percentile_cont` успешных),
  * час и сутки — суммы `probe_1h` (с гистограммой для p95). Ресторан пробы — текущий ресторан устройства.
  */
 internal class ExposedAvailabilityRepository : AvailabilityRepository {
-    override suspend fun buckets(target: String, plan: BucketPlan): List<TargetSample> {
+    override suspend fun buckets(
+        target: String,
+        plan: BucketPlan,
+        restaurantIds: Set<RestaurantId>?,
+    ): List<TargetSample> {
+        if (restaurantIds != null && restaurantIds.isEmpty()) return emptyList()
         val raw = plan.size.source == AvailabilitySource.RAW
         val args = listOf(
             IntegerColumnType() to plan.size.seconds,
@@ -31,7 +37,9 @@ internal class ExposedAvailabilityRepository : AvailabilityRepository {
             JavaOffsetDateTimeColumnType() to plan.from.toTimestamp(),
             JavaOffsetDateTimeColumnType() to plan.to.toTimestamp(),
         )
-        return query(if (raw) RAW_SQL else HOURLY_SQL, args) { rs -> if (raw) rawSample(rs) else hourlySample(rs) }
+        val scope = scopeCondition(restaurantIds, if (raw) "d." else "")
+        val sql = (if (raw) RAW_SQL else HOURLY_SQL).replace(SCOPE, scope)
+        return query(sql, args) { rs -> if (raw) rawSample(rs) else hourlySample(rs) }
     }
 
     override suspend fun totals(target: String, window: Window): List<TargetSample> {
@@ -64,7 +72,18 @@ internal class ExposedAvailabilityRepository : AvailabilityRepository {
         ),
     )
 
+    /**
+     * Условие области (RV-17): идентификаторы — UUID, перед подстановкой разбираются `UUID.fromString` (в SQL попадает
+     * только каноническая запись UUID), поэтому литералы безопасны; `null` — без условия.
+     */
+    private fun scopeCondition(ids: Set<RestaurantId>?, alias: String): String = ids?.let { set ->
+        val literals = set.mapNotNull { runCatching { UUID.fromString(it.value) }.getOrNull() }
+            .joinToString(",") { "'$it'" }
+        if (literals.isEmpty()) "AND false" else "AND ${alias}restaurant_id IN ($literals)"
+    }.orEmpty()
+
     private companion object {
+        const val SCOPE = "/*scope*/"
         const val COL_RESTAURANT = 1
         const val COL_TS = 2
         const val COL_SAMPLES = 3
@@ -78,7 +97,7 @@ internal class ExposedAvailabilityRepository : AvailabilityRepository {
                    count(*) FILTER (WHERE p.ok),
                    percentile_cont(0.95) WITHIN GROUP (ORDER BY p.total_ms) FILTER (WHERE p.ok)
             FROM probe_results p JOIN devices d ON d.id = p.device_id
-            WHERE p.target = ? AND p.ts >= ? AND p.ts < ?
+            WHERE p.target = ? AND p.ts >= ? AND p.ts < ? /*scope*/
             GROUP BY 1, 2
         """.trimIndent()
 
@@ -86,7 +105,7 @@ internal class ExposedAvailabilityRepository : AvailabilityRepository {
             SELECT restaurant_id, time_bucket(make_interval(secs => ?), bucket) AS b, sum(samples), sum(ok),
                    max(max_ms), sum(le_100), sum(le_250), sum(le_500), sum(le_1000), sum(le_2000), sum(le_5000)
             FROM probe_1h
-            WHERE target = ? AND bucket >= ? AND bucket < ?
+            WHERE target = ? AND bucket >= ? AND bucket < ? /*scope*/
             GROUP BY 1, 2
         """.trimIndent()
 
