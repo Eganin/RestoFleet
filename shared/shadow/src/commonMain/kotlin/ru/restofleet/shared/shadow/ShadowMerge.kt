@@ -20,8 +20,9 @@ data class ShadowLayer(
 }
 
 /**
- * Слияние слоёв `global ⊕ restaurant ⊕ role ⊕ device` (FR-BE-22, реш. 618): объекты сливаются рекурсивно, скаляры
- * и списки (`probes`, `watchedApps`) заменяются верхним слоем целиком, удаление ключа — путь в [ShadowLayer.removed].
+ * Слияние слоёв `global ⊕ role ⊕ restaurant ⊕ device` (FR-BE-22, реш. 618, 653 — ресторан главнее роли): объекты
+ * сливаются рекурсивно, скаляры и списки (`probes`, `watchedApps`) заменяются верхним слоем целиком, удаление ключа —
+ * путь в [ShadowLayer.removed].
  */
 object ShadowMerge {
 

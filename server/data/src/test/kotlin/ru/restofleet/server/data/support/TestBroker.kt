@@ -30,6 +30,7 @@ object TestBroker {
     private const val PORT = 1883
     private const val ADMIN_PASSWORD = "admin-test-only"
     const val BACKEND_PASSWORD = "backend-test-only"
+    const val SYNC_PASSWORD = "backend-sync-test-only"
     private const val RESTART_TIMEOUT_MS = 30_000L
     private const val RESTART_POLL_MS = 100L
 
@@ -88,7 +89,16 @@ object TestBroker {
         publishTimeoutMs = 5_000,
     )
 
-    /** Роли продукта из `deploy/mosquitto/dynsec-roles.sh` + клиент `backend` (как в `dynsec-dev.sh`). */
+    /**
+     * Учётка `dynsec-sync` (реш. 761): клиент `backend-sync` с clientId `backend-sync` и ролью `backend-sync` — как в
+     * `dynsec-dev.sh` и `vps/dynsec-prod.sh`.
+     */
+    fun syncConfig() =
+        backendConfig(clientId = "backend-sync").copy(username = "backend-sync", password = SYNC_PASSWORD)
+
+    /**
+     * Роли продукта из `deploy/mosquitto/dynsec-roles.sh` + клиенты `backend` и `backend-sync` (как в `dynsec-dev.sh`).
+     */
     private fun applyRoles(broker: GenericContainer<*>) {
         val roles = File(System.getProperty("rf.deployDir"), "mosquitto/dynsec-roles.sh").readText()
         // backend без clientid: тесты подключают несколько экземпляров (на стенде clientid = backend; реш. 243)
@@ -104,6 +114,8 @@ object TestBroker {
             $roles
             run createClient backend -p '$BACKEND_PASSWORD'
             run addClientRole backend backend-service
+            run createClient backend-sync -i backend-sync -p '$SYNC_PASSWORD'
+            run addClientRole backend-sync backend-sync
             echo ROLES_APPLIED
         """.trimIndent()
         val result = broker.execInContainer("sh", "-c", script)

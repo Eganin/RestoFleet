@@ -52,6 +52,8 @@ class JsonTelemetryAggregatorTest {
 
         assertThat(json["aggregated"]).isEqualTo(JsonPrimitive(true))
         assertThat(json["samples"]).isEqualTo(JsonPrimitive(3))
+        assertThat(dto.aggregated).isTrue()
+        assertThat(dto.samples).isEqualTo(3)
         assertThat(dto.seq).isEqualTo(3)
         assertThat(dto.ts).isEqualTo(3_000)
         assertThat(dto.battery).isEqualTo(BatteryDto(70, true, "ac", 35.0))
@@ -61,6 +63,16 @@ class JsonTelemetryAggregatorTest {
         assertThat(dto.memory!!.availMb).isEqualTo(20)
         assertThat(dto.light!!.lux).isEqualTo(200.0)
         assertThat(dto.foregroundApp).isEqualTo("app3")
+    }
+
+    @Test
+    fun anAlreadyAggregatedRecordCountsWithItsSamples() {
+        val earlier = sample(1, 80, -50, 30.0, 100.0, false).copy(aggregated = true, samples = 5)
+        val payloads = listOf(earlier, sample(2, 70, -60, 30.0, 100.0, false)).map(::encode)
+
+        val dto = RfJson.decodeFromString(TelemetryDto.serializer(), aggregator.aggregate(payloads)!!.decodeToString())
+
+        assertThat(dto.samples).isEqualTo(6)
     }
 
     @Test

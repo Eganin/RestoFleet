@@ -2,6 +2,7 @@ package ru.restofleet.server.data.mqtt
 
 import ru.restofleet.server.domain.restaurant.RestaurantId
 import com.google.common.truth.Truth.assertThat
+import com.hivemq.client.mqtt.mqtt5.exceptions.Mqtt5SubAckException
 import com.hivemq.client.mqtt.mqtt5.message.connect.connack.Mqtt5ConnAckReasonCode
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -11,6 +12,7 @@ import ru.restofleet.server.data.support.TestBroker.connectAs
 import ru.restofleet.server.domain.common.ServerError
 import ru.restofleet.shared.kernel.Outcome
 import ru.restofleet.shared.protocol.SharedSubscriptions
+import kotlin.test.assertFailsWith
 
 /** `DynSecBrokerAccounts` через `$CONTROL/dynamic-security/v1` на роли `backend-service` из `dynsec-roles.sh`. */
 internal class DynSecBrokerAccountsTest : BrokerTest() {
@@ -25,6 +27,21 @@ internal class DynSecBrokerAccountsTest : BrokerTest() {
         val role = TestBroker.describeRole("backend-service")
         assertThat(role).contains("\$share/backend/rf/v1/dev/+/telemetry")
         assertThat(role).contains("\$CONTROL/dynamic-security/#")
+    }
+
+    @Test
+    fun `sync account manages device accounts over DynSec but gets no device channels and only its own clientId`() {
+        // ДМ18 (реш. 716, 761): `dynsec-sync` под своей учёткой, без прав роли backend-service на каналы устройств
+        val sync = backend(TestBroker.syncConfig())
+        val accounts = accounts(sync)
+        val (id, password) = provisionedDevice(accounts)
+
+        assertThat(client(id.value).connectAs(id.value, password)).isNull()
+        assertThat(runBlocking { accounts.disableDevice(id) }).isEqualTo(Outcome.Success(Unit))
+        assertFailsWith<Mqtt5SubAckException> { runBlocking { sync.subscribe(SharedSubscriptions.backend()) } }
+        assertThat(TestBroker.describeRole("backend-sync")).doesNotContain("rf/v1")
+        assertThat(client("not-backend-sync").connectAs("backend-sync", TestBroker.SYNC_PASSWORD))
+            .isEqualTo(Mqtt5ConnAckReasonCode.NOT_AUTHORIZED)
     }
 
     @Test

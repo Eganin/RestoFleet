@@ -149,6 +149,24 @@ services:
       retries: 6
       start_period: 30s
 
+  # Сверка DynSec с БД (реш. 650, 761): роли ресторанов и учётки устройств — после восстановления или переноса брокера.
+  #   docker compose run --rm dynsec-sync
+  # Своя учётка брокера backend-sync (роль backend-sync — только $CONTROL/dynamic-security): клиент backend привязан к
+  # clientId backend. Ни пароля backend, ни ключа CA устройств у сервиса нет.
+  dynsec-sync:
+    <<: *backend
+    profiles: ["tools"]
+    command: ["dynsec-sync"]
+    restart: "no"
+    secrets: [postgres-password, backend-sync-mqtt-password]
+    volumes:
+      - ./certs/out/public/ca.crt:/certs/ca.crt:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_healthy
+
   # Dev-seed стенда (profile dev): 40 вымышленных ресторанов и admin; пароль admin — секрет, не файл seed.
   seed:
     <<: *backend
@@ -231,12 +249,14 @@ services:
       - mosquitto-data:/mosquitto/data
     entrypoint: ["/bin/sh", "/init-dynsec.sh"]
 
-# Секреты — файлы deploy/out/* (600, вне git; создаёт prepare-stand.sh, пароль backend MQTT — dynsec-dev.sh)
+# Секреты — файлы deploy/out/* (600, вне git; создаёт prepare-stand.sh, пароли backend и backend-sync MQTT — dynsec-dev.sh)
 secrets:
   postgres-password:
     file: ./out/postgres-password
   backend-mqtt-password:
     file: ./out/backend-mqtt-password
+  backend-sync-mqtt-password:
+    file: ./out/backend-sync-mqtt-password
   jwt-secret:
     file: ./out/jwt-secret
   admin-password:

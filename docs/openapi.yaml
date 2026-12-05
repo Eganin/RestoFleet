@@ -1687,7 +1687,10 @@ components:
     PollTelemetryRequest:
       type: object
       required: [telemetry]
-      description: Части — сообщения MQTT telemetry, probe и events (ТЗ 7.2) того же формата
+      description: >-
+        Части — сообщения MQTT telemetry, probe и events (ТЗ 7.2) того же формата. Свёрнутая агентом запись буфера
+        (AG-77, реш. 763) несёт в telemetry `aggregated: true` и `samples` (число образцов часа; фикстура
+        `telemetry-aggregated.json`); сервер хранит их в исходном JSON записи.
       properties:
         telemetry: { type: object, additionalProperties: true }
         probe: { type: object, additionalProperties: true }

@@ -92,7 +92,8 @@ jget "$tmp/resp" certificate >"$tmp/device.crt"
 openssl verify -CAfile certs/out/device-ca/device-ca.crt "$tmp/device.crt" | grep -q ': OK$' || fail "сертификат не от CA устройств"
 openssl x509 -in "$tmp/device.crt" -noout -subject | grep -q "CN *= *$device_id" || fail "CN сертификата не deviceId"
 pass "POST /provision с CSR → сертификат CA устройств, CN = $device_id"
-printf 'username %s\npassword %s\n' "$device_id" "$(cat "$tmp/device-password")" >"$tmp/login.opts"
+# Файл опций mosquitto_sub/pub (-o): по опции командной строки на строку, как в broker-opts.sh (реш. 716, 762)
+printf -- '-u %s\n-P %s\n' "$device_id" "$(cat "$tmp/device-password")" >"$tmp/login.opts"
 chmod 644 "$tmp/device.crt" "$tmp/device.key" "$tmp/login.opts"
 
 # --- 3. mTLS: сертификат + пароль — вход; иначе отказ ---

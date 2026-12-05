@@ -1,9 +1,6 @@
 package ru.restofleet.agent.data.outbox
 
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
 import ru.restofleet.agent.domain.port.TelemetryAggregator
 import ru.restofleet.shared.protocol.RfJson
 import ru.restofleet.shared.protocol.dto.BatteryDto
@@ -14,9 +11,8 @@ import kotlin.math.roundToLong
 /**
  * Часовая свёртка телеметрии буфера (AG-77, реш. 710): числовые показатели — средние по образцам, где они были
  * (уровень заряда, температура батареи, запас по нагреву, RSSI, свободная память и место, освещённость); `ts`, `seq`,
- * строковые поля, списки и состояние «заряжается» — последнего образца. К JSON добавляются `aggregated: true` и
- * `samples` (контракт A не знает этих полей — `ignoreUnknownKeys` на сервере; заявка A — реш. 710). Битая запись —
- * `null`, час не сворачивается.
+ * строковые поля, списки и состояние «заряжается» — последнего образца; признак `aggregated = true` и число образцов
+ * `samples` — поля контракта `TelemetryDto` (реш. 710, 763). Битая запись — `null`, час не сворачивается.
  */
 class JsonTelemetryAggregator : TelemetryAggregator {
     override fun aggregate(payloads: List<ByteArray>): ByteArray? =
@@ -41,10 +37,10 @@ class JsonTelemetryAggregator : TelemetryAggregator {
             storage = last.storage?.copy(freeMb = meanLong(samples.mapNotNull { it.storage?.freeMb }) ?: 0),
             memory = last.memory?.copy(availMb = meanLong(samples.mapNotNull { it.memory?.availMb }) ?: 0),
             light = lastLight?.copy(lux = mean(samples.mapNotNull { it.light?.lux }) ?: lastLight.lux),
+            aggregated = true,
+            samples = samples.sumOf { it.samples ?: 1 },
         )
-        val json = RfJson.encodeToJsonElement(TelemetryDto.serializer(), merged).jsonObject
-        return JsonObject(json + (AGGREGATED to JsonPrimitive(true)) + (SAMPLES to JsonPrimitive(samples.size)))
-            .toString().encodeToByteArray()
+        return RfJson.encodeToString(TelemetryDto.serializer(), merged).encodeToByteArray()
     }
 
     private fun mergeBattery(last: BatteryDto, all: List<BatteryDto>): BatteryDto = last.copy(
@@ -55,9 +51,4 @@ class JsonTelemetryAggregator : TelemetryAggregator {
     private fun mean(values: List<Double>): Double? = values.takeIf { it.isNotEmpty() }?.average()
 
     private fun meanLong(values: List<Long>): Long? = mean(values.map(Long::toDouble))?.roundToLong()
-
-    companion object {
-        const val AGGREGATED = "aggregated"
-        const val SAMPLES = "samples"
-    }
 }

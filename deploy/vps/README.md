@@ -59,7 +59,7 @@ nano vps/.env       # домен, пути к сертификату, DYNSEC_ADM
 ```
 
 Секреты — только файлы `vps/out/*` (600) и `vps/.env`; в git они не попадают (`.gitignore`). Пароль учётки бэкенда
-в брокере (`vps/out/backend-mqtt-password`) создаёт `deploy.sh` при первом запуске.
+в брокере (`vps/out/backend-mqtt-password`) и учётки сверки `backend-sync` (`vps/out/backend-sync-mqtt-password`, реш. 761) создаёт `deploy.sh` при первом запуске.
 
 ## 5. Первый деплой
 

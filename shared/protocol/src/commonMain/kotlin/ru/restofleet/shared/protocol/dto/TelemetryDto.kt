@@ -19,6 +19,13 @@ data class TelemetryDto(
     val light: LightDto? = null,
     /** Температуры `HardwarePropertiesManager` (AG-29), только под Device Owner. */
     val hwTemps: HwTempsDto? = null,
+    /**
+     * Свёрнутая запись буфера агента (AG-77, реш. 710, 763): `true` — запись заменяет [samples] образцов одного часа
+     * (числа — средние, остальное — последнего образца, `ts`/`seq` — последнего). У обычной телеметрии поля нет.
+     */
+    val aggregated: Boolean? = null,
+    /** Число свёрнутых образцов (≥ 2); только вместе с [aggregated]. */
+    val samples: Int? = null,
 )
 
 @Serializable

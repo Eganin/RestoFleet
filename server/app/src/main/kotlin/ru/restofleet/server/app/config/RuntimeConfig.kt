@@ -63,22 +63,35 @@ class RuntimeConfig private constructor(
         )
 
         /**
-         * `dynsec-sync` (реш. 650): БД и брокер без HTTP; свой `clientId` (`<clientId>-sync`) — не вытесняет сессию
-         * работающего backend.
+         * `dynsec-sync` (реш. 650, 761): БД и брокер без HTTP; своя учётка DynSec `<username>-sync` с тем же
+         * clientId (роль `backend-sync` — только `$CONTROL/dynamic-security`): клиент `backend` привязан к clientId
+         * `backend`, а вход под ним вытеснил бы работающий бэкенд. Пароль `backend` и ключ CA устройств не читаются.
          */
         fun forBrokerSync(config: AppConfig, read: (String) -> String = SecretFiles::read): RuntimeConfig {
-            val sync = config.copy(mqtt = config.mqtt.copy(clientId = "${config.mqtt.clientId}-sync"))
-            return build(sync, mqttPassword = read(config.mqtt.passwordFile), api = null, read = read)
+            val account = "${config.mqtt.username}-sync"
+            val sync = config.copy(mqtt = config.mqtt.copy(username = account, clientId = account))
+            return build(
+                sync,
+                mqttPassword = read(config.mqtt.syncPasswordFile),
+                api = null,
+                read = read,
+                withDeviceCa = false,
+            )
         }
 
+        /**
+         * `migrate`, `seed`, `user`: только пароль БД. CA устройств не читается и при включённом mTLS (реш. 760):
+         * сертификаты подписывает только `serve`, ключ CA есть только у контейнера backend.
+         */
         fun forDatabaseOnly(config: AppConfig, read: (String) -> String = SecretFiles::read): RuntimeConfig =
-            build(config, mqttPassword = "", api = null, read = read)
+            build(config, mqttPassword = "", api = null, read = read, withDeviceCa = false)
 
         private fun build(
             config: AppConfig,
             mqttPassword: String,
             api: ApiSettings?,
             read: (String) -> String,
+            withDeviceCa: Boolean = true,
         ): RuntimeConfig = RuntimeConfig(
             data = DataConfig(
                 database = DatabaseConfig(
@@ -96,7 +109,7 @@ class RuntimeConfig private constructor(
                     caFile = config.mqtt.caFile,
                 ),
                 // mTLS включается портом листенера; тогда CA обязателен — нечитаемый файл роняет старт (реш. 616)
-                deviceCa = config.provisioning.mtlsPort?.let {
+                deviceCa = config.provisioning.mtlsPort?.takeIf { withDeviceCa }?.let {
                     DeviceCaConfig(read(config.mtls.caCertFile), read(config.mtls.caKeyFile), config.mtls.validityDays)
                 },
             ),
