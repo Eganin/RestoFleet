@@ -1,5 +1,10 @@
 package ru.restofleet.server.app.di
 
+import ru.restofleet.server.api.ReportUseCases
+import ru.restofleet.server.api.RuleUseCases
+import ru.restofleet.server.domain.alert.usecase.MatureConditions
+import ru.restofleet.server.domain.alert.usecase.EvaluateServerRules
+import ru.restofleet.server.api.ProfileUseCases
 import ru.restofleet.server.api.AuditUseCases
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.Koin
@@ -71,6 +76,8 @@ class ServeJobs(
     expireCommands: ExpireCommands,
     markStalePollers: MarkStalePollers,
     evaluateIncidents: EvaluateIncidents,
+    matureConditions: MatureConditions,
+    evaluateServerRules: EvaluateServerRules,
     incidents: IncidentSettings,
     metrics: IngestMetrics,
     settings: JobsSection,
@@ -82,6 +89,9 @@ class ServeJobs(
         PeriodicJob("mark_stale_pollers", settings.markStalePollersMs) { markStalePollers() },
         // Тик инцидентов (реш. 411): под pg_try_advisory_xact_lock, второй экземпляр тик пропускает
         PeriodicJob("evaluate_incidents", incidents.tickMillis) { evaluateIncidents() },
+        // Правила (реш. 619, 656): созревание длительности и рабочих часов — 15 с; R-11, R-12 — минута
+        PeriodicJob("mature_conditions", MATURE_TICK_MS) { matureConditions() },
+        PeriodicJob("server_rules", SERVER_RULES_TICK_MS) { evaluateServerRules() },
         PeriodicJob("ingest_metrics", settings.metricsLogMs) {
             val snapshot = metrics.snapshot()
             if (snapshot != lastMetrics) {
@@ -103,12 +113,15 @@ fun apiUseCases(koin: Koin): ApiUseCases = with(koin) {
     ApiUseCases(
         access = AccessUseCases(get(), get()),
         audit = AuditUseCases(get()),
+        profiles = ProfileUseCases(get(), get(), get(), get(), get()),
+        rules = RuleUseCases(get(), get(), get()),
+        reports = ReportUseCases(get(), get(), get(), get()),
         auth = AuthUseCases(get(), get(), get()),
-        restaurants = RestaurantUseCases(get(), get(), get(), get()),
+        restaurants = RestaurantUseCases(get(), get(), get(), get(), get()),
         devices = DeviceUseCases(get(), get(), get(), get(), get(), get()),
         shadows = ShadowUseCases(get(), get()),
         commands = CommandUseCases(get(), get(), get(), get(), get()),
-        provisioning = ProvisioningUseCases(get(), get()),
+        provisioning = ProvisioningUseCases(get(), get(), get()),
         poll = PollUseCases(get(), get(), get(), get(), get()),
         health = get(),
         alerts = AlertUseCases(get(), get(), get(), get()),
@@ -142,3 +155,6 @@ internal object IngestMetricsLog {
         log.info { "ingest ${snapshot.entries.joinToString(" ") { "${it.key}=${it.value}" }}" }
     }
 }
+
+private const val MATURE_TICK_MS = 15_000L
+private const val SERVER_RULES_TICK_MS = 60_000L

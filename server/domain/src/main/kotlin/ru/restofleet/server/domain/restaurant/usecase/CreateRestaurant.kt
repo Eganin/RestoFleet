@@ -42,6 +42,7 @@ class CreateRestaurant(
                     city = clean.city,
                     address = clean.address,
                     timezone = clean.timezone,
+                    workHours = clean.workHours,
                     createdAt = now,
                     updatedAt = now,
                 )

@@ -1,5 +1,6 @@
 package ru.restofleet.server.data.support
 
+import ru.restofleet.server.domain.restaurant.RestaurantId
 import ru.restofleet.server.domain.command.GroupCommand
 import ru.restofleet.server.domain.command.Command
 import ru.restofleet.server.domain.common.ServerError.BrokerUnavailable
@@ -22,7 +23,17 @@ class FakeBroker : BrokerAccounts, MessagePublisher {
         return if (fail) Outcome.Failure(BrokerUnavailable(call.substringBefore(' '))) else Outcome.Success(Unit)
     }
 
-    override suspend fun createDevice(id: DeviceId, password: String) = result("create ${id.value}", failAccounts)
+    override suspend fun createDevice(id: DeviceId, password: String, restaurantId: RestaurantId) =
+        result("create ${id.value}", failAccounts)
+
+    override suspend fun ensureRestaurantRole(restaurantId: RestaurantId) =
+        result("role ${restaurantId.value}", fail = false)
+
+    override suspend fun addRestaurantRole(id: DeviceId, restaurantId: RestaurantId) =
+        result("add-role ${id.value}", failAccounts)
+
+    override suspend fun removeRestaurantRole(id: DeviceId, restaurantId: RestaurantId) =
+        result("remove-role ${id.value}", fail = false)
 
     override suspend fun disableDevice(id: DeviceId) = result("disable ${id.value}", failAccounts)
 

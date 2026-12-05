@@ -1,5 +1,17 @@
 package ru.restofleet.server.domain.fake
 
+import ru.restofleet.server.domain.rule.AlertRuleOverride
+import ru.restofleet.server.domain.rule.AlertRuleRepository
+import ru.restofleet.server.domain.alert.RuleId
+import ru.restofleet.server.domain.ingest.DeviceApp
+import ru.restofleet.server.domain.ingest.DeviceAppRepository
+import ru.restofleet.server.domain.ingest.InstalledApp
+import ru.restofleet.server.domain.profile.ParamProfile
+import ru.restofleet.server.domain.profile.ParamProfileRepository
+import ru.restofleet.server.domain.profile.ProfileKey
+import ru.restofleet.server.domain.profile.ProfileScope
+import ru.restofleet.server.domain.provisioning.DeviceCertificateRepository
+import ru.restofleet.server.domain.provisioning.DeviceCertificate
 import ru.restofleet.server.domain.command.CommandConfirmation
 import ru.restofleet.server.domain.command.ConfirmationRepository
 import ru.restofleet.server.domain.command.GroupCommand
@@ -74,6 +86,11 @@ class FakeDeviceRepository(private val db: InMemoryDb) : DeviceRepository {
         s.devices.values
             .filter { filter.restaurantId == null || it.restaurantId == filter.restaurantId }
             .filter { filter.restaurantIds == null || it.restaurantId in filter.restaurantIds }
+            .filter { d ->
+                filter.app == null || s.apps[d.id to filter.app]?.let { a ->
+                    filter.appVersionLt == null || a.versionCode < filter.appVersionLt
+                } == true
+            }
             .filter { filter.role == null || it.role == filter.role }
             .filter { filter.status == null || it.status == filter.status }
             .filter { filter.agentVersion == null || it.agentVersion == filter.agentVersion }
@@ -154,6 +171,8 @@ class FakeFleetQueries(private val db: InMemoryDb) : FleetQueries {
             offline = live.count { it.status == DeviceStatus.OFFLINE },
             offlineRecently = live.count { it.status == DeviceStatus.OFFLINE && (it.lastSeenAt ?: 0) >= offlineSince },
             byRestaurant = live.groupingBy { it.restaurantId }.eachCount(),
+            onlineByRestaurant = live.filter { it.status == DeviceStatus.ONLINE }
+                .groupingBy { it.restaurantId }.eachCount(),
         )
     }
 }
@@ -259,6 +278,10 @@ class FakeShadowRepository(private val db: InMemoryDb) : ShadowRepository {
             errors = report.errors,
         )
         s.copy(shadows = s.shadows + (report.deviceId to updated))
+    }
+
+    override suspend fun listActive(): List<Shadow> = db.read { s ->
+        s.shadows.values.filter { sh -> s.devices[sh.deviceId]?.isDecommissioned == false }
     }
 }
 
@@ -480,4 +503,73 @@ class FakeConfirmationRepository(private val db: InMemoryDb) : ConfirmationRepos
     override suspend fun markUsed(tokenHash: String, at: Long) = db.update { s ->
         s.copy(confirmations = s.confirmations + (tokenHash to s.confirmations.getValue(tokenHash).copy(usedAt = at)))
     }
+}
+
+class FakeDeviceCertificateRepository(private val db: InMemoryDb) : DeviceCertificateRepository {
+    override suspend fun insert(certificate: DeviceCertificate) =
+        db.update { it.copy(certificates = it.certificates + certificate) }
+
+    override suspend fun current(deviceId: DeviceId): DeviceCertificate? = db.read { s ->
+        s.certificates.filter { it.deviceId == deviceId && it.replacedAt == null && it.revokedAt == null }
+            .maxByOrNull { it.issuedAt }
+    }
+
+    override suspend fun replaceCurrent(deviceId: DeviceId, at: Long) = db.update { s ->
+        s.copy(
+            certificates = s.certificates.map {
+                val current = it.deviceId == deviceId && it.replacedAt == null && it.revokedAt == null
+                if (current) it.copy(replacedAt = at) else it
+            },
+        )
+    }
+
+    override suspend fun revokeAll(deviceId: DeviceId, at: Long): Int {
+        val n = db.read { s -> s.certificates.count { it.deviceId == deviceId && it.revokedAt == null } }
+        db.update { s ->
+            s.copy(
+                certificates = s.certificates.map {
+                    if (it.deviceId == deviceId && it.revokedAt == null) it.copy(revokedAt = at) else it
+                },
+            )
+        }
+        return n
+    }
+}
+
+class FakeParamProfileRepository(private val db: InMemoryDb) : ParamProfileRepository {
+    override suspend fun find(key: ProfileKey): ParamProfile? = db.read { it.profiles[key] }
+
+    override suspend fun list(scope: ProfileScope?): List<ParamProfile> = db.read { s ->
+        s.profiles.values.filter { scope == null || it.key.scope == scope }
+            .sortedWith(compareBy({ it.key.scope }, { it.key.ref }))
+    }
+
+    override suspend fun upsert(profile: ParamProfile) =
+        db.update { it.copy(profiles = it.profiles + (profile.key to profile)) }
+}
+
+class FakeAlertRuleRepository(private val db: InMemoryDb) : AlertRuleRepository {
+    override suspend fun list(rule: RuleId?): List<AlertRuleOverride> =
+        db.read { s -> s.alertRules.values.filter { rule == null || it.rule == rule }.sortedBy { it.id } }
+
+    override suspend fun find(id: String): AlertRuleOverride? = db.read { it.alertRules[id] }
+
+    override suspend fun insert(rule: AlertRuleOverride) =
+        db.update { it.copy(alertRules = it.alertRules + (rule.id to rule)) }
+
+    override suspend fun update(rule: AlertRuleOverride) = insert(rule)
+
+    override suspend fun delete(id: String) = db.update { it.copy(alertRules = it.alertRules - id) }
+}
+
+class FakeDeviceAppRepository(private val db: InMemoryDb) : DeviceAppRepository {
+    override suspend fun upsert(deviceId: DeviceId, apps: List<InstalledApp>, at: Long) = db.update { s ->
+        s.copy(apps =
+            s.apps + apps.associate { (deviceId to it.pkg) to DeviceApp(deviceId, it.pkg, it.versionCode, at) })
+    }
+
+    override suspend fun remove(deviceId: DeviceId, pkg: String) =
+        db.update { it.copy(apps = it.apps - (deviceId to pkg)) }
+
+    override suspend fun all(): List<DeviceApp> = db.read { it.apps.values.toList() }
 }

@@ -26,6 +26,12 @@ provisioning:
   brokerHost: 10.0.2.2
   brokerPort: 8883
   tokenTtlHours: 24
+  # mtlsPort: 8884 — включает mTLS (RF_PROVISIONING_MTLSPORT; стенд — docker-compose.yml, реш. 616, 630)
+# CA устройств (ДМ3): сертификат — файл, ключ — секрет device-ca-key (есть только у backend)
+mtls:
+  caCertFile: /certs/device-ca.crt
+  caKeyFile: /run/secrets/device-ca-key
+  validityDays: 90
 polling:
   staleAfterMs: 90000
 # Сессии (реш. 417): refresh — 24 ч простоя, не дольше 7 сут со входа; повтор только что ротированного токена

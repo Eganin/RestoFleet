@@ -64,6 +64,7 @@ class EndpointAccessMatrixTest {
         "POST /api/v1/poll/telemetry" to Access.Device,
         "GET /api/v1/poll/commands" to Access.Device,
         "POST /api/v1/poll/commands/result" to Access.Device,
+        "POST /api/v1/devices/self/certificate" to Access.Device,
         "GET /api/v1/me" to Access.Authenticated,
         "GET /api/v1/audit" to Access.Needs(Permission.AUDIT_READ),
         "GET /api/v1/restaurants" to Access.Needs(RESTAURANT_READ),
@@ -92,6 +93,20 @@ class EndpointAccessMatrixTest {
         "GET /api/v1/incidents/{id}" to Access.Needs(INCIDENT_READ),
         "PATCH /api/v1/incidents/{id}" to Access.Needs(INCIDENT_MANAGE),
         "GET /api/v1/ws" to Access.Needs(SUMMARY_READ),
+        "GET /api/v1/param-profiles" to Access.Needs(Permission.PROFILE_READ),
+        "GET /api/v1/param-profiles/{scope}/{ref}" to Access.Needs(Permission.PROFILE_READ),
+        "PUT /api/v1/param-profiles/{scope}/{ref}" to Access.Needs(Permission.PROFILE_WRITE),
+        "GET /api/v1/param-profiles/{scope}/{ref}/applied" to Access.Needs(Permission.PROFILE_READ),
+        "GET /api/v1/devices/{id}/desired/resolved" to Access.Needs(Permission.PROFILE_READ),
+        "GET /api/v1/alert-rules/specs" to Access.Needs(Permission.RULE_READ),
+        "GET /api/v1/alert-rules" to Access.Needs(Permission.RULE_READ),
+        "POST /api/v1/alert-rules" to Access.Needs(Permission.RULE_WRITE),
+        "PUT /api/v1/alert-rules/{id}" to Access.Needs(Permission.RULE_WRITE),
+        "DELETE /api/v1/alert-rules/{id}" to Access.Needs(Permission.RULE_WRITE),
+        "GET /api/v1/availability" to Access.Needs(Permission.AVAILABILITY_READ),
+        "GET /api/v1/reports/restaurants" to Access.Needs(Permission.REPORT_READ),
+        "GET /api/v1/reports/problem-devices" to Access.Needs(Permission.REPORT_READ),
+        "GET /api/v1/reports/backend" to Access.Needs(Permission.REPORT_READ),
     )
 
     /** Маршрут → право ближайшего [PermissionSelector] (или `null`). */

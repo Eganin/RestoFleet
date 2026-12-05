@@ -7,5 +7,7 @@
   "timezone": "Europe/Moscow",
   "createdAt": 1793000000000,
   "updatedAt": 1795000000000,
-  "workHours": { "days": { "mon": [ { "from": "09:00", "to": "22:00" } ], "sat": [ { "from": "22:00", "to": "02:00" } ] } }
+  "workHours": { "days": { "mon": [ { "from": "09:00", "to": "22:00" } ], "sat": [ { "from": "22:00", "to": "02:00" } ] } },
+  "devicesTotal": 4,
+  "devicesOnline": 3
 }

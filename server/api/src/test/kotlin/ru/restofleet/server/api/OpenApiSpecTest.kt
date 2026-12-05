@@ -22,7 +22,8 @@ import java.io.File
 /**
  * Рукописная спецификация (реш. 212) не расходится с маршрутами Ktor, копия в `docs/` — с ресурсом модуля.
  * Операции контракта П, которых ещё нет в Ktor, помечены `x-planned: true` (ПМ1): они исключаются из сверки, а тест
- * падает, если помеченная операция уже реализована, — задача, которая добавляет маршрут, снимает пометку.
+ * падает, если помеченная операция уже реализована, — задача, которая добавляет маршрут, снимает пометку. С ДМ5 пометок
+ * нет: новая операция появляется в спецификации вместе с маршрутом.
  */
 class OpenApiSpecTest {
     private val kit = ApiTestKit()
@@ -79,6 +80,12 @@ class OpenApiSpecTest {
 
         assertWithMessage("x-planned operations already present in Ktor (remove the mark)")
             .that(planned intersect ktorOperations()).isEmpty()
+    }
+
+    /** ДМ5 (приёмка): контракт диплома реализован целиком — пометок `x-planned` не осталось. */
+    @Test
+    fun `no operation of the contract is planned anymore`() {
+        assertThat(specOperations().filterValues { it }.keys).isEmpty()
     }
 
     @Test

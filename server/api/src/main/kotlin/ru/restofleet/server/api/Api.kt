@@ -1,5 +1,9 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.api.report.reportRoutes
+import ru.restofleet.server.api.rule.ruleRoutes
+import ru.restofleet.server.api.profile.profileRoutes
+import ru.restofleet.server.api.provisioning.certificateRoute
 import ru.restofleet.server.api.access.auditRoute
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -99,7 +103,10 @@ fun Application.restofleetApi(useCases: ApiUseCases, settings: ApiSettings) {
             // Лимит снаружи аутентификации: исчерпанный клиент получает 429 до проверки пароля (bcrypt)
             rateLimit(RateLimits.POLL_AUTH) {
                 install(authFailureCounter(pollAuthFailures) { call -> call.clientKey() })
-                authenticate(AuthProviders.DEVICE) { pollRoutes(useCases.poll) }
+                authenticate(AuthProviders.DEVICE) {
+                    pollRoutes(useCases.poll)
+                    certificateRoute(useCases.provisioning)
+                }
             }
             // Права и область наблюдателя — у каждого маршрута (`permitted`, реш. 612; EndpointAccessMatrixTest)
             authenticate(AuthProviders.USER) {
@@ -110,6 +117,9 @@ fun Application.restofleetApi(useCases: ApiUseCases, settings: ApiSettings) {
                 shadowRoutes(useCases.shadows, useCases.access)
                 commandRoutes(useCases.commands, useCases.access)
                 permitted(Permission.PROVISIONING_ISSUE) { tokenRoutes(useCases.provisioning) }
+                profileRoutes(useCases.profiles, useCases.access)
+                ruleRoutes(useCases.rules)
+                reportRoutes(useCases.reports)
                 alertRoutes(useCases.alerts)
                 incidentRoutes(useCases.incidents)
                 permitted(Permission.SUMMARY_READ) {

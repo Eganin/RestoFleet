@@ -36,6 +36,10 @@ fun ApplicationCall.booleanParam(name: String): Boolean? = queryParam(name)?.let
     it.toBooleanStrictOrNull() ?: throw ApiException.validation(name, "not_boolean")
 }
 
+/** Целое; нечисло или вне `Int` — 400 `not_integer`. */
+fun ApplicationCall.intParam(name: String): Int? =
+    queryParam(name)?.let { it.toIntOrNull() ?: throw ApiException.validation(name, "not_integer") }
+
 private fun ApplicationCall.longParam(name: String): Long? =
     queryParam(name)?.let { it.toLongOrNull() ?: throw ApiException.validation(name, "not_integer") }
 

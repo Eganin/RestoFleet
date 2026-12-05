@@ -300,6 +300,6 @@ class IncidentLifecycleTest {
         assertThat(IncidentKind.fromCode("x")).isNull()
         assertThat(ResolveReason.fromCode("superseded")).isEqualTo(ResolveReason.SUPERSEDED)
         assertThat(ResolveReason.fromCode(null)).isNull()
-        assertThat(IncidentKind.entries.map { it.rule.code }).containsExactly("R-07", "R-08", "R-09").inOrder()
+        assertThat(IncidentKind.entries.map { it.rule.code }).containsExactly("R-07", "R-08", "R-09", "R-10").inOrder()
     }
 }

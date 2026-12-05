@@ -308,6 +308,42 @@ else
   say "SKIP роли: нет out/support-password или out/observer-password (./prepare-stand.sh)"
 fi
 
+# --- 8b. рестораны, профили, правила (ДМ4, реш. 618–620, 653): часы → правка → аудит; профиль → «X из Y» ---
+printf '{"workHours":{"days":{"mon":[{"from":"09:00","to":"18:00"}],"fri":[{"from":"22:00","to":"02:00"}]}}}' >"$tmp/hours.json"
+[ "$(api PATCH "/api/v1/restaurants/$restaurant_id" "$tmp/hours.json" auth)" = 200 ] || fail "рабочие часы: $(cat "$tmp/resp")"
+[ "$(api GET "/api/v1/audit?objectType=restaurant&objectId=$restaurant_id&limit=1" "" auth)" = 200 ] \
+  && grep -q 'restaurant.update' "$tmp/resp" || fail "правка ресторана не в аудите"
+printf '{"document":{"telemetry":{"intervalSec":45}},"expectedVersion":%s}' \
+  "$( [ "$(api GET "/api/v1/param-profiles/restaurant/$restaurant_id" "" auth)" = 200 ] && jget "$tmp/resp" version || echo 0)" \
+  >"$tmp/profile.json"
+[ "$(api PUT "/api/v1/param-profiles/restaurant/$restaurant_id" "$tmp/profile.json" auth)" = 200 ] \
+  || fail "профиль ресторана: $(cat "$tmp/resp")"
+[ "$(api GET "/api/v1/param-profiles/restaurant/$restaurant_id/applied" "" auth)" = 200 ] || fail "applied"
+applied="$(jget "$tmp/resp" applied) из $(jget "$tmp/resp" total)"
+[ -n "$(jget "$tmp/resp" total)" ] || fail "applied без total: $(cat "$tmp/resp")"
+[ "$(api GET /api/v1/alert-rules/specs "" auth)" = 200 ] || fail "каталог правил"
+pass "часы ресторана → аудит; профиль ресторана → применено $applied; каталог правил"
+
+# --- 8c. TimescaleDB, доступность, отчёты (ДМ5, реш. 621, 622, 657): гипертаблицы и агрегаты созданы миграцией;
+# GET /availability за 30 сут — время ответа (цель плана 5.4: ≤ 1 с при 40 ресторанах и 5 000 устройств); CSV — BOM ---
+ts_objects="$(docker compose exec -T postgres psql -U restofleet -d restofleet -tAc \
+  "SELECT (SELECT count(*) FROM timescaledb_information.hypertables) || '/' ||
+          (SELECT count(*) FROM timescaledb_information.continuous_aggregates)" | tr -d '[:space:]')"
+[ "$ts_objects" = "4/2" ] || fail "TimescaleDB: гипертаблиц/агрегатов $ts_objects (ожидалось 4/2)"
+month_ago=$(( $(date +%s) * 1000 - 30 * 86400000 ))
+started=$(python3 -I -c 'import time; print(time.monotonic())')
+[ "$(api GET "/api/v1/availability?target=api&from=$month_ago" "" auth)" = 200 ] || fail "availability: $(cat "$tmp/resp")"
+elapsed_ms=$(python3 -I -c 'import sys,time; print(int((time.monotonic()-float(sys.argv[1]))*1000))' "$started")
+[ "$(jget "$tmp/resp" bucketSec)" = 3600 ] || fail "availability за 30 сут: корзина не 1 ч"
+restaurants_n="$(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["restaurants"]))' "$tmp/resp")"
+csv_code="$(curl -sS --max-time 15 --cacert "$CA" -H "@$tmp/auth-header" -D "$tmp/csv-headers" -o "$tmp/report.csv" \
+  -w '%{http_code}' "$BASE/api/v1/reports/restaurants?format=csv" || echo 000)"
+[ "$csv_code" = 200 ] || fail "CSV отчёта: $csv_code"
+[ "$(head -c 3 "$tmp/report.csv" | od -An -tx1 | tr -d ' \n')" = efbbbf ] || fail "CSV без BOM"
+grep -qi '^content-disposition: attachment; filename="restaurants-' "$tmp/csv-headers" || fail "CSV не вложение"
+[ "$(api GET /api/v1/reports/backend "" auth)" = 200 ] || fail "отчёт backend"
+pass "Timescale 4/2; availability 30 сут: $restaurants_n ресторанов за $elapsed_ms мс; CSV с BOM; отчёт backend"
+
 # --- 9. вывод из эксплуатации → учётка не подключается ---
 [ "$(api DELETE "/api/v1/devices/$device_id" "" auth)" = 200 ] || fail "DELETE device: $(cat "$tmp/resp")"
 [ "$(jget "$tmp/resp" device.status)" = decommissioned ] || fail "статус после вывода: $(cat "$tmp/resp")"

@@ -156,6 +156,13 @@ class DiplomaContractTest {
             .isEqualTo(ShadowValue.Obj(mapOf("tempHighC" to ShadowValue.Num(50))))
         assertThat(ShadowJson.layerToJson(layer)).isEqualTo(json)
         assertThat(ShadowJson.layerFromJson(JsonObject(emptyMap()))).isEqualTo(ShadowLayer.EMPTY)
+        // Объект только из удалений не оставляет пустого объекта в документе (иначе слой не равен самому себе после БД)
+        val onlyRemoval = buildJsonObject { putJsonObject("thresholds") { put("fgAbsentMin", JsonNull) } }
+        assertThat(ShadowJson.layerFromJson(onlyRemoval).document.isEmpty).isTrue()
+        assertThat(ShadowJson.layerFromJson(ShadowJson.layerToJson(ShadowJson.layerFromJson(onlyRemoval))))
+            .isEqualTo(ShadowJson.layerFromJson(onlyRemoval))
+        val emptyObject = buildJsonObject { putJsonObject("thresholds") {} }
+        assertThat(ShadowJson.layerFromJson(emptyObject).document.fields.keys).containsExactly("thresholds")
     }
 
     // --- Рабочие часы (реш. 620) ---

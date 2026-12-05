@@ -42,7 +42,8 @@ class AuditTrailTest {
 
     private val create = CreateRestaurant(w.restaurants, w.audit, w.tx, w.ids, w.clock)
     private val update = UpdateRestaurant(w.restaurants, w.audit, w.tx, w.clock)
-    private val desired = UpdateDesired(w.devices, w.shadows, w.publisher, w.audit, w.tx, w.clock)
+    private val desired =
+        UpdateDesired(w.devices, w.shadows, w.publisher, w.audit, w.tx, w.clock, w.profiles, w.resolver, w.bus)
     private val send = SendCommand(w.devices, w.commands, w.publisher, w.audit, w.confirmations, w.tx, w.ids, w.clock)
     private val ack = AcknowledgeAlert(w.alerts, w.tx, w.bus, w.clock, w.audit)
     private val resolve = ResolveAlert(w.alerts, w.tx, w.bus, w.clock, w.audit)
@@ -51,7 +52,7 @@ class AuditTrailTest {
     )
     private val decommission = DecommissionDevice(
         w.devices, w.credentials, w.sessions, w.commands, w.alerts, w.conditions, w.broker, w.publisher, w.cache,
-        w.tx, w.clock, w.audit,
+        w.tx, w.clock, w.audit, w.certificates,
     )
     private val upsertUser = UpsertUser(w.users, w.userRestaurants, w.restaurants, w.hasher, w.tx, w.ids, w.clock)
     private val login = Login(w.users, w.sessionIssuer, w.hasher, w.tx, w.clock, w.audit)

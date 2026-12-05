@@ -1,5 +1,6 @@
 package ru.restofleet.server.app.config
 
+import ru.restofleet.server.data.config.DeviceCaConfig
 import ru.restofleet.server.api.ApiSettings
 import ru.restofleet.server.api.JwtSettings
 import ru.restofleet.server.api.RateLimitSettings
@@ -61,6 +62,15 @@ class RuntimeConfig private constructor(
             read = read,
         )
 
+        /**
+         * `dynsec-sync` (реш. 650): БД и брокер без HTTP; свой `clientId` (`<clientId>-sync`) — не вытесняет сессию
+         * работающего backend.
+         */
+        fun forBrokerSync(config: AppConfig, read: (String) -> String = SecretFiles::read): RuntimeConfig {
+            val sync = config.copy(mqtt = config.mqtt.copy(clientId = "${config.mqtt.clientId}-sync"))
+            return build(sync, mqttPassword = read(config.mqtt.passwordFile), api = null, read = read)
+        }
+
         fun forDatabaseOnly(config: AppConfig, read: (String) -> String = SecretFiles::read): RuntimeConfig =
             build(config, mqttPassword = "", api = null, read = read)
 
@@ -85,10 +95,15 @@ class RuntimeConfig private constructor(
                     clientId = config.mqtt.clientId,
                     caFile = config.mqtt.caFile,
                 ),
+                // mTLS включается портом листенера; тогда CA обязателен — нечитаемый файл роняет старт (реш. 616)
+                deviceCa = config.provisioning.mtlsPort?.let {
+                    DeviceCaConfig(read(config.mtls.caCertFile), read(config.mtls.caKeyFile), config.mtls.validityDays)
+                },
             ),
             api = api,
             provisioning = ProvisioningSettings(
                 broker = BrokerEndpoint(config.provisioning.brokerHost, config.provisioning.brokerPort),
+                mtls = config.provisioning.mtlsPort?.let { BrokerEndpoint(config.provisioning.brokerHost, it) },
                 tokenTtlMillis = config.provisioning.tokenTtlHours * MS_PER_HOUR,
                 desired = DesiredDefaults(
                     config.desired.entries.associate { (code, section) ->

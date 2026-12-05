@@ -38,6 +38,10 @@ for t in shadow/desired cmd/req status; do
   try removeRoleACL backend-service publishClientSend "rf/v1/dev/+/$t"
   run addRoleACL backend-service publishClientSend "rf/v1/dev/+/$t" allow
 done
+# Групповые команды ресторана (ДМ2–ДМ3, реш. 614): бэкенд публикует в rf/v1/rest/<id>/broadcast; подписку
+# устройствам даёт роль rest-<id>, которую создаёт бэкенд (провижининг, `dynsec-sync`)
+try removeRoleACL backend-service publishClientSend "rf/v1/rest/+/broadcast"
+run addRoleACL backend-service publishClientSend "rf/v1/rest/+/broadcast" allow
 for acl in publishClientSend publishClientReceive subscribePattern; do
   try removeRoleACL backend-service "$acl" '$CONTROL/dynamic-security/#'
   run addRoleACL backend-service "$acl" '$CONTROL/dynamic-security/#' allow

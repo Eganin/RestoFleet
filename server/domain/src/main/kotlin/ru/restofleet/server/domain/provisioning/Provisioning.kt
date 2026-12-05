@@ -42,13 +42,15 @@ data class IssuedToken(
             "expiresAt=$expiresAt)"
 }
 
-/** Заявка агента (`POST /provision`, без JWT). */
+/** Заявка агента (`POST /provision`, без JWT); [csr] — PEM PKCS#10 для mTLS (FR-AG-13, реш. 616). */
 data class ProvisionRequest(
     val code: String,
     val deviceInfo: DeviceInfo,
     val agentVersion: String,
+    val csr: String? = null,
 ) {
-    override fun toString(): String = "ProvisionRequest(code=***, deviceInfo=$deviceInfo, agentVersion=$agentVersion)"
+    override fun toString(): String =
+        "ProvisionRequest(code=***, deviceInfo=$deviceInfo, agentVersion=$agentVersion, csr=${csr?.let { "<pem>" }})"
 }
 
 /** Адрес брокера, который агент получает при провижининге (TLS 8883; host — как его видит устройство). */
@@ -66,10 +68,14 @@ data class ProvisionedDevice(
     val broker: BrokerEndpoint,
     val restaurantCode: String? = null,
     val restaurantName: String? = null,
+    /** PEM-цепочка сертификата устройства (только при CSR и включённом mTLS). */
+    val certificate: String? = null,
+    /** Адрес mTLS-листенера (сертификат + пароль DynSec, реш. 630). */
+    val mtls: BrokerEndpoint? = null,
 ) {
     override fun toString(): String =
         "ProvisionedDevice(deviceId=${deviceId.value}, password=***, restaurantId=${restaurantId.value}, role=$role, " +
-            "broker=$broker, restaurantCode=$restaurantCode)"
+            "broker=$broker, restaurantCode=$restaurantCode, certificate=${certificate?.let { "<pem>" }}, mtls=$mtls)"
 }
 
 /** Настройки провижининга из конфигурации `server:app`. */
@@ -79,6 +85,8 @@ data class ProvisioningSettings(
     val tokenTtlMillis: Long = DEFAULT_TOKEN_TTL_MS,
     /** `desired` нового устройства по роли (реш. 425): из конфига `server:app`. */
     val desired: DesiredDefaults = DesiredDefaults(),
+    /** mTLS-листенер для агентов (реш. 616, 630); `null` — mTLS выключен, CSR игнорируется. */
+    val mtls: BrokerEndpoint? = null,
 ) {
     companion object {
         /** TTL кода — 24 ч (FR-BE-02). */

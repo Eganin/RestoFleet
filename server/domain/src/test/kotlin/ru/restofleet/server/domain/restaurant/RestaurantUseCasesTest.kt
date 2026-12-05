@@ -1,5 +1,7 @@
 package ru.restofleet.server.domain.restaurant
 
+import ru.restofleet.shared.shadow.WorkSchedule
+import ru.restofleet.shared.shadow.WorkInterval
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -65,22 +67,28 @@ class RestaurantUseCasesTest {
     }
 
     @Test
-    fun updateRejectsUnknownInvalidAndTakenCode() = runTest {
+    fun updateRejectsUnknownAndInvalidAndKeepsTheCode() = runTest {
         val r = w.restaurant()
-        w.restaurant(id = "r-2", code = "OTHER")
         assertThat(update(RestaurantId("nope"), RestaurantPatch(name = "x")))
             .isEqualTo(Outcome.Failure(ServerError.NotFound("restaurant", "nope")))
         assertThat(update(r.id, RestaurantPatch(timezone = "bad")))
             .isEqualTo(Outcome.Failure(ServerError.Validation("timezone", "unknown_zone")))
-        assertThat(update(r.id, RestaurantPatch(code = "OTHER")))
-            .isEqualTo(Outcome.Failure(ServerError.Conflict("restaurant_code_taken")))
+        val overlap =
+            WorkSchedule(mapOf("mon" to listOf(WorkInterval("09:00", "13:00"), WorkInterval("12:00", "14:00"))))
+        assertThat(update(r.id, RestaurantPatch(workHours = overlap)))
+            .isEqualTo(Outcome.Failure(ServerError.Validation("workHours.mon[1]", "overlap")))
         assertThat(w.db.state.restaurants[r.id]).isEqualTo(r)
     }
 
     @Test
-    fun updateMayKeepOwnCode() = runTest {
+    fun workHoursAreStoredAndCodeIsImmutable() = runTest {
         val r = w.restaurant()
-        assertThat(update(r.id, RestaurantPatch(code = r.code))).isInstanceOf(Outcome.Success::class.java)
+        val night = WorkSchedule(mapOf("fri" to listOf(WorkInterval("22:00", "02:00"))))
+
+        val updated = (update(r.id, RestaurantPatch(name = "Ночной", workHours = night)) as Outcome.Success).value
+
+        assertThat(updated.workHours).isEqualTo(night)
+        assertThat(updated.code).isEqualTo(r.code)
     }
 
     @Test

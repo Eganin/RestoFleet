@@ -1,5 +1,6 @@
 package ru.restofleet.server.data.mqtt
 
+import ru.restofleet.server.domain.restaurant.RestaurantId
 import com.hivemq.client.mqtt.mqtt5.Mqtt5BlockingClient
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -37,10 +38,15 @@ internal abstract class BrokerTest {
     protected fun accounts(client: HiveMqClient, timeoutMs: Long = 5_000) = DynSecBrokerAccounts(client, timeoutMs)
 
     /** Учётка устройства, созданная через DynSec так же, как при провижининге. */
-    protected fun provisionedDevice(accounts: DynSecBrokerAccounts): Pair<DeviceId, String> {
+    protected fun provisionedDevice(
+        accounts: DynSecBrokerAccounts,
+        restaurant: RestaurantId = RestaurantId(Samples.uuid()),
+    ): Pair<DeviceId, String> {
         val id = Samples.deviceId()
         val password = "pw-${Samples.uuid()}"
-        check(runBlocking { accounts.createDevice(id, password) } is Outcome.Success) { "createClient failed" }
+        check(runBlocking { accounts.ensureRestaurantRole(restaurant) } is Outcome.Success) { "createRole failed" }
+        val created = runBlocking { accounts.createDevice(id, password, restaurant) }
+        check(created is Outcome.Success) { "createClient failed" }
         return id to password
     }
 

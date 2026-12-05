@@ -18,7 +18,8 @@ import ru.restofleet.shared.shadow.ShadowValue.Obj
 
 class ShadowUseCasesTest {
     private val w = World()
-    private val update = UpdateDesired(w.devices, w.shadows, w.publisher, w.audit, w.tx, w.clock)
+    private val update =
+        UpdateDesired(w.devices, w.shadows, w.publisher, w.audit, w.tx, w.clock, w.profiles, w.resolver, w.bus)
     private val reported = HandleReported(w.devices, w.shadows, w.tx, w.clock)
     private val get = GetShadow(w.devices, w.shadows, w.tx)
     private val id = deviceId("d-1")

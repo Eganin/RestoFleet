@@ -1,5 +1,6 @@
 package ru.restofleet.server.data.mqtt
 
+import ru.restofleet.server.data.support.createTestDevice
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.runBlocking
@@ -69,7 +70,7 @@ class HiveMqReconnectTest {
         runBlocking {
             admin.connect()
             admin.subscribe(listOf(DynSecBrokerAccounts.RESPONSE_TOPIC))
-            check(DynSecBrokerAccounts(admin, 5_000).createDevice(id, password) is Outcome.Success)
+            check(DynSecBrokerAccounts(admin, 5_000).createTestDevice(id, password) is Outcome.Success)
             admin.disconnect()
         }
         return id to password

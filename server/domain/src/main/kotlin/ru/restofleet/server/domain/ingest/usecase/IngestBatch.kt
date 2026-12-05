@@ -1,5 +1,7 @@
 package ru.restofleet.server.domain.ingest.usecase
 
+import ru.restofleet.server.domain.ingest.DeviceAppRepository
+import ru.restofleet.server.domain.ingest.InstalledApp
 import ru.restofleet.server.domain.alert.AlertProcessor
 import ru.restofleet.server.domain.alert.AlertRepository
 import ru.restofleet.server.domain.alert.RuleInput
@@ -30,6 +32,7 @@ class IngestBatch(
     private val bus: EventBus,
     private val tx: TransactionRunner,
     private val clock: Clock,
+    private val apps: DeviceAppRepository,
 ) {
     suspend operator fun invoke(batch: DeviceDataBatch): IngestResult {
         if (batch.size == 0) return IngestResult(0, 0, 0, 0)
@@ -51,12 +54,27 @@ class IngestBatch(
                     probeStates.recordState(event.deviceId, it.target, it.down, it.error, event.ts)
                 }
             }
+            recordApps(accepted, clock.nowMillis())
             changedAlerts = alertProcessor.process(ruleInputs(accepted))
             result
         }
         accepted.telemetry.forEach { bus.publish(RealtimeEvent.TelemetryReceived(it)) }
         publishAlerts(changedAlerts)
         return result
+    }
+
+    /** Версии приложений (R-11): последняя телеметрия с `apps` и события `package_changed`. */
+    private suspend fun recordApps(batch: DeviceDataBatch, now: Long) {
+        batch.telemetry.filter { it.apps.isNotEmpty() }.groupBy { it.deviceId }
+            .forEach { (id, rows) -> apps.upsert(id, rows.maxBy { it.ts }.apps, now) }
+        batch.events.forEach { event ->
+            val change = event.signal as? DeviceSignal.PackageChanged ?: return@forEach
+            when {
+                change.removed -> apps.remove(event.deviceId, change.pkg)
+                change.versionCode != null ->
+                    apps.upsert(event.deviceId, listOf(InstalledApp(change.pkg, change.versionCode)), now)
+            }
+        }
     }
 
     private suspend fun publishAlerts(ids: List<String>) {

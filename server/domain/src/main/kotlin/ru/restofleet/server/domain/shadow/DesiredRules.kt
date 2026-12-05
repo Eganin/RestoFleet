@@ -1,5 +1,7 @@
 package ru.restofleet.server.domain.shadow
 
+import ru.restofleet.shared.shadow.isValidPackageName
+import ru.restofleet.shared.shadow.ProbeTypes
 import ru.restofleet.server.domain.common.ServerError
 import ru.restofleet.server.domain.device.DeviceRole
 import ru.restofleet.shared.shadow.ShadowDocument
@@ -46,6 +48,9 @@ class DesiredDefaults(private val byRole: Map<DeviceRole, ShadowDocument> = empt
     }
 
     fun forRole(role: DeviceRole): ShadowDocument = byRole[role] ?: DefaultDesired.document
+
+    /** Умолчания всех ролей (без конфигурации — общий [DefaultDesired]) — профили ролей при первом старте. */
+    fun all(): Map<DeviceRole, ShadowDocument> = DeviceRole.entries.associateWith(::forRole)
 }
 
 /**
@@ -73,13 +78,20 @@ object DesiredMerge {
  * никогда не опустеет), пределы ниже и правила `validateDesired` из `shared:shadow` (коды ТЗ 7.2). Возвращает первое
  * нарушение: `field` — путь (`probes[1].url`), `reason` — код.
  */
+@Suppress("TooManyFunctions") // по функции на раздел схемы и на тип значения
 object DesiredRules {
-    private val ROOT = setOf("telemetry", "thresholds", "watchedApps", "probes")
+    private val ROOT = setOf(
+        "telemetry", "thresholds", "watchedApps", "probes",
+        // Д (AG-52, реш. 618, 637): киоск и allowlist, рабочие часы ресторана, серверный ключ R-11
+        DesiredKeys.KIOSK, DesiredKeys.ALLOWED_APPS, DesiredKeys.WORK_HOURS, DesiredKeys.TIMEZONE,
+        DesiredKeys.MIN_APP_VERSIONS,
+    )
+    private val KIOSK_KEYS = setOf("enabled", "pkg", "url")
     private val TELEMETRY_KEYS = setOf("intervalSec")
     private val THRESHOLD_KEYS = setOf("batteryLowPct", "tempHighC", "fgAbsentMin")
     private val PROBE_REQUIRED = listOf("id", "type", "url", "intervalSec", "timeoutMs", "failThreshold")
     private val PROBE_KEYS = PROBE_REQUIRED.toSet() + setOf("reference", "expectedStatus")
-    private val PROBE_TYPES = setOf("http", "tcp")
+    private val PROBE_TYPES = ProbeTypes.ALL
 
     private val BATTERY_LOW_PCT = 1..100
     private val TEMP_HIGH_C = 0.0..100.0
@@ -111,24 +123,60 @@ object DesiredRules {
             (item as? ShadowValue.Str)?.value ?: fail("watchedApps[$i]", "type")
         }
         val probes = list(desired.fields, "probes").mapIndexed { i, item -> probe(item, "probes[$i]") }
-        val shared = validateDesired(interval, apps, probes, { it.first }, { it.second })
+        val shared = validateDesired(interval, apps, probes, { it.first }, { it.second }, { it.third })
         shared.errors.firstOrNull()?.let { fail(it.substringBefore(':'), it) }
+        checkDiploma(desired.fields)
     }
 
-    /** Пара (id, url) цели — для общих правил `validateDesired`. */
-    private fun probe(item: ShadowValue, path: String): Pair<String, String> {
+    /** Ключи Д: необязательны; `minAppVersions` — только в профиле (в публикуемый `desired` не попадает). */
+    private fun checkDiploma(fields: Map<String, ShadowValue>) {
+        fields[DesiredKeys.KIOSK]?.let(::checkKiosk)
+        fields[DesiredKeys.ALLOWED_APPS]?.let {
+            list(fields, DesiredKeys.ALLOWED_APPS).forEachIndexed { i, item -> packageName(item, "allowedApps[$i]") }
+        }
+        fields[DesiredKeys.MIN_APP_VERSIONS]?.let(::checkMinVersions)
+        fields[DesiredKeys.TIMEZONE]?.let { if (it !is ShadowValue.Str) fail(DesiredKeys.TIMEZONE, "type") }
+        fields[DesiredKeys.WORK_HOURS]?.let { if (it !is ShadowValue.Obj) fail(DesiredKeys.WORK_HOURS, "type") }
+    }
+
+    private fun checkKiosk(value: ShadowValue) {
+        val kiosk = (value as? ShadowValue.Obj)?.fields ?: fail(DesiredKeys.KIOSK, "type")
+        knownKeys(kiosk, KIOSK_KEYS, "kiosk.")
+        if (kiosk["enabled"] !is ShadowValue.Bool) fail("kiosk.enabled", "required")
+        packageName(kiosk["pkg"] ?: fail("kiosk.pkg", "required"), "kiosk.pkg")
+        kiosk["url"]?.let { url ->
+            if ((url as? ShadowValue.Str)?.value?.startsWith("https://") != true) fail("kiosk.url", "not_https")
+        }
+    }
+
+    private fun checkMinVersions(value: ShadowValue) {
+        val versions = (value as? ShadowValue.Obj)?.fields ?: fail(DesiredKeys.MIN_APP_VERSIONS, "type")
+        versions.keys.forEach { pkg ->
+            if (!isValidPackageName(pkg)) fail("minAppVersions.$pkg", "invalid_name")
+            int(versions, pkg, "minAppVersions.", 0..Int.MAX_VALUE)
+        }
+    }
+
+    private fun packageName(item: ShadowValue, path: String) {
+        val name = (item as? ShadowValue.Str)?.value ?: fail(path, "type")
+        if (!isValidPackageName(name)) fail(path, "invalid_name")
+    }
+
+    /** Тройка (id, url, type) цели — для общих правил `validateDesired`. */
+    private fun probe(item: ShadowValue, path: String): Triple<String, String, String> {
         val probe = (item as? ShadowValue.Obj)?.fields ?: fail(path, "type")
         knownKeys(probe, PROBE_KEYS, "$path.")
         PROBE_REQUIRED.firstOrNull { it !in probe }?.let { fail("$path.$it", "required") }
         val id = str(probe, "id", "$path.")
-        if (str(probe, "type", "$path.") !in PROBE_TYPES) fail("$path.type", "unknown_type")
+        val type = str(probe, "type", "$path.")
+        if (type !in PROBE_TYPES) fail("$path.type", "unknown_type")
         val url = str(probe, "url", "$path.")
         int(probe, "intervalSec", "$path.", PROBE_INTERVAL_SEC)
         int(probe, "timeoutMs", "$path.", PROBE_TIMEOUT_MS)
         int(probe, "failThreshold", "$path.", PROBE_FAIL_THRESHOLD)
         probe["reference"]?.let { if (it !is ShadowValue.Bool) fail("$path.reference", "type") }
         if ("expectedStatus" in probe) int(probe, "expectedStatus", "$path.", HTTP_STATUS)
-        return id to url
+        return Triple(id, url, type)
     }
 
     private fun knownKeys(fields: Map<String, ShadowValue>, allowed: Set<String>, prefix: String) {
@@ -170,4 +218,16 @@ object DesiredRules {
 
     /** Короткое замыкание проверки: без стека, наружу не выходит. */
     private class Invalid(val error: ServerError.Validation) : RuntimeException(null, null, false, false)
+}
+
+/** Ключи корня `desired` этапа Д (реш. 618, 637). */
+object DesiredKeys {
+    const val KIOSK = "kiosk"
+    const val ALLOWED_APPS = "allowedApps"
+    const val WORK_HOURS = "workHours"
+    const val TIMEZONE = "timezone"
+
+    /** Серверный ключ профиля (R-11): в публикуемый `desired` не попадает. */
+    const val MIN_APP_VERSIONS = "minAppVersions"
+    val SERVER_ONLY: Set<String> = setOf(MIN_APP_VERSIONS)
 }

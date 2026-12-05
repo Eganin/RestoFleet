@@ -33,25 +33,24 @@ class UpdateRestaurant(
                 ?: return@transactional Outcome.Failure(ServerError.NotFound("restaurant", id.value))
             val draft = RestaurantRules.normalize(
                 RestaurantDraft(
-                    code = patch.code ?: current.code,
+                    code = current.code,
                     name = patch.name ?: current.name,
                     city = patch.city ?: current.city,
                     address = patch.address ?: current.address,
                     timezone = patch.timezone ?: current.timezone,
+                    workHours = if (patch.clearWorkHours) null else patch.workHours ?: current.workHours,
                 ),
             )
             val invalid = RestaurantRules.validate(draft)
-            val owner = if (draft.code != current.code) restaurants.findByCode(draft.code) else null
             when {
                 invalid != null -> Outcome.Failure(invalid)
-                owner != null -> Outcome.Failure(ServerError.Conflict("restaurant_code_taken"))
                 else -> {
                     val updated = current.copy(
-                        code = draft.code,
                         name = draft.name,
                         city = draft.city,
                         address = draft.address,
                         timezone = draft.timezone,
+                        workHours = draft.workHours,
                         updatedAt = clock.nowMillis(),
                     )
                     restaurants.update(updated)

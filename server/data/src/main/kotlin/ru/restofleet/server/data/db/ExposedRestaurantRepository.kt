@@ -1,5 +1,8 @@
 package ru.restofleet.server.data.db
 
+import ru.restofleet.shared.shadow.WorkSchedule
+import ru.restofleet.shared.protocol.dto.WorkHoursDto
+import ru.restofleet.shared.protocol.RfJson
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
@@ -22,6 +25,7 @@ internal class ExposedRestaurantRepository : RestaurantRepository {
             it[timezone] = restaurant.timezone
             it[createdAt] = restaurant.createdAt.toTimestamp()
             it[updatedAt] = restaurant.updatedAt.toTimestamp()
+            it[workHours] = restaurant.workHours?.let(::encodeHours)
         }
     }
 
@@ -33,6 +37,7 @@ internal class ExposedRestaurantRepository : RestaurantRepository {
             it[address] = restaurant.address
             it[timezone] = restaurant.timezone
             it[updatedAt] = restaurant.updatedAt.toTimestamp()
+            it[workHours] = restaurant.workHours?.let(::encodeHours)
         }
     }
 
@@ -56,5 +61,10 @@ internal class ExposedRestaurantRepository : RestaurantRepository {
         timezone = this[RestaurantsTable.timezone],
         createdAt = this[RestaurantsTable.createdAt].toMillis(),
         updatedAt = this[RestaurantsTable.updatedAt].toMillis(),
+        workHours = this[RestaurantsTable.workHours]
+            ?.let { RfJson.decodeFromString(WorkHoursDto.serializer(), it).toSchedule() },
     )
+
+    private fun encodeHours(schedule: WorkSchedule): String =
+        RfJson.encodeToString(WorkHoursDto.serializer(), WorkHoursDto.from(schedule))
 }

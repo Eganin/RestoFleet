@@ -17,7 +17,7 @@ internal object RestaurantRules {
         draft.city.length > MAX_TEXT -> ServerError.Validation("city", "too_long")
         draft.address.length > MAX_TEXT -> ServerError.Validation("address", "too_long")
         !isZone(draft.timezone) -> ServerError.Validation("timezone", "unknown_zone")
-        else -> null
+        else -> draft.workHours?.validate()?.firstOrNull()?.let { ServerError.Validation(it.field, it.code) }
     }
 
     fun normalize(draft: RestaurantDraft): RestaurantDraft = draft.copy(

@@ -1,5 +1,7 @@
 package ru.restofleet.server.domain.fake
 
+import ru.restofleet.server.domain.incident.RestaurantLatency
+import ru.restofleet.server.domain.alert.AlertSubject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import ru.restofleet.server.domain.alert.Alert
@@ -92,6 +94,9 @@ class FakeAlertRepository(private val db: InMemoryDb) : AlertRepository {
         val restaurant = s.restaurants[alert.restaurantId]
         return AlertView(alert, s.devices[alert.deviceId]?.name, restaurant?.code.orEmpty(), restaurant?.name.orEmpty())
     }
+
+    override suspend fun lastOpenedAt(subject: AlertSubject): Long? =
+        db.read { s -> s.alerts.values.filter { it.subject == subject }.maxOfOrNull { it.openedAt } }
 }
 
 class FakeConditionRepository(private val db: InMemoryDb) : AlertConditionRepository {
@@ -102,6 +107,8 @@ class FakeConditionRepository(private val db: InMemoryDb) : AlertConditionReposi
         db.update { it.copy(conditions = it.conditions + (condition.key to condition)) }
 
     override suspend fun delete(key: ConditionKey) = db.update { it.copy(conditions = it.conditions - key) }
+
+    override suspend fun all(): List<Condition> = db.read { it.conditions.values.toList() }
 }
 
 class FakeProbeStateRepository(private val db: InMemoryDb) : ProbeStateRepository {
@@ -169,6 +176,7 @@ class FakeIncidentRepository(private val db: InMemoryDb) : IncidentRepository {
     override suspend fun list(filter: IncidentFilter, page: PageRequest): List<Incident> = db.read { s ->
         s.incidents.values
             .filter { filter.open == null || it.isOpen == filter.open }
+            .filter { filter.target == null || it.target == filter.target }
             .filter { filter.range.to == null || it.startedAt < filter.range.to!! }
             .filter { filter.range.from == null || (it.resolvedAt ?: Long.MAX_VALUE) >= filter.range.from!! }
             .sortedWith(compareByDescending<Incident> { it.startedAt }.thenByDescending { it.id })
@@ -181,8 +189,13 @@ class FakeIncidentRepository(private val db: InMemoryDb) : IncidentRepository {
 }
 
 class FakeProbeHistory(private val db: InMemoryDb) : ProbeHistoryRepository {
+    /** p95 по ресторанам, которые вернёт [latency] (R-10). */
+    var latencyRows: List<RestaurantLatency> = emptyList()
+
     override suspend fun record(bucket: Long, stats: List<RestaurantStats>) =
         db.update { it.copy(history = it.history + (bucket to stats)) }
+
+    override suspend fun latency(target: String, since: Long): List<RestaurantLatency> = latencyRows
 }
 
 /** Блокировка тика: [held] — её держит «другой экземпляр». */

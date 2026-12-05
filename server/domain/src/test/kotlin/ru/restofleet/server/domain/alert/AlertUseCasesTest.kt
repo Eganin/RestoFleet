@@ -281,7 +281,8 @@ class AlertUseCasesTest {
     fun ruleCodesAndOrder() {
         assertThat(RuleId.fromCode("R-05")).isEqualTo(RuleId.R05)
         assertThat(RuleId.fromCode("R05")).isNull()
-        assertThat(RuleId.ALERT_RULES.map { it.code }).containsExactly("R-01", "R-02", "R-03", "R-04", "R-05", "R-06")
+        assertThat(RuleId.ALERT_RULES.map { it.code })
+            .containsExactly("R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-11", "R-12")
         assertThat(AlertState.fromCode("acknowledged")).isEqualTo(AlertState.ACKNOWLEDGED)
         assertThat(AlertState.fromCode("x")).isNull()
         val base = Alert("a", AlertSubject(RuleId.R01, d1), RestaurantId("r"), AlertState.OPEN, openedAt = 5)

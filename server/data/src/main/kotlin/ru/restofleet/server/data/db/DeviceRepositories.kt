@@ -1,5 +1,6 @@
 package ru.restofleet.server.data.db
 
+import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.LikePattern
 import org.jetbrains.exposed.v1.core.Op
@@ -76,6 +77,7 @@ internal class ExposedDeviceRepository : DeviceRepository {
             filter.query?.let(::matches),
             hasProblems().takeIf { filter.problemsOnly },
             filter.restaurantIds?.let { ids -> DevicesTable.restaurantId inList ids.uuids() },
+            filter.app?.let { appFilter(it, filter.appVersionLt) },
         )
         return DevicesTable.join(RestaurantsTable, JoinType.INNER, DevicesTable.restaurantId, RestaurantsTable.id)
             .selectAll()
@@ -222,6 +224,8 @@ internal class ExposedFleetQueries : FleetQueries {
             offline = rows.filter { it.second == DeviceStatus.OFFLINE.code }.sumOf { it.third },
             offlineRecently = recent,
             byRestaurant = rows.groupBy({ it.first }, { it.third }).mapValues { (_, v) -> v.sum() },
+            onlineByRestaurant = rows.filter { it.second == DeviceStatus.ONLINE.code }
+                .groupBy({ it.first }, { it.third }).mapValues { (_, v) -> v.sum() },
         )
     }
 }
@@ -248,4 +252,13 @@ internal class ExposedCredentialRepository : CredentialRepository {
             it[revokedAt] = at.toTimestamp()
         }
     }
+}
+
+/** FR-CN-04: устройство с пакетом [pkg] (и версией ниже [versionLt]) в `device_apps`. */
+private fun appFilter(pkg: String, versionLt: Long?): Op<Boolean> {
+    val apps = DeviceAppsTable.select(DeviceAppsTable.deviceId).where {
+        val byPkg = DeviceAppsTable.pkg eq pkg
+        versionLt?.let { byPkg and (DeviceAppsTable.versionCode less it) } ?: byPkg
+    }
+    return DevicesTable.id inSubQuery apps
 }

@@ -83,10 +83,14 @@ private fun ApplicationCall.deviceFilter(): DeviceFilter = DeviceFilter(
     query = queryParam("q")?.trim()?.let { requireText("q", it, MAX_QUERY) },
     agentVersion = queryParam("version")?.let { requireText("version", it, MAX_VERSION) },
     problemsOnly = booleanParam("problems") ?: false,
+    app = queryParam("app")?.let { requireText("app", it, MAX_APP) },
+    appVersionLt = queryParam("appVersionLt")
+        ?.let { it.toLongOrNull() ?: throw ApiException.validation("appVersionLt", "not_integer") },
 )
 
 private const val MAX_QUERY = 100
 private const val MAX_VERSION = 64
+private const val MAX_APP = 255
 
 /** `?metric=batteryLevel,tempC` — проекция полей (план 2.3); без параметра — все поля. */
 private fun ApplicationCall.metrics(): Set<String> {

@@ -1,5 +1,7 @@
 package ru.restofleet.server.domain.fake
 
+import ru.restofleet.server.domain.profile.DesiredResolver
+import ru.restofleet.server.domain.profile.ProfileArea
 import ru.restofleet.server.domain.alert.AlertProcessor
 import ru.restofleet.server.domain.audit.AuditTrail
 import ru.restofleet.server.domain.command.CommandConfirmations
@@ -49,6 +51,13 @@ class World {
     /** Свои id: записи аудита не сдвигают id сущностей, которые проверяют старые тесты. */
     val audit = AuditTrail(auditLog, SequentialIds(), clock)
     val groups = FakeGroupCommandRepository(db)
+    val alertRules = FakeAlertRuleRepository(db)
+    val apps = FakeDeviceAppRepository(db)
+    val authority = FakeCertificateAuthority()
+    val certificates = FakeDeviceCertificateRepository(db)
+    val profiles = FakeParamProfileRepository(db)
+    val resolver by lazy { DesiredResolver(profiles, restaurants, provisioningSettings.desired) }
+    val area by lazy { ProfileArea(devices, restaurants) }
     val confirmationLog = FakeConfirmationRepository(db)
     val confirmations by lazy { CommandConfirmations(confirmationLog, secrets, digest, audit, clock) }
     val broker = FakeBrokerAccounts()
@@ -70,16 +79,19 @@ class World {
     val fleet = FakeFleetQueries(db)
     val incidents = FakeIncidentRepository(db)
     val history = FakeProbeHistory(db)
+    val availability = FakeAvailabilityRepository(db)
+    val reports = FakeReportRepository(db)
     val lock = FakeJobLock()
     var incidentSettings = IncidentSettings()
 
     fun evaluateIncidents() = EvaluateIncidents(
         fleet, probeStates, incidents, alerts, history, restaurants, lock, bus, tx, clock, ids, incidentSettings,
+        alertRules,
     )
 
-    fun alertProcessor() = AlertProcessor(alerts, conditions, devices, ids, ruleParams)
+    fun alertProcessor() = AlertProcessor(alerts, conditions, devices, ids, ruleParams, alertRules, restaurants)
 
-    fun ingestBatch() = IngestBatch(devices, telemetry, alertProcessor(), alerts, probeStates, bus, tx, clock)
+    fun ingestBatch() = IngestBatch(devices, telemetry, alertProcessor(), alerts, probeStates, bus, tx, clock, apps)
 
     fun handleStatus() = HandleStatus(devices, sessions, shadows, publisher, alertProcessor(), alerts, bus, tx, clock)
 

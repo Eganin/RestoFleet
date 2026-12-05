@@ -1,11 +1,21 @@
 package ru.restofleet.server.domain.shadow.usecase
 
+import ru.restofleet.shared.shadow.ShadowMerge
+import ru.restofleet.server.domain.restaurant.RestaurantId
+import ru.restofleet.server.domain.realtime.RealtimeEvent
+import ru.restofleet.server.domain.realtime.EventBus
+import ru.restofleet.server.domain.profile.ProfileScope
+import ru.restofleet.server.domain.profile.ProfileKey
+import ru.restofleet.server.domain.profile.ParamProfileRepository
+import ru.restofleet.server.domain.profile.ParamProfile
+import ru.restofleet.server.domain.profile.DesiredResolver
 import ru.restofleet.server.domain.audit.AuditActions
 import ru.restofleet.server.domain.audit.AuditActor
 import ru.restofleet.server.domain.audit.AuditObjects
 import ru.restofleet.server.domain.audit.AuditTrail
 import ru.restofleet.server.domain.common.ServerError
 import ru.restofleet.server.domain.common.TransactionRunner
+import ru.restofleet.server.domain.device.Device
 import ru.restofleet.server.domain.device.DeviceRepository
 import ru.restofleet.server.domain.device.MessagePublisher
 import ru.restofleet.server.domain.shadow.DefaultDesired
@@ -32,15 +42,20 @@ class UpdateDesired(
     private val audit: AuditTrail,
     private val tx: TransactionRunner,
     private val clock: Clock,
+    private val profiles: ParamProfileRepository,
+    private val resolver: DesiredResolver,
+    private val bus: EventBus,
 ) {
     suspend operator fun invoke(
         id: DeviceId,
         patch: ShadowDocument,
         actor: AuditActor = AuditActor.SYSTEM,
     ): Outcome<UpdatedShadow, ServerError> {
+        var restaurantOf: RestaurantId? = null
         val outcome = tx.transactional<Shadow, ServerError> {
             val device = devices.findById(id)
                 ?: return@transactional Outcome.Failure(ServerError.NotFound("device", id.value))
+            restaurantOf = device.restaurantId
             if (device.isDecommissioned) {
                 return@transactional Outcome.Failure(ServerError.DeviceDecommissioned(id.value))
             }
@@ -55,6 +70,7 @@ class UpdateDesired(
                 else -> {
                     val version = current.desiredVersion + 1
                     shadows.updateDesired(id, merged, version, now)
+                    saveDeviceLayer(device, merged, now, actor)
                     audit.record(
                         actor, AuditActions.SHADOW_UPDATE, AuditObjects.DEVICE, id.value,
                         "desired устройства ${id.value}: версия $version", patch,
@@ -66,9 +82,22 @@ class UpdateDesired(
         return when (outcome) {
             is Outcome.Failure -> outcome
             is Outcome.Success -> {
-                val published = publisher.publishDesired(id, outcome.value.desiredState()) is Outcome.Success
-                Outcome.Success(UpdatedShadow(outcome.value, published))
+                val shadow = outcome.value
+                val published = publisher.publishDesired(id, shadow.desiredState()) is Outcome.Success
+                restaurantOf?.let { bus.publish(RealtimeEvent.ShadowChanged(id, it, shadow.desiredVersion)) }
+                Outcome.Success(UpdatedShadow(shadow, published))
             }
         }
+    }
+
+    /**
+     * Слой устройства (реш. 618): тело `PUT /devices/{id}/shadow` сохраняется как разница от нижних слоёв — консольная
+     * фича `shadow` работает как в П, а пересчёт профиля не теряет правку устройства.
+     */
+    private suspend fun saveDeviceLayer(device: Device, desired: ShadowDocument, now: Long, actor: AuditActor) {
+        val key = ProfileKey(ProfileScope.DEVICE, device.id.value)
+        val lower = resolver.resolve(device, includeDevice = false).published
+        val version = (profiles.find(key)?.version ?: 0) + 1
+        profiles.upsert(ParamProfile(key, ShadowMerge.diff(lower, desired), version, now, actor.login))
     }
 }

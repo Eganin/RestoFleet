@@ -1,5 +1,18 @@
 package ru.restofleet.server.data.db
 
+import ru.restofleet.server.domain.ingest.ProbeReport
+import ru.restofleet.server.domain.ingest.ProbeResult
+import ru.restofleet.server.domain.rule.AlertRuleOverride
+import ru.restofleet.server.domain.rule.RuleScope
+import ru.restofleet.server.domain.alert.RuleId
+import ru.restofleet.server.domain.ingest.InstalledApp
+import ru.restofleet.server.domain.device.DeviceFilter
+import ru.restofleet.server.domain.common.PageRequest
+import ru.restofleet.server.domain.profile.ParamProfile
+import ru.restofleet.server.domain.profile.ProfileKey
+import ru.restofleet.server.domain.profile.ProfileScope
+import ru.restofleet.shared.shadow.ShadowLayer
+import ru.restofleet.server.domain.provisioning.DeviceCertificate
 import ru.restofleet.server.domain.device.DeviceRole
 import ru.restofleet.server.domain.command.GroupCommand
 import ru.restofleet.server.domain.command.CommandConfirmation
@@ -210,5 +223,90 @@ internal class ShadowAndCommandRepositoriesTest : PostgresTest() {
         assertThat(tx { confirmations.findForUpdate(confirmation.tokenHash) })
             .isEqualTo(confirmation.copy(usedAt = T0 + 5))
         assertThat(tx { confirmations.findForUpdate("c".repeat(64)) }).isNull()
+    }
+
+    @Test
+    fun `device certificates are replaced on renewal and revoked on decommission`() {
+        val d = givenDevice()
+        val certificates = ExposedDeviceCertificateRepository()
+        val first = DeviceCertificate("01", d.id, T0, T0 + 1_000)
+        val second = DeviceCertificate("02", d.id, T0 + 10, T0 + 2_000)
+
+        tx { certificates.insert(first) }
+        tx { certificates.replaceCurrent(d.id, T0 + 10) }
+        tx { certificates.insert(second) }
+
+        assertThat(tx { certificates.current(d.id) }).isEqualTo(second)
+        assertThat(tx { certificates.revokeAll(d.id, T0 + 20) }).isEqualTo(2)
+        assertThat(tx { certificates.current(d.id) }).isNull()
+        assertThat(tx { certificates.revokeAll(d.id, T0 + 30) }).isEqualTo(0)
+    }
+
+    @Test
+    fun `profile layers keep explicit removals and are upserted by scope and ref`() {
+        val profiles = ExposedParamProfileRepository()
+        val key = ProfileKey(ProfileScope.RESTAURANT, "r-1")
+        val layer = ShadowLayer(
+            ShadowDocument(mapOf("telemetry" to ShadowValue.Obj(mapOf("intervalSec" to ShadowValue.Num(60))))),
+            setOf(listOf("thresholds", "fgAbsentMin")),
+        )
+
+        tx { profiles.upsert(ParamProfile(key, layer, 1, T0, "admin")) }
+        tx { profiles.upsert(ParamProfile(key, layer, 2, T0 + 1, "support")) }
+        tx { profiles.upsert(ParamProfile(ProfileKey.GLOBAL, ShadowLayer.EMPTY, 1, T0, "admin")) }
+
+        assertThat(tx { profiles.find(key) }).isEqualTo(ParamProfile(key, layer, 2, T0 + 1, "support"))
+        assertThat(tx { profiles.list(ProfileScope.RESTAURANT) }.map { it.key }).containsExactly(key)
+        assertThat(tx { profiles.list() }).hasSize(2)
+        assertThat(tx { profiles.find(ProfileKey(ProfileScope.ROLE, "kitchen")) }).isNull()
+    }
+
+    @Test
+    fun `rule overrides, device apps and the app version filter round trip`() {
+        val rules = ExposedAlertRuleRepository()
+        val apps = ExposedDeviceAppRepository()
+        val d = givenDevice()
+        val other = givenDevice()
+        val rule = AlertRuleOverride(
+            Samples.uuid(), RuleId.R06, RuleScope.ROLE, "kitchen", true, mapOf("freeMbEnter" to 300.0), 60, false, 1,
+            T0, "admin",
+        )
+
+        tx { rules.insert(rule) }
+        tx { rules.update(rule.copy(enabled = false, version = 2)) }
+        tx { apps.upsert(d.id, listOf(InstalledApp("com.android.chrome", 500, "5.0")), T0) }
+        tx { apps.upsert(other.id, listOf(InstalledApp("com.android.chrome", 700)), T0) }
+        tx { apps.upsert(d.id, listOf(InstalledApp("com.android.chrome", 550)), T0 + 1) }
+
+        assertThat(tx { rules.find(rule.id) }).isEqualTo(rule.copy(enabled = false, version = 2))
+        assertThat(tx { rules.list(RuleId.R06) }).hasSize(1)
+        assertThat(tx { rules.list(RuleId.R01) }).isEmpty()
+        assertThat(tx { apps.all() }.map { it.versionCode }).containsExactly(550L, 700L)
+        val below = DeviceFilter(app = "com.android.chrome", appVersionLt = 600)
+        assertThat(tx { devices.list(below, PageRequest.of()) }.map { it.id }).containsExactly(d.id)
+        assertThat(tx { devices.list(DeviceFilter(app = "com.android.chrome"), PageRequest.of()) }).hasSize(2)
+        tx { apps.remove(d.id, "com.android.chrome") }
+        tx { rules.delete(rule.id) }
+        assertThat(tx { apps.all() }).hasSize(1)
+        assertThat(tx { rules.find(rule.id) }).isNull()
+    }
+
+    @Test
+    fun `latency is the p95 of successful probes of a target per restaurant since the window start`() {
+        val restaurant = givenRestaurant()
+        val d = givenDevice(restaurant)
+        val telemetry = ExposedTelemetryRepository()
+        fun probe(ts: Long, ok: Boolean, ms: Long, target: String = "api") =
+            ProbeReport(d.id, ts, listOf(ProbeResult(target, ok, 200, null, ms, null, null, null, null)))
+        val rows = (1..20).map { probe(T0 + it, ok = true, ms = it * 100L) } +
+            probe(T0 + 50, ok = false, ms = 99_999) + probe(T0 + 51, ok = true, ms = 99_999, target = "kds") +
+            probe(T0 - 10_000, ok = true, ms = 99_999)
+        tx { telemetry.insertProbes(rows) }
+
+        val latency = tx { ExposedProbeHistoryRepository().latency("api", T0) }.single()
+
+        assertThat(latency.restaurantId).isEqualTo(restaurant.id)
+        assertThat(latency.samples).isEqualTo(20)
+        assertThat(latency.p95Ms).isEqualTo(1905)
     }
 }

@@ -17,13 +17,90 @@
 
 - 05.12 — аудит закоммичен (`45edb9d`). 2.6–2.8: подтверждение опасных команд (`CommandConfirmations`, 428 → `X-RF-Confirm`, 412), групповые команды (`SendGroupCommand`, `GetGroupCommand`, broadcast-публикация, `group_commands`), `test-backend.sh` — роли, 428/412, аудит (`bash -n`; прогон — ДМ15/ДМ17, реш. 646). Rulings 647–649. Гейт rc=0 → коммит; ДМ2 закрыта.
 
-**Последний зелёный коммит:** ДМ1 `feat(contract): diploma DTO, MQTT extensions, shadow merge and work schedule`. **Текущий шаг:** ДМ1 закрыта. **Дальше:** ДМ2. **Известные проблемы:** `console/feature/alerts/alerts-data` `AlertsRepositoryTest` «lists load three states in parallel» нестабилен (порядок параллельных запросов; при повторе зелёный) — для B. Тест агента `CommandMapperTest` исключает `unlock_task` до ДМ10 (C снимает, реш. 641).
+- 05.12 — ДМ3: CA устройств — отдельный корень (`make-ca.sh`, `test-make-ca.sh` зелёный локально), листенер 8884 (`require_certificate`, `use_identity_as_username false`), compose (8884, секрет `device-ca-key` только у backend, `RF_PROVISIONING_MTLSPORT`); DynSec-роли ресторанов (`ensureRestaurantRole`, клиент с ролями `device` + `rest-<id>`, снятие при выводе, ACL backend на broadcast), `dynsec-sync` (CLI, `SyncBrokerAccounts`); `CertificateAuthority` → `BouncyCastleCertificateAuthority`, V6 `device_certificates`, CSR при провижининге, `POST /devices/self/certificate`, отзыв при выводе; `test-security.sh` (`bash -n`). Rulings 650–652. Гейт rc=0 → коммит.
+
+- 05.12 — ДМ4 4.1 закоммичена (`59ab0d5`). 4.2 профили: `profile/` (`ProfileScope`, `ParamProfile`, `DesiredResolver` — порядок `global ⊕ role ⊕ restaurant ⊕ device`, реш. 653; `ProfileArea`, `UpdateProfile` — пересчёт пачками по 500, публикация и `shadow_changed` после commit; «X из Y», итоговый `desired`, `EnsureDefaultProfiles` при старте), слой устройства из `PUT /shadow`, `DesiredRules` с ключами Д, V7 `param_profiles`, маршруты профилей. Заявки B: `devicesTotal`/`devicesOnline`, `clearWorkHours`, `shadow_changed` в контракте (реш. 654, 655). Гейт rc=0 → коммиты: контракт `dad706c`, профили — следующий.
+- 05.12 — 4.2 закоммичена (`10d7f29`, контракт — `dad706c`). 4.3–4.5: `rule/` (каталог, переопределения, резолвер, CRUD с аудитом), длительность и часы (`mature_conditions`), R-10 (деградация в тике инцидентов), R-11 (`device_apps`, `server_rules`), R-12, V8, маршруты `/alert-rules*`, `GET /devices?app=&appVersionLt=`, `test-backend.sh` (часы → аудит, профиль → «X из Y», каталог). Реш. 656. Гейт rc=0 → коммит; ДМ4 закрыта.
+- 05.12 — ДМ5: V9 (гипертаблицы, хранение 30 сут) и V10 (`probe_1h`, `telemetry_1h`, вне транзакции), `availability/` (`BucketPlanner`, `LatencyHistogram`, `GetAvailability`), `report/` (три отчёта, `CsvWriter`, `ReportTables`), `ExposedAvailabilityRepository`/`ExposedReportRepository`, `GET /availability`, `GET /reports/*`, последние `x-planned` сняты, шаг 8c `test-backend.sh`. Реш. 657. Гейт rc=0 (первый прогон) → коммит; ДМ5 закрыта.
+- **ДМ3 закоммичена: `be419ac`** (DynSec-роли ресторанов, CA устройств, mTLS 8884, сертификаты) — поток C может начинать ДМ13 после `git merge stage/3-diploma`.
+
+- 05.12 — ДМ4 4.1: рабочие часы ресторана (domain, `RestaurantRules` + `WorkSchedule.validate`, код неизменяем), `RestaurantRulesTest` по общей фикстуре (32 случая), V7 (`work_hours`, `param_profiles`, `alert_rules`, `device_apps`, `shadows.delta_since`), API `workHours`. Гейт №1 rc=1 (длина строки), №2 rc=0 → коммит.
+
+**Последний зелёный коммит:** `4e302de` (ДМ5). **Текущий шаг:** поток A завершён (ДМ1–ДМ5). **Дальше:** ДМ15 — слияние B и C оркестратором. **Известные проблемы:** `console/feature/alerts/alerts-data` `AlertsRepositoryTest` «lists load three states in parallel» нестабилен (порядок параллельных запросов; при повторе зелёный) — для B. Тест агента `CommandMapperTest` исключает `unlock_task` до ДМ10 (C снимает, реш. 641).
 
 ## Изменения контракта
 
 После коммита ДМ1 контракт меняет только A через Ruling (реш. 611). Записи — «дата · что · Ruling · кого касается».
 
-- —
+- 05.12 · `ProfileScopes.ALL` = `[global, role, restaurant, device]` — порядок слияния слоёв профиля: **ресторан главнее роли** (как у правил); фикстура `rest-console-resolved-desired.json` переупорядочена · реш. 653 · B (ДМ8 профили: показ наследования по порядку `ALL`).
+- 05.12 · WebSocket `shadow_changed`: `WsTypes.SHADOW_CHANGED`, `WsServerMessage.ShadowChanged(ts, WsShadowChangedDto{deviceId, restaurantId, version})`, фикстура `ws-shadow-changed.json`, схема `WsShadowChanged`; наблюдателю — только своих ресторанов · реш. 654 · B (заменить разбор из `Unknown` на типизированное сообщение; формат `{"deviceId": …}` совместим — добавлены `restaurantId` и `version`).
+- 05.12 · `RestaurantDto.devicesTotal`, `RestaurantDto.devicesOnline` (необязательные; заполняются в `GET /restaurants` и `GET /restaurants/{id}`) · реш. 655 · B (убрать подсчёт по `GET /devices`).
+- 05.12 · `UpdateRestaurantRequestDto.clearWorkHours: Boolean?` — `true` сбрасывает рабочие часы (ресторан открыт всегда); вместе с `workHours` — 400 `clearWorkHours:with_work_hours`; фикстура `rest-console-update-restaurant-request-clear-hours.json` · реш. 655 · B (вместо недели `00:00–24:00`).
+- 05.12 · ДМ5: DTO не менялись. В `openapi.yaml` сняты последние `x-planned` (`GET /availability`, `GET /reports/{restaurants,problem-devices,backend}`) и описана семантика: окна по умолчанию (24 ч / 7 сут, ≤ 366 сут), выбор корзины и `bucket:too_fine|unsupported`, `null` у пустой корзины, p95 по гистограмме для корзин ≥ 1 ч, топ-20 «проблемных», формат CSV (BOM, `;`, десятичная запятая, CRLF, `'` перед формулой, ISO 8601 в зоне ресторана, `Content-Disposition`) · реш. 657 · B (ДМ8 «Доступность», ДМ9 «Отчёты»).
+
+## Итог потока A (ДМ1–ДМ5)
+
+**Коммиты:** ДМ1 `6f1d4e9`; ДМ2 `a0cbed8` (доступ), `45edb9d` (аудит), `6ddb065` (подтверждение и групповые команды), `b050828` (handoff); ДМ3 `be419ac`, `a2ec5a7` (handoff); ДМ4 `59ab0d5` (рестораны), `dad706c` (контракт по заявкам B), `10d7f29` (профили), `48075b4` (правила), `bcf719d` (handoff); ДМ5 `4e302de`.
+
+**Метрики на `4e302de`:** гейт `build detekt koverVerifyCi :konsist-tests:test` rc=0; 2 476 тестов, 0 упавших; покрытие проекта 96,54 %, `server:domain` 98,30 %. Миграции V5–V10; в `openapi.yaml` нет `x-planned`.
+
+**Отклонения от плана (Rulings 630–657):** mTLS — вариант 2 «сертификат + пароль DynSec» (630); CA устройств — отдельный корень; порядок слоёв профиля `global ⊕ role ⊕ restaurant ⊕ device` (653); ошибки валидации правил — 400, а не 422; R-12 — от времени последнего изменения `desired` (656); Timescale — V9/V10 вместо V8/V9; `upRatio` — доля успешных проб, сутки — UTC, p95 за ≥ 1 ч — ± корзина (657); изменения контракта после ДМ1 — раздел «Изменения контракта» (`dad706c` — отдельным коммитом, полный гейт прошёл на следующем коммите `10d7f29`).
+
+**Не проверено (реш. 646, проверяется в ДМ15/ДМ17 на стенде):** `deploy/test-backend.sh` (разделы 8a–8c: роли, 428/412, аудит, часы, профиль «X из Y», Timescale 4/2, время `GET /availability` за 30 сут — цель ≤ 1 с при 40 ресторанах и 5 000 устройств, CSV), `deploy/test-security.sh` (TLS-листенер 8884, отказы, 0x87, отзыв), `deploy/certs/test-make-ca.sh` на стенде — проверены только `bash -n` (`test-make-ca.sh` — зелёный локально); доставка broadcast проверена в Testcontainers без TLS (первый листенер, реш. 652).
+
+**Что нужно потокам:** B — подстроиться под «Изменения контракта» (порядок `ProfileScopes.ALL`, `shadow_changed`, счётчики устройств, `clearWorkHours`) и семантику `/availability`, `/reports/*` (реш. 657); C — снять исключение `unlock_task` в `CommandMapperTest` (реш. 641), подключаться к 8884 с сертификатом **и** паролем DynSec (реш. 630), продлевать сертификат через `POST /devices/self/certificate` не чаще раза в час (реш. 651).
+
+## ДМ5. TimescaleDB, доступность, отчёты
+
+Коммит: `4e302de`.
+
+| Что | Где |
+|---|---|
+| V9: гипертаблицы `telemetry`, `probe_results`, `events` (ключ `(id, ts)`), `probe_agg_1m`; суточные чанки, `migrate_data`, хранение 30 сут | `V9__timescale.sql` |
+| V10 (вне транзакции, `.sql.conf`): `probe_1h` (ресторан × цель × час, гистограмма `le_100…le_5000`), `telemetry_1h` (устройство × час); реальное время, обновление 30 мин / 7 сут, хранение 1 год | `V10__timescale_caggs.sql` |
+| Доступность: окно и выбор корзины (5 мин сырые / 1 ч / 1 сут из `probe_1h`), p95 точный или по гистограмме, пустая корзина — `null`, инциденты цели в окне, область наблюдателя | `availability/` (`BucketPlanner`, `LatencyHistogram`, `GetAvailability`), `ExposedAvailabilityRepository` |
+| Отчёты: доступность ресторанов (online по сессиям + `api`), проблемные устройства (топ-20), бэкенд (`api`, p95, инциденты по видам); CSV — `CsvWriter`, `ReportTables` | `report/`, `ExposedReportRepository` |
+| API: `GET /availability`, `GET /reports/{restaurants,problem-devices,backend}?format=json\|csv` (вложение), права `availability.read` / `report.read`, строки матрицы доступа; `x-planned` в спецификации не осталось | `ReportRoutes`, `EndpointAccessMatrixTest`, `OpenApiSpecTest` |
+| Стенд: шаг 8c `test-backend.sh` — гипертаблицы/агрегаты 4/2, время `GET /availability` за 30 сут, CSV с BOM и вложением (`bash -n`; прогон — ДМ17) | `deploy/test-backend.sh` |
+
+**Тесты:** `BucketPlannerTest` (13 строк выбора корзины и источника, выравнивание, окно), `LatencyHistogramTest` (6 строк p95), `GetAvailabilityTest` (5 мин и час на синтетике, `null` пустых корзин, инциденты, область, ошибки), `CsvWriterTest` (22 ячейки: кавычки, формулы, доли, зоны; документ с BOM и CRLF), `ReportTablesTest`, `ReportsTest` (доли online с устройством, созданным в окне, и выведенным; ранжирование и топ-20; бэкенд с инцидентами по видам; область и окно), `ReportRoutesTest`; Testcontainers: `TimescaleOnPostgresTest` (гипертаблицы, чанки, политики, агрегаты в `timescaledb_information.*`, гистограмма `probe_1h`, `telemetry_1h`, перенос данных П миграцией V9 в отдельной БД), `AvailabilityOnPostgresTest` (известные up/down → доли и p95 сырых, часовых и суточных корзин; итоги окна; `GetAvailability` целиком; время online и тревоги окна). Весь набор `server:data` проходит на гипертаблицах.
+
+**Метрики:** гейт rc=0 с первого прогона; 2 476 тестов, 0 упавших; покрытие проекта 96,54 %, `server:domain` 98,30 % (`availability`, `report` — 100 %).
+
+**Отклонения:** миграции V9/V10 вместо V8/V9 плана (V8 занята ДМ4, реш. 656); `upRatio` — доля успешных проб, сутки — по UTC, p95 за ≥ 1 ч — ± корзина (реш. 657); фоновые задания Timescale в тестах выключены; производительность `GET /availability` (≤ 1 с, 40 ресторанов × 30 сут, 5 000 устройств) не измерена — шаг 8c на стенде в ДМ17 (реш. 646).
+
+## ДМ4. Рестораны, профили, правила, R-10…R-12
+
+Коммиты: `59ab0d5` (рабочие часы, V7), `dad706c` (изменения контракта по заявкам B), `10d7f29` (профили), коммит 4.3–4.5 (правила, R-10…R-12).
+
+| Что | Где |
+|---|---|
+| Рабочие часы ресторана, код неизменяем, `clearWorkHours`, счётчики устройств; `RestaurantRulesTest` по общей фикстуре | `restaurant/`, `RestaurantRoutes` |
+| Профили: порядок `global ⊕ role ⊕ restaurant ⊕ device` (реш. 653), `DesiredResolver`, `UpdateProfile` (пачки по 500, `shadow_changed`), «X из Y», итоговый `desired`, профили ролей при первом старте, слой устройства из `PUT /shadow`, `DesiredRules` с ключами Д и `gateway` | `profile/`, `ProfileRoutes` |
+| Правила: каталог R-01…R-12, переопределения (`alert_rules`), резолвер «ресторан > роль > глобально > каталог», длительность и рабочие часы (`mature_conditions`, 15 с), R-06 по настройкам | `rule/`, `AlertProcessor`, `MatureConditions`, `RuleRoutes` |
+| R-10 деградация (`percentile_cont` p95 `api` за 5 мин, без отказа), R-11 устаревшая версия (`device_apps`, `minAppVersions`), R-12 тень не применена; V8 | `DegradationDetector`, `EvaluateServerRules` (60 с), `ExposedRuleRepositories` |
+
+**Тесты:** `RestaurantRulesTest` (32 случая фикстуры), `ProfilesTest` (12 строк слияния, пересчёт только своей области, конфликт версии, ошибка документа, «X из Y» с 4 причинами, слой устройства), `RulesTest` (10 строк резолвера, граница длительности ±1 с и ручное закрытие, рабочие часы через полночь, таблица деградации, R-11/R-12 открытие и закрытие, валидация переопределений, приём версий приложений), `ProfileRoutesTest`, `RuleRoutesTest`, Testcontainers: профили, правила, `device_apps` и фильтр по версии, p95 по `probe_results`.
+
+**Метрики:** гейт rc=0; 2 439 тестов, 0 упавших; покрытие проекта 96,51 %, `server:domain` 98,54 % (`profile` 94,7 %, `rule` 100 %).
+
+**Отклонения:** порядок слоёв профиля (реш. 653); R-12 считается от последнего изменения `desired`, `shadows.delta_since` не используется (реш. 656); невалидные правила — 400, не 422; Timescale — миграции V9/V10.
+
+## ДМ3. Брокер: DynSec-роли ресторанов, mTLS, CA устройств
+
+| Что | Где |
+|---|---|
+| CA устройств — отдельный самоподписанный корень (EC P-256, 5 лет, `pathlen:0`), ключ `device-ca/device-ca.key` (600) — только backend (секрет `device-ca-key`); брокеру — только `device-ca.crt` | `deploy/certs/make-ca.sh`, `test-make-ca.sh` (+ проверки: отдельный корень, ключ не в `broker/`/`public/`, не перевыпускается) |
+| Листенер 8884: `require_certificate true`, `use_identity_as_username false`, `cafile` = CA устройств; 8883 — как было | `deploy/mosquitto/mosquitto.conf`, `docker-compose.yml` |
+| Роли ресторанов `rest-<id>`, клиент с ролями `device` + `rest-<id>`, снятие при выводе, ACL backend на broadcast, `dynsec-sync` | `DynSecBrokerAccounts`, `SyncBrokerAccounts`, CLI `dynsec-sync`, `dynsec-roles.sh` |
+| `CertificateAuthority` → `BouncyCastleCertificateAuthority` (P-256, подпись CSR, `CN = deviceId`, `clientAuth`, 90 сут), `device_certificates` (V6), CSR при провижининге (`certificate`, `mtls` в ответе), `RenewCertificate` + `POST /devices/self/certificate`, отзыв при выводе | `server/domain/.../provisioning/`, `server/data/.../security/`, `ProvisioningRoutes` |
+| Конфиг: `provisioning.mtlsPort` (включает mTLS), `mtls.caCertFile`, `mtls.caKeyFile`, `mtls.validityDays` | `application.yaml`, `AppConfig`, `RuntimeConfig` |
+| Проверки стенда | `deploy/test-security.sh` (`bash -n`; прогон — ДМ15/ДМ17) |
+| Общая фикстура CSR для агента (ДМ11) | `docs/protocol/fixtures/csr-p256.pem` (ключ не сохранялся) |
+
+**Тесты:** `CertificatesAndBrokerRolesTest` (CSR → сертификат и mTLS, без CSR и при выключенном mTLS — без сертификата, неверный CSR откатывает провижининг, продление раз в час и замена, отзыв при выводе, `dynsec-sync` с отказами), `BouncyCastleCertificateAuthorityTest` (цепочка, подпись CA, `CN`, EKU, срок, 128 бит; фикстура агента; ключ SEC1 от `openssl`; таблица отказов: пусто, мусор, сертификат вместо CSR, RSA, P-384, битая подпись), `RestaurantBroadcastTest` (Testcontainers: устройство ресторана A получает broadcast A, B — нет; публикация устройства в broadcast — 0x87; идемпотентность ролей; после снятия роли и отключения — отказ), `MtlsRoutesTest`, конфиг mTLS и `dynsec-sync` в `CliAndConfigTest`, `device_certificates` в Testcontainers.
+
+**Отклонения:** роль ресторана создаётся при провижининге и `dynsec-sync`, а не при создании ресторана (реш. 650); `test-security.sh` и `test-make-ca.sh` на стенде не прогонялись внутри вехи (реш. 646, `test-make-ca.sh` прогнан локально — зелёный).
 
 ## ДМ2. Роли, доступ, аудит, опасные и групповые команды
 

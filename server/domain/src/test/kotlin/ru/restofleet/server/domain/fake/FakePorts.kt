@@ -1,5 +1,8 @@
 package ru.restofleet.server.domain.fake
 
+import ru.restofleet.server.domain.restaurant.RestaurantId
+import ru.restofleet.server.domain.provisioning.IssuedCertificate
+import ru.restofleet.server.domain.provisioning.CertificateAuthority
 import ru.restofleet.server.domain.command.GroupCommand
 
 import ru.restofleet.server.domain.auth.AccessToken
@@ -81,8 +84,34 @@ class FakeBrokerAccounts : BrokerAccounts {
     val deleted = mutableListOf<DeviceId>()
     val failing = mutableSetOf<String>()
 
-    override suspend fun createDevice(id: DeviceId, password: String): Outcome<Unit, ServerError.BrokerUnavailable> =
-        attempt("create_client") { created[id] = password }
+    val restaurantRoles = mutableSetOf<RestaurantId>()
+    val clientRestaurants = mutableMapOf<DeviceId, RestaurantId>()
+
+    override suspend fun createDevice(
+        id: DeviceId,
+        password: String,
+        restaurantId: RestaurantId,
+    ): Outcome<Unit, ServerError.BrokerUnavailable> = attempt("create_client") {
+        check(restaurantId in restaurantRoles) { "role rest-${restaurantId.value} does not exist" }
+        created[id] = password
+        clientRestaurants[id] = restaurantId
+    }
+
+    override suspend fun ensureRestaurantRole(
+        restaurantId: RestaurantId,
+    ): Outcome<Unit, ServerError.BrokerUnavailable> = attempt("create_role") { restaurantRoles += restaurantId }
+
+    override suspend fun addRestaurantRole(
+        id: DeviceId,
+        restaurantId: RestaurantId,
+    ): Outcome<Unit, ServerError.BrokerUnavailable> =
+        attempt("add_client_role") { clientRestaurants[id] = restaurantId }
+
+    override suspend fun removeRestaurantRole(
+        id: DeviceId,
+        restaurantId: RestaurantId,
+    ): Outcome<Unit, ServerError.BrokerUnavailable> =
+        attempt("remove_client_role") { clientRestaurants.remove(id, restaurantId) }
 
     override suspend fun disableDevice(id: DeviceId): Outcome<Unit, ServerError.BrokerUnavailable> =
         attempt("disable_client") { disabled += id }
@@ -133,4 +162,20 @@ class FakeAccessTokens : AccessTokenIssuer {
     var issued = 0
 
     override fun issue(user: User): AccessToken = AccessToken("jwt-${user.id}-${++issued}", 900_000L)
+}
+
+/** CA устройств: CSR `bad` — отказ; иначе сертификат с серийным номером по порядку и сроком 90 сут. */
+class FakeCertificateAuthority : CertificateAuthority {
+    private var serial = 0
+
+    override fun issue(deviceId: DeviceId, csrPem: String, now: Long): Outcome<IssuedCertificate, ServerError> =
+        if (csrPem == "bad") {
+            Outcome.Failure(ServerError.Validation("csr", "invalid"))
+        } else {
+            Outcome.Success(IssuedCertificate("s-${++serial}", deviceId, "PEM(${deviceId.value})", now, now + DAYS_90))
+        }
+
+    private companion object {
+        const val DAYS_90 = 90L * 24 * 60 * 60 * 1000
+    }
 }

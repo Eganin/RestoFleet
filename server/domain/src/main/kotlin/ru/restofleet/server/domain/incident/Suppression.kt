@@ -27,6 +27,8 @@ object Suppression {
             IncidentKind.RESTAURANT_NETWORK -> alert.rule == RuleId.R01 || alert.rule == RuleId.R05
             IncidentKind.BACKEND_GLOBAL, IncidentKind.BACKEND_LOCAL ->
                 alert.rule == RuleId.R05 && alert.subject.target == params.primaryTarget
+            // Деградация (R-10) тревог не подавляет: устройства работают, медленно отвечает бэкенд
+            IncidentKind.DEGRADATION -> false
         }
     }
 }

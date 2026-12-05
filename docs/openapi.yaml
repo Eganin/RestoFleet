@@ -6,8 +6,8 @@ info:
     REST API бэкенда RestoFleet (этапы «курсовая», «практика» и «диплом», ТЗ 8.2). Рукописная спецификация (реш. 212): тест
     `OpenApiSpecTest` сверяет, что каждый маршрут Ktor описан здесь, а `docs/openapi.yaml` — копия этого файла.
     Контракт консоли зафиксирован в ПМ1 практики (реш. 408): DTO — `shared:protocol`, пакет `rest.console`,
-    `ConsoleContractTest` сверяет схемы с ними. Операции с `x-planned: true` ещё не реализованы — пометку снимает
-    задача, которая добавляет маршрут. Контракт диплома — ДМ1 (реш. 611): роли и права (`GET /me`), аудит,
+    `ConsoleContractTest` сверяет схемы с ними. Пометка `x-planned: true` означала ещё не реализованную операцию; с ДМ5
+    диплома пометок нет — все операции реализованы. Контракт диплома — ДМ1 (реш. 611): роли и права (`GET /me`), аудит,
     подтверждение опасных команд (`428` + `X-RF-Confirm`), групповые команды, профили параметров, правила,
     доступность и отчёты, сертификаты устройств для mTLS.
 
@@ -704,7 +704,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
 
   # ---------------------------------------------------------------------------------------------------------------
-  # Этап Д (ДМ1, реш. 611): контракт; `x-planned: true` снимает веха, которая добавляет маршрут (ДМ2–ДМ5).
+  # Этап Д (ДМ1, реш. 611): контракт; пометки `x-planned: true` сняты вехами ДМ2–ДМ5 (с ДМ5 их нет).
   # Общие коды Д: 401 — нет токена; 403 — роли не хватает права; 404 — нет объекта или он в чужом ресторане
   # наблюдателя (реш. 612, существование не раскрывается); 409 — конфликт версии или уникальности; 412/428 —
   # подтверждение опасной команды (реш. 613); 422 — документ профиля или параметры правила не прошли проверку.
@@ -795,7 +795,6 @@ paths:
     get:
       tags: [profiles]
       summary: Все слои профилей параметров (FR-BE-22, реш. 618)
-      x-planned: true
       parameters:
         - { name: scope, in: query, schema: { $ref: "#/components/schemas/ProfileScope" } }
       responses:
@@ -819,7 +818,6 @@ paths:
     get:
       tags: [profiles]
       summary: Слой профиля (нет слоя — 404)
-      x-planned: true
       responses:
         "200":
           description: Слой
@@ -832,7 +830,6 @@ paths:
     put:
       tags: [profiles]
       summary: Записать слой (пересчёт desired затронутых устройств; глобальный — только admin)
-      x-planned: true
       requestBody:
         required: true
         content:
@@ -857,7 +854,6 @@ paths:
     get:
       tags: [profiles]
       summary: «Применено X из Y» по области слоя
-      x-planned: true
       responses:
         "200":
           description: Отчёт применения
@@ -873,7 +869,6 @@ paths:
     get:
       tags: [profiles]
       summary: Итоговый desired устройства и вклад слоёв
-      x-planned: true
       responses:
         "200":
           description: Итоговый desired
@@ -887,7 +882,6 @@ paths:
     get:
       tags: [rules]
       summary: Каталог правил R-01…R-12 и их параметры (FR-BE-32, реш. 619)
-      x-planned: true
       responses:
         "200":
           description: Спецификации
@@ -906,7 +900,6 @@ paths:
     get:
       tags: [rules]
       summary: Переопределения правил по областям
-      x-planned: true
       parameters:
         - { name: ruleId, in: query, schema: { type: string, example: R-04 } }
       responses:
@@ -926,7 +919,6 @@ paths:
     post:
       tags: [rules]
       summary: Новое переопределение (только admin)
-      x-planned: true
       requestBody:
         required: true
         content:
@@ -951,7 +943,6 @@ paths:
     put:
       tags: [rules]
       summary: Изменить переопределение (только admin; `expectedVersion` обязателен)
-      x-planned: true
       requestBody:
         required: true
         content:
@@ -972,7 +963,6 @@ paths:
     delete:
       tags: [rules]
       summary: Удалить переопределение (действует нижний уровень)
-      x-planned: true
       responses:
         "204": { description: Удалено }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -982,7 +972,13 @@ paths:
     get:
       tags: [reports]
       summary: Доступность ресторанов по цели проверки, корзины времени и инциденты (FR-BE-38, CN-11)
-      x-planned: true
+      description: |
+        Окно по умолчанию — последние 24 ч, не длиннее 366 сут (`from:range_too_long`), `from < to`
+        (`to:before_from`). Корзины выровнены по UTC: 5 мин — сырые пробы и точный p95 (окно ≤ 24 ч в пределах
+        хранения сырых 30 сут), 1 ч — `probe_1h` (≤ 30 сут), 1 сут — суммы `probe_1h`; p95 агрегатов — по гистограмме
+        (точность ± корзина, реш. 621, 657). `upRatio` — доля успешных проб; пустая корзина — `null`, а не 0.
+        `bucket` может быть только крупнее выбранного (`bucket:too_fine`, `bucket:unsupported`). Наблюдатель видит
+        свои рестораны; чужой или неизвестный `restaurant` — 404.
       parameters:
         - { name: target, in: query, required: true, schema: { type: string, example: api } }
         - $ref: "#/components/parameters/From"
@@ -1005,7 +1001,11 @@ paths:
     get:
       tags: [reports]
       summary: Отчёт «Доступность ресторанов» (FR-BE-55)
-      x-planned: true
+      description: |
+        Доля времени online активных устройств (по `device_sessions`) и доля успешных проб `api` (`probe_1h`).
+        Окно по умолчанию — последние 7 сут (≤ 366 сут). CSV (`format=csv`): `text/csv; charset=UTF-8`, BOM,
+        разделитель `;`, десятичная запятая, CRLF, защита от формул (`'` перед `= + - @ \t \r`), время — ISO 8601 в зоне
+        ресторана, `Content-Disposition: attachment; filename="<отчёт>-<from>-<to>.csv"` (UTC, `yyyyMMdd'T'HHmm'Z'`).
       parameters:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
@@ -1026,7 +1026,12 @@ paths:
     get:
       tags: [reports]
       summary: Отчёт «Проблемные устройства» (FR-BE-55)
-      x-planned: true
+      description: |
+        Топ-20 активных устройств по числу тревог, открытых в окне, затем по минутам offline; без тревог
+        и offline — не входят.
+        Окно по умолчанию — последние 7 сут (≤ 366 сут). CSV (`format=csv`): `text/csv; charset=UTF-8`, BOM,
+        разделитель `;`, десятичная запятая, CRLF, защита от формул (`'` перед `= + - @ \t \r`), время — ISO 8601 в зоне
+        ресторана, `Content-Disposition: attachment; filename="<отчёт>-<from>-<to>.csv"` (UTC, `yyyyMMdd'T'HHmm'Z'`).
       parameters:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
@@ -1047,7 +1052,12 @@ paths:
     get:
       tags: [reports]
       summary: Отчёт «Бэкенд» по ресторанам (FR-BE-55)
-      x-planned: true
+      description: |
+        Доля успешных проб `api`, p95 по гистограмме `probe_1h` и число инцидентов любых целей, пересекающих
+        окно, по видам.
+        Окно по умолчанию — последние 7 сут (≤ 366 сут). CSV (`format=csv`): `text/csv; charset=UTF-8`, BOM,
+        разделитель `;`, десятичная запятая, CRLF, защита от формул (`'` перед `= + - @ \t \r`), время — ISO 8601 в зоне
+        ресторана, `Content-Disposition: attachment; filename="<отчёт>-<from>-<to>.csv"` (UTC, `yyyyMMdd'T'HHmm'Z'`).
       parameters:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
@@ -1068,7 +1078,6 @@ paths:
     post:
       tags: [provisioning]
       summary: Продление сертификата устройства для mTLS (Basic устройства, не чаще раза в час; реш. 616)
-      x-planned: true
       security:
         - deviceBasic: []
       requestBody:
@@ -1084,6 +1093,7 @@ paths:
               schema: { $ref: "#/components/schemas/Certificate" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { description: "renew_too_soon — не чаще раза в час; mtls_disabled — mTLS выключен", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "410": { $ref: "#/components/responses/Gone" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
 
@@ -1269,6 +1279,8 @@ components:
         createdAt: { type: integer, format: int64 }
         updatedAt: { type: integer, format: int64 }
         workHours: { $ref: "#/components/schemas/WorkHours" }
+        devicesTotal: { type: integer, description: "Активные устройства ресторана (Д)" }
+        devicesOnline: { type: integer, description: "Из них онлайн (Д)" }
     RestaurantRef:
       type: object
       required: [id, code, name]
@@ -1295,6 +1307,7 @@ components:
         address: { type: string }
         timezone: { type: string }
         workHours: { $ref: "#/components/schemas/WorkHours" }
+        clearWorkHours: { type: boolean, description: "true — сбросить рабочие часы (открыт всегда); вместе с workHours — 400" }
     DeviceRole:
       type: string
       enum: [kitchen, hall, assembly]
@@ -1627,14 +1640,15 @@ components:
       required: [v, type, data]
       description: |
         Фрейм WebSocket. Сервер: `ts` обязателен; `data` по типу — `hello` WsHello, `device_status` WsDeviceStatus,
-        `telemetry` WsTelemetry, `alert` Alert, `incident` Incident, `summary_changed` Summary, `resync` WsResync.
+        `telemetry` WsTelemetry, `alert` Alert, `incident` Incident, `summary_changed` Summary, `resync` WsResync,
+        `shadow_changed` WsShadowChanged (Д).
         Клиент: без `ts`; `subscribe_device` и `unsubscribe_device` — WsDeviceRef. Неизвестный `type` или `v` ≠ 1
         получатель пропускает.
       properties:
         v: { type: integer, enum: [1] }
         type:
           type: string
-          enum: [hello, device_status, telemetry, alert, incident, summary_changed, resync, subscribe_device, unsubscribe_device]
+          enum: [hello, device_status, telemetry, alert, incident, summary_changed, resync, shadow_changed, subscribe_device, unsubscribe_device]
         ts: { type: integer, format: int64 }
         data: { type: object, additionalProperties: true }
     WsHello:
@@ -1950,3 +1964,10 @@ components:
       properties:
         certificate: { type: string, description: "PEM-цепочка: сертификат устройства + device-ca" }
         notAfter: { type: integer, format: int64 }
+    WsShadowChanged:
+      type: object
+      required: [deviceId, restaurantId, version]
+      properties:
+        deviceId: { type: string }
+        restaurantId: { type: string }
+        version: { type: integer, format: int64 }

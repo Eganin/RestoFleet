@@ -19,6 +19,9 @@ sealed interface DeviceSignal {
     data class ProbeState(val target: String, val down: Boolean, val error: String?, val failures: Int) :
         DeviceSignal
 
+    /** `package_changed` (R-11): [removed] — пакет удалён, иначе установлен или обновлён до [versionCode]. */
+    data class PackageChanged(val pkg: String, val removed: Boolean, val versionCode: Long?) : DeviceSignal
+
     companion object {
         const val BATTERY_LOW = "battery_low"
         const val TEMP_HIGH = "temp_high"
