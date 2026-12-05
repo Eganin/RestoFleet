@@ -41,9 +41,12 @@ api() {
   curl "${args[@]}" "$BASE$path" || echo 000
 }
 
-# mqtt <аргументы mosquitto_sub/pub…> — одноразовый клиент в сети compose; файлы — из /t (только чтение)
+# mqtt <аргументы mosquitto_sub/pub…> — одноразовый клиент в сети compose; файлы — из /t (только чтение). Последняя
+# строка вывода — `rc=<код выхода>`: по нему и тексту проверки различают успех и вид отказа (реш. 762)
 mqtt() {
-  docker compose run --rm --no-deps -T -v "$tmp:/t:ro" --entrypoint "$1" mosquitto "${@:2}" 2>&1 || true
+  local rc=0
+  docker compose run --rm --no-deps -T -v "$tmp:/t:ro" --entrypoint "$1" mosquitto "${@:2}" 2>&1 || rc=$?
+  echo "rc=$rc"
 }
 # Подключение к mTLS-листенеру: успешный CONNACK → таймаут ожидания сообщения (-W), отказ → текст ошибки
 connect_mtls() { # connect_mtls <cert> <key> [файл опций с логином]
@@ -52,7 +55,14 @@ connect_mtls() { # connect_mtls <cert> <key> [файл опций с логин�
   mqtt mosquitto_sub -h mosquitto -p 8884 -V mqttv5 --cafile /t/ca.crt --cert "/t/$1" --key "/t/$2" \
     -i "$device_id" ${opts[@]+"${opts[@]}"} -t "rf/v1/dev/$device_id/cmd/req" -C 1 -W 3
 }
-refused() { grep -qiE 'not authori[sz]ed|refused|handshake|certificate|unknown ca|error|protocol' <<<"$1"; }
+# Строгие исходы (реш. 762): успех — CONNACK 0 и таймаут ожидания сообщения (код 27); отказ по паролю — CONNACK
+# «Not authorized» (код 135); отказ TLS — обрыв рукопожатия (код 7) и причина OpenSSL в логе брокера после [since]
+accepted() { grep -qx 'rc=27' <<<"$1" && grep -q 'Timed out' <<<"$1"; }
+auth_refused() { grep -qx 'rc=135' <<<"$1" && grep -qiE 'not authori[sz]ed' <<<"$1"; }
+tls_refused() { # tls_refused <вывод> <since> <причина OpenSSL>
+  grep -qx 'rc=7' <<<"$1" && docker compose logs --no-color --since "$2" mosquitto 2>/dev/null | grep -qF "$3"
+}
+now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 [ -s out/admin-password ] || fail "нет deploy/out/admin-password (./prepare-stand.sh)"
 [ -s certs/out/device-ca/device-ca.crt ] || fail "нет CA устройств (./prepare-stand.sh, ДМ3)"
@@ -98,14 +108,16 @@ chmod 644 "$tmp/device.crt" "$tmp/device.key" "$tmp/login.opts"
 
 # --- 3. mTLS: сертификат + пароль — вход; иначе отказ ---
 out="$(connect_mtls device.crt device.key login.opts)"
-refused "$out" && fail "сертификат + пароль не пустили: $(head -c 200 <<<"$out")"
+accepted "$out" || fail "сертификат + пароль не пустили: $(tail -c 200 <<<"$out")"
 pass "8884: сертификат + пароль DynSec → CONNACK 0"
 out="$(connect_mtls device.crt device.key)"
-refused "$out" || fail "8884 пустил сертификат без пароля (use_identity_as_username?)"
+auth_refused "$out" || fail "8884: сертификат без пароля — не отказ CONNACK: $(tail -c 200 <<<"$out")"
 pass "8884: сертификат без пароля → отказ (реш. 630)"
+since="$(now_utc)"
 out="$(mqtt mosquitto_sub -h mosquitto -p 8884 -V mqttv5 --cafile /t/ca.crt -i "$device_id" -o /t/login.opts \
   -t "rf/v1/dev/$device_id/cmd/req" -C 1 -W 3)"
-refused "$out" || fail "8884 пустил без сертификата"
+tls_refused "$out" "$since" "peer did not return a certificate" \
+  || fail "8884 без сертификата — не отказ TLS: $(tail -c 200 <<<"$out")"
 pass "8884: пароль без сертификата → отказ TLS"
 openssl ecparam -name prime256v1 -genkey -noout -out "$tmp/rogue-ca.key" 2>/dev/null
 openssl req -x509 -new -key "$tmp/rogue-ca.key" -subj "/CN=Rogue CA" -days 1 -out "$tmp/rogue-ca.crt" 2>/dev/null
@@ -114,8 +126,10 @@ printf 'extendedKeyUsage=clientAuth\n' >"$tmp/rogue.ext"
 openssl x509 -req -in "$tmp/rogue.csr" -CA "$tmp/rogue-ca.crt" -CAkey "$tmp/rogue-ca.key" -CAcreateserial -days 1 \
   -extfile "$tmp/rogue.ext" -out "$tmp/rogue.crt" 2>/dev/null
 chmod 644 "$tmp/rogue.crt"
+since="$(now_utc)"
 out="$(connect_mtls rogue.crt device.key login.opts)"
-refused "$out" || fail "8884 пустил сертификат чужого CA"
+tls_refused "$out" "$since" "certificate verify failed" \
+  || fail "8884: сертификат чужого CA — не отказ TLS: $(tail -c 200 <<<"$out")"
 pass "8884: сертификат чужого CA → отказ TLS"
 
 # --- 4. ACL: чужой топик и broadcast ресторана — 0x87 ---
@@ -129,10 +143,10 @@ pass "публикация в чужой топик и в broadcast рестор
 # --- 5. вывод из эксплуатации: ни сертификат, ни пароль больше не пускают ---
 [ "$(api DELETE "/api/v1/devices/$device_id" "" auth)" = 200 ] || fail "DELETE device"
 out="$(connect_mtls device.crt device.key login.opts)"
-refused "$out" || fail "выведенное устройство вошло по сертификату"
+auth_refused "$out" || fail "выведенное устройство на 8884 — не отказ CONNACK: $(tail -c 200 <<<"$out")"
 out="$(mqtt mosquitto_sub -h mosquitto -p 8883 -V mqttv5 --cafile /t/ca.crt -i "$device_id" -o /t/login.opts \
   -t "rf/v1/dev/$device_id/cmd/req" -C 1 -W 3)"
-refused "$out" || fail "выведенное устройство вошло по паролю на 8883"
+auth_refused "$out" || fail "выведенное устройство на 8883 — не отказ CONNACK: $(tail -c 200 <<<"$out")"
 pass "выведенное устройство: 8884 и 8883 → отказ (disableClient)"
 
 # --- 6. утечки: ни одного секрета в логах бэкенда и в выводе (только число) ---

@@ -14,6 +14,7 @@ import ru.restofleet.server.app.config.SecretFiles
 import ru.restofleet.server.app.di.databaseModules
 import ru.restofleet.server.app.seed.SeedFiles
 import ru.restofleet.server.domain.access.Role
+import ru.restofleet.server.domain.auth.usecase.DisableUser
 import ru.restofleet.server.domain.auth.usecase.UpsertUser
 import ru.restofleet.server.domain.common.ServerError
 import ru.restofleet.server.app.seed.Seeder
@@ -26,9 +27,12 @@ import kotlin.system.exitProcess
 
 private val log = KotlinLogging.logger("ru.restofleet.server.app.Main")
 
+/**
+ * Процесс всегда завершается явно (ДМ18, реш. 765): у одноразовых команд (`dynsec-sync`) потоки клиента MQTT (Netty)
+ * не демоны — без `exitProcess` контейнер висел после успешной сверки.
+ */
 fun main(args: Array<String>) {
-    val code = run(args.toList(), System.getenv())
-    if (code != 0) exitProcess(code)
+    exitProcess(run(args.toList(), System.getenv()))
 }
 
 /** Точка входа без `exitProcess` (тестируется): код возврата процесса. */
@@ -49,6 +53,7 @@ fun run(args: List<String>, env: Map<String, String>): Int {
         Command.Migrate -> migrate(config)
         is Command.Seed -> seed(config, command)
         is Command.User -> user(config, command)
+        is Command.DisableUser -> disableUser(config, command.login)
         Command.DynsecSync -> dynsecSync(config)
     }
 }
@@ -89,6 +94,20 @@ fun user(config: AppConfig, command: Command.User): Int = withDatabase(config) {
         }
         is Outcome.Failure -> {
             log.error { "user: ${result.error.code} ${(result.error as? ServerError.Validation)?.field.orEmpty()}" }
+            EXIT_SEED_FAILED
+        }
+    }
+}
+
+/** `user-disable` (RV-2, реш. 767): блокировка, отзыв сессий, аудит. */
+fun disableUser(config: AppConfig, login: String): Int = withDatabase(config) { koin ->
+    when (val result = runBlocking { koin.get<DisableUser>()(login) }) {
+        is Outcome.Success -> {
+            log.info { "user-disable: $login disabled" }
+            0
+        }
+        is Outcome.Failure -> {
+            log.error { "user-disable: ${result.error.code}" }
             EXIT_SEED_FAILED
         }
     }
