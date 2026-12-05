@@ -33,6 +33,24 @@ internal class DisconnectPolicy(private val random: Random = Random.Default) {
         )
     }
 
+    /** Что делать при установленном соединении (слушатель `connected` HiveMQ). */
+    enum class Connected {
+        /** Первое подключение — его объявляет сама сессия. */
+        NONE,
+
+        /** Автопереподключение живой ссылки — сообщить сессии (`online` с новым `connId`). */
+        NOTIFY,
+
+        /** Ссылка уже закрыта: переподключение-«сирота» отключить (V-7, реш. 797). */
+        DROP,
+    }
+
+    fun onConnected(closing: Boolean, connectedOnce: Boolean): Connected = when {
+        closing -> Connected.DROP
+        connectedOnce -> Connected.NOTIFY
+        else -> Connected.NONE
+    }
+
     private fun takeoverDelayMs(): Long = TAKEOVER_DELAY_MS + random.nextLong(TAKEOVER_JITTER_MS + 1)
 
     private companion object {

@@ -3,6 +3,7 @@ package ru.restofleet.agent.data.mqtt
 import com.hivemq.client.mqtt.MqttClientSslConfig
 import com.hivemq.client.mqtt.MqttGlobalPublishFilter
 import com.hivemq.client.mqtt.datatypes.MqttQos
+import com.hivemq.client.mqtt.lifecycle.MqttClientConnectedContext
 import com.hivemq.client.mqtt.lifecycle.MqttClientDisconnectedContext
 import com.hivemq.client.mqtt.mqtt5.Mqtt5AsyncClient
 import com.hivemq.client.mqtt.mqtt5.Mqtt5Client
@@ -71,7 +72,7 @@ internal class HiveMqLink(
         .initialDelay(RECONNECT_INITIAL_S, TimeUnit.SECONDS)
         .maxDelay(RECONNECT_MAX_S, TimeUnit.SECONDS)
         .applyAutomaticReconnect()
-        .addConnectedListener { if (connectedOnce) _events.trySend(LinkEvent.Connected(current.connId)) }
+        .addConnectedListener(::onConnected)
         .addDisconnectedListener(::onDisconnected)
         .buildAsync()
 
@@ -171,6 +172,19 @@ internal class HiveMqLink(
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // Соединение, получившее сообщение, уже закрыто: брокер передоставит его (сессия постоянная)
             log("ack skipped: ${e::class.java.simpleName}")
+        }
+    }
+
+    /**
+     * Переподключение, завершившееся после [close] (клиент был в `CONNECTING_RECONNECT`), отключается: иначе оно живёт
+     * без сессии агента, захватывает сессию брокера у новой ссылки и будет «онлайн» с will, чьё `online` сервер не
+     * видел (V-7, реш. 797).
+     */
+    private fun onConnected(@Suppress("UNUSED_PARAMETER") context: MqttClientConnectedContext) {
+        when (policy.onConnected(closing, connectedOnce)) {
+            DisconnectPolicy.Connected.DROP -> client.disconnect()
+            DisconnectPolicy.Connected.NOTIFY -> _events.trySend(LinkEvent.Connected(current.connId))
+            DisconnectPolicy.Connected.NONE -> Unit
         }
     }
 

@@ -37,6 +37,9 @@ interface SessionRepository {
     /** Последняя по времени подключения сессия устройства. */
     suspend fun latest(deviceId: DeviceId): DeviceSession?
 
+    /** Сессия подключения [connId] (открытая или закрытая); `null` — `online` этого подключения не было. */
+    suspend fun find(deviceId: DeviceId, connId: String): DeviceSession?
+
     /** Последняя сессия каждого устройства из [ids]. */
     suspend fun latestFor(ids: Collection<DeviceId>): Map<DeviceId, DeviceSession>
 

@@ -24,8 +24,11 @@ import ru.restofleet.shared.kernel.Clock
 
 /**
  * `status` устройства (FR-BE-12, P3, P4). `online` открывает сессию `connId` (прочие открытые закрываются как
- * `replaced`) и ставит устройство `online`; `offline` (LWT или штатная остановка) закрывает сессию, **только если
- * `connId` совпадает с последней сессией** — запоздалый LWT старого подключения игнорируется. `online` повторно
+ * `replaced`) и ставит устройство `online`; `offline` (LWT или штатная остановка) закрывает сессию, если `connId`
+ * совпадает с последней сессией. Запоздалый LWT **известного** старого подключения (его сессия есть, но не последняя)
+ * игнорируется. LWT подключения, чьё `online` сервер не видел (сессии с таким `connId` нет), — конец текущего
+ * подключения устройства (V-7, реш. 797): брокер отдаёт will только живого соединения, а захват сессии новым
+ * соединением случается раньше его `online`; открытые сессии закрываются, устройство — `offline`. `online` повторно
  * не открывает уже закрытую сессию (передоставка после `offline`).
  *
  * После commit, если устройство не подтвердило текущий `desired`, он публикуется снова (реш. 233): так
@@ -57,11 +60,7 @@ class HandleStatus(
                 } else {
                     online(device, report, effects)
                 }
-                PresenceState.OFFLINE -> if (latest != null && latest.connId != report.connId) {
-                    IngestOutcome.IGNORED_STALE
-                } else {
-                    offline(device, report, hasSession = latest != null, effects)
-                }
+                PresenceState.OFFLINE -> offlineOf(device, report, latest, effects)
             }
         }
         effects.republish?.let { publisher.publishDesired(report.deviceId, it) }
@@ -84,15 +83,30 @@ class HandleStatus(
         return IngestOutcome.APPLIED
     }
 
+    /** Чей это `offline` (реш. 797): последней сессии, известной старой (отбросить) или неизвестного подключения. */
+    private suspend fun offlineOf(
+        device: Device,
+        report: StatusReport,
+        latest: DeviceSession?,
+        effects: StatusEffects,
+    ): IngestOutcome = when {
+        latest == null || latest.connId == report.connId ->
+            offline(device, report, hasSession = latest != null, effects)
+        sessions.find(report.deviceId, report.connId) != null -> IngestOutcome.IGNORED_STALE
+        else -> offline(device, report, hasSession = false, effects, closeOpen = true)
+    }
+
     private suspend fun offline(
         device: Device,
         report: StatusReport,
         hasSession: Boolean,
         effects: StatusEffects,
+        closeOpen: Boolean = false,
     ): IngestOutcome {
         val now = clock.nowMillis()
         val reason = report.reason ?: UNKNOWN
         if (hasSession) sessions.close(report.deviceId, report.connId, now, reason)
+        if (closeOpen) sessions.closeOpen(report.deviceId, now, reason)
         devices.markOffline(report.deviceId, now)
         effects.status = RealtimeEvent.DeviceStatusChanged(
             report.deviceId, device.restaurantId, DeviceStatus.OFFLINE, device.lastSeenAt, reason,

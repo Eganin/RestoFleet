@@ -3,10 +3,20 @@ package ru.restofleet.agent.data.mqtt
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import ru.restofleet.agent.data.mqtt.DisconnectPolicy.Action
+import ru.restofleet.agent.data.mqtt.DisconnectPolicy.Connected
 import kotlin.random.Random
 
 class DisconnectPolicyTest {
     private val policy = DisconnectPolicy(Random(seed = 7))
+
+    @Test
+    fun reconnectThatCompletesAfterOwnCloseIsDroppedAsAnOrphan() {
+        // V-7 ДМ17 (реш. 797): автопереподключение HiveMQ, завершившееся после close(), не должно жить «сиротой» —
+        // оно захватывает сессию нового соединения, а его online никто не публикует
+        assertThat(policy.onConnected(closing = true, connectedOnce = true)).isEqualTo(Connected.DROP)
+        assertThat(policy.onConnected(closing = false, connectedOnce = true)).isEqualTo(Connected.NOTIFY)
+        assertThat(policy.onConnected(closing = false, connectedOnce = false)).isEqualTo(Connected.NONE)
+    }
 
     @Test
     fun ownCloseStopsSilently() {
