@@ -32,6 +32,12 @@ docs/practice/*.local.yaml
 docs/practice/*.docx
 docs/practice/*.pdf
 tools/practice/__pycache__/
+# Diploma thesis: docx/pptx are built by tools/diploma/*.py, PDF is exported from Word by hand, title with personal data stays local (decisions 605, 606, 627)
+docs/diploma/*.local.yaml
+docs/diploma/*.docx
+docs/diploma/*.pdf
+docs/diploma/*.pptx
+tools/diploma/__pycache__/
 # VPS profile (stream C, DM13): env and secrets stay local
 deploy/vps/.env
 deploy/vps/out/
