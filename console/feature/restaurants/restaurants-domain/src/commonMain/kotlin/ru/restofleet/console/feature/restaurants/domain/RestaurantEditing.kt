@@ -100,6 +100,7 @@ class UpdateRestaurant(private val repository: RestaurantsRepository, private va
             address = clean.address.takeIf { it != original.address },
             timezone = clean.timezone.takeIf { it != original.timezone },
             workHours = clean.workHours.takeIf { it != original.workHours },
+            clearWorkHours = clean.workHours == null && original.workHours != null,
         )
         return if (patch.isEmpty) SaveResult.Saved(original) else repository.update(original.id, patch).toSaveResult(creating = false)
     }

@@ -82,8 +82,9 @@ class AvailabilityDomainTest {
         assertThat(AvailabilityPeriod.entries.map { it.title }).containsExactly("24 ч", "7 сут", "30 сут").inOrder()
         AvailabilityPeriod.entries.forEach {
             val columns = it.spanMs / (it.bucketSec * 1_000L)
-            assertThat(columns).isAtLeast(24L)
-            assertThat(columns).isAtMost(30L)
+            // сервер принимает корзины 5 мин, 1 ч и 1 сут (реш. 657) и не больше 2000 корзин
+            assertThat(it.bucketSec).isIn(listOf(300, 3_600, 86_400))
+            assertThat(columns).isAtMost(2_000L)
         }
         assertThat(AvailabilityTarget.entries.map { it.wire }).containsExactly("api", "kds", "ref", "gateway").inOrder()
         assertThat(AvailabilityMap(AvailabilityTarget.Api, 0, 1, 3_600, emptyList()).bucketMs).isEqualTo(3_600_000L)
@@ -102,7 +103,7 @@ class AvailabilityDomainTest {
 
         LoadAvailability(repo, Clock { 1_000_000_000L })(AvailabilityTarget.Kds, AvailabilityPeriod.Week, "r1")
 
-        assertThat(asked).containsExactly(AvailabilityTarget.Kds, 1_000_000_000L - 7 * 86_400_000L, 1_000_000_000L, 21_600, "r1").inOrder()
+        assertThat(asked).containsExactly(AvailabilityTarget.Kds, 1_000_000_000L - 7 * 86_400_000L, 1_000_000_000L, 3_600, "r1").inOrder()
         val failing = object : AvailabilityRepository {
             override suspend fun load(target: AvailabilityTarget, from: Long, to: Long, bucketSec: Int, restaurantId: String?):
                 Outcome<AvailabilityMap, ConsoleError> = Outcome.Failure(ConsoleError.Network)

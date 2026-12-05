@@ -13,6 +13,17 @@ application {
     mainClass.set("ru.restofleet.console.desktop.MainKt")
 }
 
+/**
+ * Свойства запуска из `-P` (реш. 685): `./gradlew :console:app-desktop:run -Prf.server=https://… -Prf.standCa=/путь/ca.pem
+ * [-Prf.devTools=true]` — передаются приложению как `-D`. Пароль так не передаётся: только файл (`RF_CONSOLE_PASSWORD_FILE`).
+ */
+tasks.named<JavaExec>("run") {
+    listOf("rf.server", "rf.standCa", "rf.devTools").forEach { key ->
+        providers.gradleProperty(key).orNull?.let { systemProperty(key, it) }
+    }
+    standardInput = System.`in`
+}
+
 /** Нативные библиотеки Compose Desktop только для ОС сборки (остальные артефакты резолвятся, но не качаются зря). */
 val composeDesktopRuntime = run {
     val os = System.getProperty("os.name").lowercase()

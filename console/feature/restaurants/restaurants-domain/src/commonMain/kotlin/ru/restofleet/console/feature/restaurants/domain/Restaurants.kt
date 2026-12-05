@@ -38,8 +38,10 @@ data class RestaurantPatch(
     val address: String? = null,
     val timezone: String? = null,
     val workHours: WorkSchedule? = null,
+    /** Сбросить рабочие часы: ресторан открыт всегда (`clearWorkHours`, реш. 655). */
+    val clearWorkHours: Boolean = false,
 ) {
-    val isEmpty: Boolean get() = name == null && city == null && address == null && timezone == null && workHours == null
+    val isEmpty: Boolean get() = name == null && city == null && address == null && timezone == null && workHours == null && !clearWorkHours
 }
 
 interface RestaurantsRepository {

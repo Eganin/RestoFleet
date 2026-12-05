@@ -107,11 +107,11 @@ class ShadowDataTest {
         repo.changes("d1").test {
             rt.start()
             runCurrent()
-            session.incoming.send(SocketEvent.Text(frame("shadow_changed", """{"deviceId":"other"}""")))
+            session.incoming.send(SocketEvent.Text(frame("shadow_changed", """{"deviceId":"other","restaurantId":"r","version":1}""")))
             session.incoming.send(SocketEvent.Text(frame("shadow_changed", """{"x":1}""")))
             session.incoming.send(SocketEvent.Text(frame("device_status", """{"deviceId":"d1","status":"online","lastSeenAt":1}""")))
             expectNoEvents()
-            session.incoming.send(SocketEvent.Text(frame("shadow_changed", """{"deviceId":"d1"}""")))
+            session.incoming.send(SocketEvent.Text(frame("shadow_changed", """{"deviceId":"d1","restaurantId":"r","version":2}""")))
             assertThat(awaitItem()).isEqualTo(Unit)
         }
     }

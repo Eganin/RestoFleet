@@ -12,17 +12,16 @@ enum class AvailabilityTarget(val wire: String, val title: String) {
     Gateway("gateway", "шлюз"),
 }
 
-/** Период и размер корзины тепловой карты: чтобы по горизонтали было 24–30 ячеек. */
+/** Период и корзина тепловой карты; сервер принимает корзины 5 мин, 1 ч и 1 сут (реш. 657): неделя — по часам. */
 enum class AvailabilityPeriod(val title: String, val spanMs: Long, val bucketSec: Int) {
     Day("24 ч", DAY_MS, SECONDS_PER_HOUR),
-    Week("7 сут", DAYS_IN_WEEK * DAY_MS, WEEK_BUCKET_HOURS * SECONDS_PER_HOUR),
+    Week("7 сут", DAYS_IN_WEEK * DAY_MS, SECONDS_PER_HOUR),
     Month("30 сут", DAYS_IN_MONTH * DAY_MS, SECONDS_PER_DAY),
 }
 
 private const val DAY_MS = 86_400_000L
 private const val DAYS_IN_WEEK = 7L
 private const val DAYS_IN_MONTH = 30L
-private const val WEEK_BUCKET_HOURS = 6
 private const val SECONDS_PER_HOUR = 3_600
 private const val SECONDS_PER_DAY = 86_400
 

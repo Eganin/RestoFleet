@@ -106,6 +106,22 @@ class RestaurantEditingTest {
     }
 
     @Test
+    fun `switching to always open clears the stored hours, an untouched always-open restaurant sends nothing`() = runTest {
+        val hours = WorkSchedule(mapOf("mon" to listOf(WorkInterval("10:00", "22:00"))))
+        val withHours = base.copy(workHours = hours)
+        val repo = FakeRestaurantsRepository(listOf(withHours))
+
+        UpdateRestaurant(repo, validate)(withHours, RestaurantForm.from(withHours).withAlwaysOpen(true).toDraft())
+
+        assertThat(repo.updated.single().second).isEqualTo(RestaurantPatch(clearWorkHours = true))
+        assertThat(RestaurantPatch(clearWorkHours = true).isEmpty).isFalse()
+
+        val open = FakeRestaurantsRepository(listOf(base))
+        UpdateRestaurant(open, validate)(base, RestaurantForm.from(base).toDraft())
+        assertThat(open.updated).isEmpty()
+    }
+
+    @Test
     fun `update without changes does not call the server`() = runTest {
         val repo = FakeRestaurantsRepository(listOf(base))
 

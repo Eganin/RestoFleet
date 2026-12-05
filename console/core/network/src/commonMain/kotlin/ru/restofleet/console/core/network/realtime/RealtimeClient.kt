@@ -179,7 +179,7 @@ class RealtimeClient(
     @Suppress("SwallowedException")
     private fun decode(text: String): WsServerMessage? = try {
         RfJson.decodeFromString(WsServerMessage.serializer(), text)
-            .takeUnless { it is WsServerMessage.Unknown && it.type !in FORWARDED_UNKNOWN }
+            .takeUnless { it is WsServerMessage.Unknown }
     } catch (e: SerializationException) {
         null
     }
@@ -190,8 +190,5 @@ class RealtimeClient(
         const val EVENT_BUFFER = 64
         const val POLICY_DELAY_MS = 60_000L
         const val HTTP_UNAUTHORIZED = 401
-
-        /** Типы, которых ещё нет в контракте, но которые потребители ждут (`shadow_changed`, остаток V-4): не отбрасываются. */
-        val FORWARDED_UNKNOWN = setOf("shadow_changed")
     }
 }

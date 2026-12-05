@@ -25,10 +25,7 @@ class RestaurantsRepositoryTest {
     private val requests = java.util.Collections.synchronizedList(mutableListOf<String>())
     private val bodies = java.util.Collections.synchronizedList(mutableListOf<String>())
 
-    private fun device(id: String, restaurantId: String, status: String) =
-        """{"id":"$id","restaurantId":"$restaurantId","role":"kitchen","status":"$status","createdAt":1}"""
-
-    private fun repo(devices: (Int) -> String? = { """{"items":[]}""" }): RestaurantsRepositoryImpl =
+    private fun repo(): RestaurantsRepositoryImpl =
         RestaurantsRepositoryImpl(
             RestaurantsApi(
                 MockHttp.client { req ->
@@ -36,8 +33,6 @@ class RestaurantsRepositoryTest {
                     bodies += String(req.body.toByteArray())
                     val path = req.url.encodedPath
                     when {
-                        path.endsWith("/devices") -> devices(req.url.parameters["offset"]!!.toInt())?.let { json(it) }
-                            ?: respond("", HttpStatusCode.InternalServerError)
                         req.method.value == "POST" || req.method.value == "PATCH" || path.count { it == '/' } > 3 -> json(fixture)
                         else -> json("""{"items":[$fixture,$second]}""")
                     }
@@ -48,9 +43,9 @@ class RestaurantsRepositoryTest {
     private fun restaurantId() = Regex(""""id"\s*:\s*"([^"]+)"""").find(fixture)!!.groupValues[1]
 
     @Test
-    fun `maps restaurants, sorts them by name and counts devices online of total`() = runTest {
-        val id = restaurantId()
-        val repo = repo { """{"items":[${device("d1", id, "online")},${device("d2", id, "offline")},${device("d3", id, "online")}]}""" }
+    fun `maps restaurants, sorts them by name and takes device counters from the server`() = runTest {
+        val counted = fixture.replace(Regex(""""name"\s*:"""), """"devicesTotal":3,"devicesOnline":2,"name":""")
+        val repo = RestaurantsRepositoryImpl(RestaurantsApi(MockHttp.client { json("""{"items":[$counted,$second]}""") }))
 
         val list = (repo.list() as Outcome.Success).value
 
@@ -58,33 +53,9 @@ class RestaurantsRepositoryTest {
         val north = list.last()
         assertThat(north.city).isEqualTo("Москва")
         assertThat(north.code).isEqualTo("MSK-01")
-        assertThat(north.timezone).isNotEmpty()
         assertThat(north.devicesOnline).isEqualTo(2)
         assertThat(north.devicesTotal).isEqualTo(3)
-        assertThat(list.first().devicesTotal).isEqualTo(0)
-    }
-
-    @Test
-    fun `devices are read page by page`() = runTest {
-        val full = (1..100).joinToString(",") { device("d$it", "other", "online") }
-        val repo = repo { offset -> if (offset == 0) """{"items":[$full]}""" else """{"items":[${device("x", "other", "offline")}]}""" }
-
-        val list = (repo.list() as Outcome.Success).value
-
-        assertThat(requests.filter { it.contains("/devices") }).hasSize(2)
-        assertThat(list.all { it.devicesTotal == 0 }).isTrue()
-    }
-
-    @Test
-    fun `a failing or endless device list only hides the counters`() = runTest {
-        val failing = repo { null }
-        assertThat((failing.list() as Outcome.Success).value.all { it.devicesTotal == null }).isTrue()
-
-        val full = (1..100).joinToString(",") { device("d$it", "other", "online") }
-        val endless = repo { """{"items":[$full]}""" }
-        val list = (endless.list() as Outcome.Success).value
-        assertThat(list).hasSize(2)
-        assertThat(list.all { it.devicesOnline == null }).isTrue()
+        assertThat(list.first().devicesTotal).isNull()
     }
 
     @Test
@@ -130,6 +101,17 @@ class RestaurantsRepositoryTest {
         assertThat(requests.single()).isEqualTo("PATCH /api/v1/restaurants/r1")
         assertThat(bodies.single()).contains("\"name\":\"Новое\"")
         assertThat(bodies.single()).doesNotContain("code")
+        assertThat(bodies.single()).doesNotContain("clearWorkHours")
+    }
+
+    @Test
+    fun `clearing work hours sends the flag and no hours`() = runTest {
+        val repo = repo()
+
+        repo.update("r1", RestaurantPatch(clearWorkHours = true))
+
+        assertThat(bodies.single()).contains("\"clearWorkHours\":true")
+        assertThat(bodies.single()).doesNotContain("\"workHours\"")
     }
 
     @Test
