@@ -1077,7 +1077,7 @@ paths:
   /api/v1/devices/self/certificate:
     post:
       tags: [provisioning]
-      summary: Продление сертификата устройства для mTLS (Basic устройства, не чаще раза в час; реш. 616)
+      summary: Продление сертификата устройства для mTLS (Basic устройства, не чаще раза в сутки; реш. 616, 769)
       security:
         - deviceBasic: []
       requestBody:
