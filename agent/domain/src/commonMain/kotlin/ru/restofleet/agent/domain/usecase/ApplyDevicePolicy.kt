@@ -18,7 +18,9 @@ import kotlin.coroutines.cancellation.CancellationException
  * Политики устройства из `desired` (AG-52, ДМ10.3); возвращает коды для `reported.errors`.
  * - `timezone` неизвестен — `timezone:unknown` (рабочие часы тогда считаются открытыми, реш. 701);
  * - `allowedApps` задан: Device Owner — allowlist lock task = список плюс пакет включённого киоска (агент добавляет
- *   адаптер); иначе `allowedApps:requires_device_owner`; отказ порта — `allowedApps:<код>`;
+ *   адаптер); пока lock task активен, текущие пакеты списка сохраняются (RV-10, реш. 778: `lock_task <pkg>`
+ *   вне `desired.kiosk` не снимается повтором `desired`), сужение — после выхода; иначе
+ *   `allowedApps:requires_device_owner`; отказ порта — `allowedApps:<код>`;
  * - `kiosk` — по таблице [KioskPolicy]: вход, выход, ошибка; отказ порта — `kiosk:<код>`.
  * Сбой источника возможностей или порта изолируется (канон 78): `device_policy:exception:<Класс>`.
  */
@@ -34,7 +36,9 @@ class ApplyDevicePolicy(
             if (shadow.timezone != null && localTime.now(shadow.timezone) == null) errors += TIMEZONE_UNKNOWN
             val current = caps.current()
             val owner = current.mode == AgentMode.DEVICE_OWNER
-            shadow.allowedApps?.let { allowed -> errors += allowlist(owner, allowed, shadow.kiosk) }
+            shadow.allowedApps?.let { allowed ->
+                errors += allowlist(owner, allowed, shadow.kiosk, current.kioskActive)
+            }
             errors += kiosk(KioskPolicy.decide(shadow.kiosk, owner, current.kioskActive))
         } catch (e: CancellationException) {
             currentCoroutineContext().ensureActive()
@@ -45,9 +49,15 @@ class ApplyDevicePolicy(
         return errors
     }
 
-    private suspend fun allowlist(owner: Boolean, allowed: List<String>, kiosk: KioskSpec?): List<String> {
+    private suspend fun allowlist(
+        owner: Boolean,
+        allowed: List<String>,
+        kiosk: KioskSpec?,
+        lockTaskActive: Boolean,
+    ): List<String> {
         if (!owner) return listOf(ALLOWED_APPS_REQUIRES_DEVICE_OWNER)
-        val packages = (allowed + listOfNotNull(kiosk?.takeIf { it.enabled }?.pkg)).distinct()
+        val kept = if (lockTaskActive) admin.lockTaskPackages() else emptyList()
+        val packages = (allowed + listOfNotNull(kiosk?.takeIf { it.enabled }?.pkg) + kept).distinct()
         return listOfNotNull(admin.setLockTaskPackages(packages).failureCode()?.let { "$ALLOWED_APPS:$it" })
     }
 

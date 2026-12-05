@@ -66,6 +66,8 @@ class CommandPorts(
             return Outcome.Success(Unit)
         }
 
+        override suspend fun lockTaskPackages(): List<String> = emptyList()
+
         override suspend fun grantSelfPermissions(): Map<String, Boolean> {
             hit("grant")
             return grants

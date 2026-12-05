@@ -63,6 +63,30 @@ class ApplyDevicePolicyTest {
     }
 
     @Test
+    fun activeLockTaskKeepsCurrentAllowlistPackagesUntilExit() = runTest {
+        // RV-10 (ДМ18, реш. 778): `lock_task B` вне `desired.kiosk` не снимается повтором `desired` (retained,
+        // перезапуск сервиса); сужение списка — после выхода из lock task. Таблица: lock task × текущий список → итог.
+        data class Row(val lockTask: Boolean, val current: List<String>, val kiosk: KioskSpec?, val expected: String)
+        val waiter = "ru.restofleet.dummy.waiter"
+        val pos = "com.example.pos"
+        listOf(
+            Row(true, listOf("ru.restofleet.agent", waiter, pos), null, "allow:$waiter,ru.restofleet.agent,$pos"),
+            Row(true, listOf(waiter), null, "allow:$waiter"),
+            Row(true, listOf(pos), kiosk, "allow:$waiter,$chrome,$pos"),
+            Row(false, listOf(waiter, pos), null, "allow:$waiter"),
+            Row(false, listOf(pos), kiosk, "allow:$waiter,$chrome"),
+        ).forEach { row ->
+            admin.calls.clear()
+            admin.currentAllowlist = row.current
+            caps = caps.copy(kioskActive = row.lockTask)
+
+            policy(shadow(row.kiosk, allowedApps = listOf(waiter)))
+
+            assertThat(admin.calls.first()).isEqualTo(row.expected)
+        }
+    }
+
+    @Test
     fun kioskInLockTaskIsNotEnteredAgain() = runTest {
         caps = caps.copy(kioskActive = true)
 
