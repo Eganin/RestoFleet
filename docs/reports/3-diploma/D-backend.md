@@ -26,7 +26,7 @@
 
 - 05.12 — ДМ4 4.1: рабочие часы ресторана (domain, `RestaurantRules` + `WorkSchedule.validate`, код неизменяем), `RestaurantRulesTest` по общей фикстуре (32 случая), V7 (`work_hours`, `param_profiles`, `alert_rules`, `device_apps`, `shadows.delta_since`), API `workHours`. Гейт №1 rc=1 (длина строки), №2 rc=0 → коммит.
 
-**Последний зелёный коммит:** `be419ac` (ДМ3). **Текущий шаг:** ДМ4. **Дальше:** ДМ5. **Известные проблемы:** `console/feature/alerts/alerts-data` `AlertsRepositoryTest` «lists load three states in parallel» нестабилен (порядок параллельных запросов; при повторе зелёный) — для B. Тест агента `CommandMapperTest` исключает `unlock_task` до ДМ10 (C снимает, реш. 641).
+**Последний зелёный коммит:** `4e302de` (ДМ5). **Текущий шаг:** поток A завершён (ДМ1–ДМ5). **Дальше:** ДМ15 — слияние B и C оркестратором. **Известные проблемы:** `console/feature/alerts/alerts-data` `AlertsRepositoryTest` «lists load three states in parallel» нестабилен (порядок параллельных запросов; при повторе зелёный) — для B. Тест агента `CommandMapperTest` исключает `unlock_task` до ДМ10 (C снимает, реш. 641).
 
 ## Изменения контракта
 
@@ -38,9 +38,21 @@
 - 05.12 · `UpdateRestaurantRequestDto.clearWorkHours: Boolean?` — `true` сбрасывает рабочие часы (ресторан открыт всегда); вместе с `workHours` — 400 `clearWorkHours:with_work_hours`; фикстура `rest-console-update-restaurant-request-clear-hours.json` · реш. 655 · B (вместо недели `00:00–24:00`).
 - 05.12 · ДМ5: DTO не менялись. В `openapi.yaml` сняты последние `x-planned` (`GET /availability`, `GET /reports/{restaurants,problem-devices,backend}`) и описана семантика: окна по умолчанию (24 ч / 7 сут, ≤ 366 сут), выбор корзины и `bucket:too_fine|unsupported`, `null` у пустой корзины, p95 по гистограмме для корзин ≥ 1 ч, топ-20 «проблемных», формат CSV (BOM, `;`, десятичная запятая, CRLF, `'` перед формулой, ISO 8601 в зоне ресторана, `Content-Disposition`) · реш. 657 · B (ДМ8 «Доступность», ДМ9 «Отчёты»).
 
+## Итог потока A (ДМ1–ДМ5)
+
+**Коммиты:** ДМ1 `6f1d4e9`; ДМ2 `a0cbed8` (доступ), `45edb9d` (аудит), `6ddb065` (подтверждение и групповые команды), `b050828` (handoff); ДМ3 `be419ac`, `a2ec5a7` (handoff); ДМ4 `59ab0d5` (рестораны), `dad706c` (контракт по заявкам B), `10d7f29` (профили), `48075b4` (правила), `bcf719d` (handoff); ДМ5 `4e302de`.
+
+**Метрики на `4e302de`:** гейт `build detekt koverVerifyCi :konsist-tests:test` rc=0; 2 476 тестов, 0 упавших; покрытие проекта 96,54 %, `server:domain` 98,30 %. Миграции V5–V10; в `openapi.yaml` нет `x-planned`.
+
+**Отклонения от плана (Rulings 630–657):** mTLS — вариант 2 «сертификат + пароль DynSec» (630); CA устройств — отдельный корень; порядок слоёв профиля `global ⊕ role ⊕ restaurant ⊕ device` (653); ошибки валидации правил — 400, а не 422; R-12 — от времени последнего изменения `desired` (656); Timescale — V9/V10 вместо V8/V9; `upRatio` — доля успешных проб, сутки — UTC, p95 за ≥ 1 ч — ± корзина (657); изменения контракта после ДМ1 — раздел «Изменения контракта» (`dad706c` — отдельным коммитом, полный гейт прошёл на следующем коммите `10d7f29`).
+
+**Не проверено (реш. 646, проверяется в ДМ15/ДМ17 на стенде):** `deploy/test-backend.sh` (разделы 8a–8c: роли, 428/412, аудит, часы, профиль «X из Y», Timescale 4/2, время `GET /availability` за 30 сут — цель ≤ 1 с при 40 ресторанах и 5 000 устройств, CSV), `deploy/test-security.sh` (TLS-листенер 8884, отказы, 0x87, отзыв), `deploy/certs/test-make-ca.sh` на стенде — проверены только `bash -n` (`test-make-ca.sh` — зелёный локально); доставка broadcast проверена в Testcontainers без TLS (первый листенер, реш. 652).
+
+**Что нужно потокам:** B — подстроиться под «Изменения контракта» (порядок `ProfileScopes.ALL`, `shadow_changed`, счётчики устройств, `clearWorkHours`) и семантику `/availability`, `/reports/*` (реш. 657); C — снять исключение `unlock_task` в `CommandMapperTest` (реш. 641), подключаться к 8884 с сертификатом **и** паролем DynSec (реш. 630), продлевать сертификат через `POST /devices/self/certificate` не чаще раза в час (реш. 651).
+
 ## ДМ5. TimescaleDB, доступность, отчёты
 
-Коммит: `<ДМ5>`.
+Коммит: `4e302de`.
 
 | Что | Где |
 |---|---|
