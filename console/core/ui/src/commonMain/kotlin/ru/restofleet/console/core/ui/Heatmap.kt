@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -83,7 +81,8 @@ fun Heatmap(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        // Без своей вертикальной прокрутки: карту кладут в прокручиваемый экран, высота строк фиксирована (V-1 ДМ17)
+        Row(Modifier.fillMaxWidth()) {
             Column(Modifier.width(LABEL_WIDTH)) {
                 rows.forEach { row ->
                     Box(Modifier.height(ROW_HEIGHT).padding(end = RfSpacing.S), contentAlignment = Alignment.CenterStart) {
