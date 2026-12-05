@@ -50,6 +50,12 @@ interface ParamProfileRepository {
     suspend fun list(scope: ProfileScope? = null): List<ParamProfile>
 
     suspend fun upsert(profile: ParamProfile)
+
+    /**
+     * Запись с проверкой версии атомарно (RV-15, реш. 773): [expectedVersion] 0 — вставка, если слоя ещё нет; иначе —
+     * обновление, только если в БД всё ещё [expectedVersion]. `false` — конфликт (параллельная правка).
+     */
+    suspend fun saveVersioned(profile: ParamProfile, expectedVersion: Long): Boolean
 }
 
 /** Слой, участвовавший в итоговом `desired`, и ключи корня, которые он задал или удалил. */
@@ -69,7 +75,15 @@ class DesiredResolver(
     private val restaurants: RestaurantRepository,
     private val defaults: DesiredDefaults,
 ) {
-    suspend fun resolve(device: Device, includeDevice: Boolean = true): ResolvedDesired {
+    /** Новый кэш слоёв на проход пересчёта (RV-16); [overrides] — несохранённые слои. */
+    fun cache(overrides: Map<ProfileKey, ShadowLayer> = emptyMap(), bulkDevices: Boolean = false) =
+        LayerCache(profiles, restaurants, overrides, bulkDevices)
+
+    suspend fun resolve(
+        device: Device,
+        includeDevice: Boolean = true,
+        cache: LayerCache = cache(),
+    ): ResolvedDesired {
         val keys = listOfNotNull(
             ProfileKey.GLOBAL,
             ProfileKey(ProfileScope.ROLE, device.role.code),
@@ -77,12 +91,12 @@ class DesiredResolver(
             ProfileKey(ProfileScope.DEVICE, device.id.value).takeIf { includeDevice },
         )
         val layers = keys.map { key ->
-            val layer = profiles.find(key)?.layer
+            val layer = cache.layer(key)
                 ?: if (key.scope == ProfileScope.ROLE) ShadowLayer(defaults.forRole(device.role)) else null
             key to layer
         }
         val merged = ShadowMerge.merge(layers.mapNotNull { it.second })
-        val restaurant = restaurants.findById(device.restaurantId)
+        val restaurant = cache.restaurant(device.restaurantId)
         val full = ShadowDocument(merged.fields + restaurant?.workHours.toFields(restaurant?.timezone))
         return ResolvedDesired(
             published = ShadowDocument(full.fields - DesiredKeys.SERVER_ONLY),

@@ -52,7 +52,9 @@ class GetAvailability(
     }
 
     private suspend fun load(target: String, plan: BucketPlan, visible: List<Restaurant>): Availability {
-        val samples = availability.buckets(target, plan).associateBy { it.restaurantId to it.ts }
+        // Только видимые рестораны — уже в SQL (RV-17): наблюдатель не тянет корзины всего флота
+        val samples = availability.buckets(target, plan, visible.map { it.id }.toSet())
+            .associateBy { it.restaurantId to it.ts }
         val range = TimeRange(plan.from, plan.to)
         val overlapping = incidents.list(IncidentFilter(range = range, target = target), PageRequest.of(MAX_INCIDENTS))
             .sortedWith(compareBy<Incident> { it.startedAt }.thenBy { it.id })

@@ -55,6 +55,14 @@ internal class AvailabilityOnPostgresTest : PostgresTest() {
             TargetSample(first.id, H + 5 * MINUTE, 1, 1, p95Ms = 200),
             TargetSample(second.id, H, 2, 0, p95Ms = null),
         )
+        // RV-17 (реш. 774): область — фильтр в SQL
+        val plan = BucketPlan(BucketSize.FIVE_MINUTES, H, H + 15 * MINUTE)
+        assertThat(tx { availability.buckets("api", plan, setOf(second.id)) }.map { it.restaurantId })
+            .containsExactly(second.id)
+        assertThat(tx { availability.buckets("api", plan, emptySet()) }).isEmpty()
+        val hourly = BucketPlan(BucketSize.HOUR, H, H + 2 * HOUR)
+        assertThat(tx { availability.buckets("api", hourly, setOf(first.id)) }.map { it.restaurantId }.distinct())
+            .containsExactly(first.id)
     }
 
     @Test

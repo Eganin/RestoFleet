@@ -1,5 +1,8 @@
 package ru.restofleet.server.data.di
 
+import ru.restofleet.server.data.jobs.CoroutineBackgroundJobs
+import ru.restofleet.server.domain.common.BackgroundJobs
+import ru.restofleet.server.domain.profile.DesiredRecompute
 import ru.restofleet.server.domain.availability.usecase.GetAvailability
 import ru.restofleet.server.domain.report.usecase.BuildRestaurantsReport
 import ru.restofleet.server.domain.report.usecase.BuildProblemDevicesReport
@@ -224,6 +227,7 @@ val domainModule = module {
     single<DesiredDefaults> { get<ProvisioningSettings>().desired }
     factoryOf(::DesiredResolver)
     factoryOf(::ProfileArea)
+    single { DesiredRecompute(get(), get(), get(), get(), get(), get(), get()) }
     factoryOf(::ListProfiles)
     factoryOf(::GetProfile)
     factoryOf(::UpdateProfile)
@@ -298,6 +302,7 @@ val dataModule = module {
     single<ProbeHistoryRepository> { ExposedProbeHistoryRepository(get<IncidentSettings>().classifier.refTarget) }
     single<JobLock> { PostgresJobLock() }
     single { SharedFlowEventBus() }
+    single<BackgroundJobs> { CoroutineBackgroundJobs() } onClose { (it as? AutoCloseable)?.close() }
     single<EventBus> { get<SharedFlowEventBus>() }
 
     single<PasswordHasher> { BcryptHasher() }

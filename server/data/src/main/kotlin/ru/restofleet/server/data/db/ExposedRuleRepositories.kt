@@ -45,9 +45,10 @@ internal class ExposedAlertRuleRepository : AlertRuleRepository {
         }
     }
 
-    override suspend fun update(rule: AlertRuleOverride) {
-        AlertRulesTable.update({ AlertRulesTable.id eq rule.id.toUuid() }) { write(it, rule) }
-    }
+    override suspend fun update(rule: AlertRuleOverride, expectedVersion: Long): Boolean =
+        AlertRulesTable.update({
+            (AlertRulesTable.id eq rule.id.toUuid()) and (AlertRulesTable.version eq expectedVersion)
+        }) { write(it, rule) } == 1
 
     override suspend fun delete(id: String) {
         val uuid = id.toUuidOrNull() ?: return

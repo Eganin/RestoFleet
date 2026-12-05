@@ -110,7 +110,11 @@ interface AlertRuleRepository {
 
     suspend fun insert(rule: AlertRuleOverride)
 
-    suspend fun update(rule: AlertRuleOverride)
+    /**
+     * Обновление с проверкой версии атомарно (RV-15, реш. 773): только если в БД всё ещё [expectedVersion]; `false` —
+     * параллельная правка.
+     */
+    suspend fun update(rule: AlertRuleOverride, expectedVersion: Long): Boolean
 
     suspend fun delete(id: String)
 }

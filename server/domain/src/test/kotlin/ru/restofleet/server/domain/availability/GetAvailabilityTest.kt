@@ -82,6 +82,8 @@ class GetAvailabilityTest {
         val observer = RestaurantScope.Only(setOf(second.id))
 
         val all = useCase(AvailabilityQuery("api"), observer).getOrNull()!!
+        // RV-17 (реш. 774): репозиторию передаются только видимые рестораны — фильтр в SQL
+        assertThat(world.availability.lastRestaurantIds).containsExactly(second.id)
         val own = useCase(AvailabilityQuery("api", restaurant = second.id), observer).getOrNull()!!
         val foreign = useCase(AvailabilityQuery("api", restaurant = first.id), observer).errorOrNull()
         val unknown = useCase(AvailabilityQuery("api", restaurant = RestaurantId("r-x")), RestaurantScope.All)
