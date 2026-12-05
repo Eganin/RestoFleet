@@ -55,6 +55,10 @@ class FakeDeviceAdmin : DeviceAdmin {
         return unlockResult()
     }
 
+    var currentAllowlist: List<String> = emptyList()
+
+    override suspend fun lockTaskPackages(): List<String> = currentAllowlist
+
     override suspend fun setLockTaskPackages(allowed: List<String>): Outcome<Unit, DomainError> {
         calls += "allow:${allowed.joinToString(",")}"
         return allowlistResult()

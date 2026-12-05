@@ -35,6 +35,8 @@ kotlin {
             implementation(libs.zxing.core)
         }
         jvmTest.dependencies {
+            // QR провижининга сверяется с разбором протокола (RV-13: протокол не экспортируется через core.common)
+            implementation(projects.shared.protocol)
             implementation(libs.junit4)
             implementation(libs.truth)
             implementation(libs.compose.mp.ui.test)

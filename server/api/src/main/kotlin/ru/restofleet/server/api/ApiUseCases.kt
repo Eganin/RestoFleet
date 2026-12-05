@@ -13,6 +13,7 @@ import ru.restofleet.server.domain.profile.usecase.UpdateProfile
 import ru.restofleet.server.domain.profile.usecase.GetAppliedReport
 import ru.restofleet.server.domain.profile.usecase.GetResolvedDesired
 import ru.restofleet.server.domain.restaurant.usecase.GetRestaurantDeviceCounts
+import ru.restofleet.server.domain.provisioning.BrokerEndpoint
 import ru.restofleet.server.domain.provisioning.usecase.RenewCertificate
 import ru.restofleet.server.domain.command.usecase.GetGroupCommand
 import ru.restofleet.server.domain.command.usecase.SendGroupCommand
@@ -152,6 +153,8 @@ class ProvisioningUseCases(
     val issue: IssueProvisioningTokens,
     val provision: ProvisionDevice,
     val renewCertificate: RenewCertificate,
+    /** Адрес mTLS-листенера для ответа продления (`null` — mTLS выключен; реш. 776). */
+    val mtlsEndpoint: BrokerEndpoint? = null,
 )
 
 class PollUseCases(

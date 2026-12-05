@@ -1,5 +1,6 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.domain.provisioning.BrokerEndpoint
 import ru.restofleet.server.domain.device.DeviceCounts
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
@@ -57,7 +58,7 @@ class ApiTestKit(
     val devices = DeviceUseCases(mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
     val shadows = ShadowUseCases(mockk(), mockk())
     val commands = CommandUseCases(mockk(), mockk(), mockk(), mockk(), mockk())
-    val provisioning = ProvisioningUseCases(mockk(), mockk(), mockk())
+    val provisioning = ProvisioningUseCases(mockk(), mockk(), mockk(), mtlsEndpoint = BrokerEndpoint("10.0.2.2", 8884))
     val poll = PollUseCases(mockk(), mockk(), mockk(), mockk(), mockk())
     val health = mockk<CheckHealth>()
     val alerts = AlertUseCases(mockk(), mockk(), mockk(), mockk())

@@ -24,6 +24,7 @@ import ru.restofleet.shared.kernel.Outcome
 import ru.restofleet.shared.protocol.RfJson
 import ru.restofleet.shared.protocol.dto.DeviceInfoDto
 import ru.restofleet.shared.protocol.rest.CertificateDto
+import ru.restofleet.shared.protocol.rest.MqttEndpointDto
 import ru.restofleet.shared.protocol.rest.CertificateRenewRequestDto
 import ru.restofleet.shared.protocol.rest.ProvisionRequestDto
 import java.time.Duration
@@ -212,14 +213,31 @@ class OkHttpProvisioningApiTest {
 
         val outcome = runBlocking { api().renew(baseUrl(), DeviceId.parse("d-1f2e")!!, "s3cr3t", "NEW-CSR") }
 
-        val issued = (outcome as Outcome.Success).value
+        val issued = (outcome as Outcome.Success).value.certificate
         assertThat(issued.notAfter).isEqualTo(1_900_000_000_000)
         assertThat(issued.notBefore).isEqualTo(leaf.certificate.notBefore.time)
+        assertThat(outcome.value.mtls).isNull()
         val request = server.takeRequest()
         assertThat(request.url.encodedPath).isEqualTo("/api/v1/devices/self/certificate")
         assertThat(request.headers["Authorization"]).isEqualTo(Credentials.basic("d-1f2e", "s3cr3t"))
         assertThat(RfJson.decodeFromString(CertificateRenewRequestDto.serializer(), request.body!!.utf8()).csr)
             .isEqualTo("NEW-CSR")
+    }
+
+    @Test
+    fun renewAnswerCarriesTheMtlsListenerAndABadAddressIsDropped() {
+        // RV-9 (реш. 776): по адресу листенера агент без сертификата дозаписывается на mTLS
+        val good = MqttEndpointDto("fleet.example.org", 8883)
+        respond(201, RfJson.encodeToString(CertificateDto.serializer(), CertificateDto(chainPem, 1, good)))
+        val bad = MqttEndpointDto("bad host!", 8883)
+        respond(201, RfJson.encodeToString(CertificateDto.serializer(), CertificateDto(chainPem, 1, bad)))
+        val id = DeviceId.parse("d-1f2e")!!
+
+        val withListener = (runBlocking { api().renew(baseUrl(), id, "pw", "C") } as Outcome.Success).value
+        val badListener = (runBlocking { api().renew(baseUrl(), id, "pw", "C") } as Outcome.Success).value
+
+        assertThat(withListener.mtls).isEqualTo(BrokerEndpoint("fleet.example.org", 8883))
+        assertThat(badListener.mtls).isNull()
     }
 
     @Test

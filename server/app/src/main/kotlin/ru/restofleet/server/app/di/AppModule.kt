@@ -38,6 +38,7 @@ import ru.restofleet.server.data.ingest.IngestMetrics
 import ru.restofleet.server.data.ingest.RestPayloadDecoder
 import ru.restofleet.server.data.mqtt.MqttBackend
 import ru.restofleet.server.domain.command.CommandReport
+import ru.restofleet.server.domain.provisioning.ProvisioningSettings
 import ru.restofleet.server.domain.command.usecase.ExpireCommands
 import ru.restofleet.server.domain.ingest.DeviceDataBatch
 import ru.restofleet.server.domain.incident.IncidentSettings
@@ -121,7 +122,7 @@ fun apiUseCases(koin: Koin): ApiUseCases = with(koin) {
         devices = DeviceUseCases(get(), get(), get(), get(), get(), get()),
         shadows = ShadowUseCases(get(), get()),
         commands = CommandUseCases(get(), get(), get(), get(), get()),
-        provisioning = ProvisioningUseCases(get(), get(), get()),
+        provisioning = ProvisioningUseCases(get(), get(), get(), get<ProvisioningSettings>().mtls),
         poll = PollUseCases(get(), get(), get(), get(), get()),
         health = get(),
         alerts = AlertUseCases(get(), get(), get(), get()),

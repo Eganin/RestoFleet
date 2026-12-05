@@ -61,6 +61,7 @@ class DeviceOwnerContainerTest {
         override suspend fun stopLockTask(): Outcome<Unit, DomainError> = Outcome.Success(Unit)
         override suspend fun setLockTaskPackages(allowed: List<String>): Outcome<Unit, DomainError> =
             Outcome.Success(Unit)
+        override suspend fun lockTaskPackages(): List<String> = emptyList()
         override suspend fun grantSelfPermissions(): Map<String, Boolean> = emptyMap()
     }
     private val journal = object : CheckResultJournal {

@@ -526,6 +526,20 @@ class DpmDeviceAdminTest {
     }
 
     @Test
+    fun currentAllowlistIsReadOnlyForTheDeviceOwnerAndALostRoleGivesNothing() = blocking {
+        // RV-10 (реш. 778): по нему политика не сужает список, пока идёт lock task
+        owner(false)
+        assertThat(sut().lockTaskPackages()).isEmpty()
+        verify(exactly = 0) { dpm.getLockTaskPackages(any()) }
+
+        owner(true)
+        every { dpm.getLockTaskPackages(admin) } returns arrayOf(self, "com.example.pos")
+        assertThat(sut().lockTaskPackages()).containsExactly(self, "com.example.pos").inOrder()
+        every { dpm.getLockTaskPackages(admin) } throws SecurityException("lost")
+        assertThat(sut().lockTaskPackages()).isEmpty()
+    }
+
+    @Test
     fun allowlistWithoutDeviceOwnerOrAfterLosingTheRoleIsRefused() = blocking {
         owner(false)
         assertThat(sut().setLockTaskPackages(listOf("a.b"))).isEqualTo(Outcome.Failure(DeviceAdminError.NotDeviceOwner))

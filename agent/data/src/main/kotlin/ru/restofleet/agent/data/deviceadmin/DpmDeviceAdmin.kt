@@ -141,6 +141,8 @@ class DpmDeviceAdmin(
     override suspend fun setLockTaskPackages(allowed: List<String>): Outcome<Unit, DomainError> =
         ownerOnly { allowlist.set(allowed) }
 
+    override suspend fun lockTaskPackages(): List<String> = if (isDeviceOwner()) allowlist.current() else emptyList()
+
     /** Без роли — `NotDeviceOwner` без обращения к DPM; иначе [action] (`null` — успех). */
     private suspend fun ownerOnly(action: () -> DeviceAdminError?): Outcome<Unit, DomainError> {
         val error = if (isDeviceOwner()) action() else DeviceAdminError.NotDeviceOwner

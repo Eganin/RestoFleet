@@ -13,6 +13,7 @@ import ru.restofleet.console.core.common.ConsoleError
 import ru.restofleet.console.core.common.ObservePermissions
 import ru.restofleet.console.core.common.Rights
 import ru.restofleet.console.core.common.UserPermissions
+import ru.restofleet.console.core.ui.SaveResult
 import ru.restofleet.console.feature.reports.domain.AuditFilter
 import ru.restofleet.console.feature.reports.domain.AuditRecord
 import ru.restofleet.console.feature.reports.domain.AvailabilityRow
@@ -136,13 +137,31 @@ class ReportsTest {
 
     @Test
     fun `a failed export is reported with a message`() = runTest {
+        // RV-12 (реш. 780): сообщение — в состоянии экрана, а не в эффекте, который контейнер не показывал
         val repo = Repo().apply { csv = Outcome.Failure(ConsoleError.Network) }
         val vm = vm(repo)
 
-        vm.effect.test {
-            vm.onIntent(ReportsIntent.User.Export)
-            assertThat((awaitItem() as ReportsEffect.ShowMessage).text).contains("CSV")
-        }
+        vm.onIntent(ReportsIntent.User.Export)
+
+        assertThat(vm.uiState.value.notice).contains("CSV")
+        assertThat(vm.uiState.value.exporting).isFalse()
+        vm.onIntent(ReportsIntent.User.DismissNotice)
+        assertThat(vm.uiState.value.notice).isNull()
+        vm.onDestroy()
+    }
+
+    @Test
+    fun `the save outcome of the platform becomes a notice, a cancel says nothing`() = runTest {
+        val vm = vm(Repo())
+
+        vm.onIntent(ReportsIntent.User.ExportSaved(SaveResult.FAILED))
+        assertThat(vm.uiState.value.notice).isEqualTo("Не удалось сохранить файл")
+        vm.onIntent(ReportsIntent.User.ExportSaved(SaveResult.SAVED))
+        assertThat(vm.uiState.value.notice).isEqualTo("Файл CSV сохранён")
+        vm.onIntent(ReportsIntent.User.ExportSaved(SaveResult.UNSUPPORTED))
+        assertThat(vm.uiState.value.notice).isEqualTo("Сохранение файлов здесь недоступно")
+        vm.onIntent(ReportsIntent.User.ExportSaved(SaveResult.CANCELLED))
+        assertThat(vm.uiState.value.notice).isNull()
         vm.onDestroy()
     }
 

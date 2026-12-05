@@ -23,7 +23,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.shared.kernel)
-            api(projects.shared.protocol)
+            implementation(projects.shared.protocol)
             api(libs.kotlinx.coroutines.core)
         }
         jvmTest.dependencies {

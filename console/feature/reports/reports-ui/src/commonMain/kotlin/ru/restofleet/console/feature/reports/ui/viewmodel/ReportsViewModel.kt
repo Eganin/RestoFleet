@@ -9,6 +9,7 @@ import ru.restofleet.console.core.common.Rights
 import ru.restofleet.console.core.mvi.BaseMviViewModel
 import ru.restofleet.console.core.mvi.MviStore
 import ru.restofleet.console.core.mvi.defaultViewModelScope
+import ru.restofleet.console.core.ui.SaveResult
 import ru.restofleet.console.feature.reports.domain.AuditFilter
 import ru.restofleet.console.feature.reports.domain.AuditLink
 import ru.restofleet.console.feature.reports.domain.AuditLinks
@@ -58,6 +59,8 @@ class ReportsViewModel(
             is ReportsIntent.User.SelectRestaurant -> reloadAfter(ReportsAction.RestaurantSelected(intent.id))
             ReportsIntent.User.Refresh -> load(state.audit?.offset ?: 0)
             ReportsIntent.User.Export -> export()
+            is ReportsIntent.User.ExportSaved -> reduce(ReportsAction.NoticeChanged(savedNotice(intent.result)))
+            ReportsIntent.User.DismissNotice -> reduce(ReportsAction.NoticeChanged(null))
             is ReportsIntent.User.AuditUserChanged -> filter { it.copy(user = intent.text) }
             is ReportsIntent.User.AuditActionChanged -> filterAndLoad { it.copy(action = intent.action) }
             is ReportsIntent.User.AuditObjectChanged -> filterAndLoad { it.copy(objectType = intent.objectType) }
@@ -116,10 +119,17 @@ class ReportsViewModel(
         scope.launch {
             when (val result = exportCsv(state.tab, state.period, state.restaurantId)) {
                 is Outcome.Success -> emitEffect(ReportsEffect.SaveCsv(result.value))
-                is Outcome.Failure -> emitEffect(ReportsEffect.ShowMessage("Не удалось сформировать CSV"))
+                is Outcome.Failure -> reduce(ReportsAction.NoticeChanged("Не удалось сформировать CSV"))
             }
             reduce(ReportsAction.ExportFinished)
         }
+    }
+
+    private fun savedNotice(result: SaveResult): String? = when (result) {
+        SaveResult.SAVED -> "Файл CSV сохранён"
+        SaveResult.FAILED -> "Не удалось сохранить файл"
+        SaveResult.UNSUPPORTED -> "Сохранение файлов здесь недоступно"
+        SaveResult.CANCELLED -> null
     }
 
     private fun loadRestaurantList() {

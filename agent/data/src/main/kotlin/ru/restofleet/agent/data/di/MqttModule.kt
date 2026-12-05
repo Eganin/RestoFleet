@@ -11,6 +11,7 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import ru.restofleet.agent.domain.usecase.TelemetryCompactor
 import ru.restofleet.agent.domain.usecase.PublishMotion
+import ru.restofleet.agent.domain.outbox.OutboxLock
 import ru.restofleet.agent.domain.port.WatchedApps
 import ru.restofleet.agent.domain.model.MotionKind
 import ru.restofleet.agent.data.outbox.JsonTelemetryAggregator
@@ -139,7 +140,9 @@ val mqttModule: Module = module {
     single { ConflatedFlushTrigger() }
     single<FlushTrigger> { get<ConflatedFlushTrigger>() }
     single { PublishOrBuffer(get(), get(), get(), get<FlushTrigger>()) { Log.w(TAG, it) } }
-    single { FlushOutbox(get(), get(), log = { Log.w(TAG, it) }) }
+    // Общий замок досылки и свёртки телеметрии (RV-7, реш. 777)
+    single { OutboxLock() }
+    single { FlushOutbox(get(), get(), log = { Log.w(TAG, it) }, lock = get()) }
     single { HandleIncomingCommand(get(), get(), get(), get(), get(), get()) }
     // Тень AG-52: рабочие часы в поясе ресторана, киоск и allowlist lock task (ДМ10.3)
     single<LocalTimeSource> { JavaTimeLocalTimeSource(get()) }
@@ -152,7 +155,7 @@ val mqttModule: Module = module {
     single { RefreshDeviceOwnerMode(get(), GrantSelfPermissions(get(), get(), get(), get()), get()) }
     // AG-77: при заполнении буфера > 80 % старая телеметрия сворачивается по часам
     single<TelemetryAggregator> { JsonTelemetryAggregator() }
-    single { TelemetryCompactor(get(), get()) }
+    single { TelemetryCompactor(get(), get(), lock = get()) }
     single { PublishTelemetry(get(), get(), get(), get()) }
     single { PublishMotion(get(), get()) }
     single { PublishEvent(get(), get(), get()) }
