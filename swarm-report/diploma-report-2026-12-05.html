@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RestoFleet — этап Д (диплом): итог ночного прогона, 05.12.2026</title>
+<style>
+  :root {
+    --bg: #f7f8fa; --card: #ffffff; --text: #1d2330; --muted: #5d6676; --line: #e3e6ec;
+    --accent: #2f5fd0; --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #8a5a00; --warn-bg: #fff3d6;
+    --bad: #a3261f; --bad-bg: #fde7e5; --info: #24508f; --info-bg: #e7effb; --todo: #5b3a9e; --todo-bg: #efe8fb;
+    --code-bg: #f1f3f6;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 22px 80px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 21px; margin: 40px 0 12px; padding-top: 8px; border-top: 2px solid var(--line); }
+  h3 { font-size: 17px; margin: 0 0 8px; }
+  h4 { font-size: 14.5px; margin: 16px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  p { margin: 6px 0 10px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code-bg);
+    padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
+  ul { margin: 6px 0 10px; padding-left: 22px; }
+  li { margin: 3px 0; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .lead { font-size: 16.5px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--ok);
+    border-radius: 8px; padding: 12px 16px; margin: 14px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
+  .card > h3 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .meta { color: var(--muted); font-size: 13.5px; margin: -2px 0 8px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; margin: 14px 0; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .kpi .v { font-size: 21px; font-weight: 650; }
+  .kpi .l { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 12px; background: var(--card); font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 5px 8px; vertical-align: top; text-align: left; }
+  th { background: #f0f2f6; font-weight: 600; }
+  td.n { white-space: nowrap; }
+  .badge { display: inline-block; font-size: 11.5px; font-weight: 650; line-height: 1; padding: 4px 7px; border-radius: 999px;
+    white-space: nowrap; vertical-align: 1px; }
+  .ok { background: var(--ok-bg); color: var(--ok); }
+  .warn { background: var(--warn-bg); color: var(--warn); }
+  .bad { background: var(--bad-bg); color: var(--bad); }
+  .info { background: var(--info-bg); color: var(--info); }
+  .todo { background: var(--todo-bg); color: var(--todo); }
+  .toc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 18px; columns: 2; column-gap: 32px; }
+  .toc ol { margin: 0; padding-left: 20px; }
+  .toc li { break-inside: avoid; }
+  .figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin: 10px 0 4px; }
+  figure { margin: 0; background: #fbfcfd; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  figure img { display: block; width: 100%; height: 210px; object-fit: contain; background: #fff; border-radius: 4px; }
+  figcaption { font-size: 12.8px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+  figcaption b { color: var(--text); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .prio { border-left: 4px solid var(--line); padding-left: 12px; margin: 10px 0; }
+  .prio.p1 { border-color: var(--bad); }
+  .prio.p2 { border-color: #d39b13; }
+  .prio.p3 { border-color: #8aa0c4; }
+  .note { font-size: 13px; color: var(--muted); }
+  .steps li { margin: 6px 0; }
+  @media (max-width: 760px) { .toc { columns: 1; } .cols { grid-template-columns: 1fr; } }
+  @media print { body { background: #fff; } .card, .kpi, .toc { break-inside: avoid; } figure img { height: 160px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>RestoFleet — этап Д (диплом): итог ночного прогона</h1>
+<p class="sub">05.12.2026 · ветка <code>stage/3-diploma</code> (потоки A, B, C, D слиты; записка — <code>40d5eec</code>, последний коммит перед отчётом — <code>3d3c854</code>) · 78 коммитов <code>main..stage/3-diploma</code> · в <code>main</code> не сливалось, тега <code>diploma</code> и push нет</p>
+
+<div class="lead"><b>Итог.</b> Система по ТЗ 16.5 готова: агент в режиме Device Owner, регистрация по QR и mTLS, роли и аудит, профили и правила, TimescaleDB, Desktop-консоль, нагрузка 10 000 устройств, VPS-профиль, записка ВКР, акт, презентация и доклад. Приёмка разд. 7 пройдена, кроме пункта «на VPS»: он проверен в VPS-подобном профиле локально, потому что VPS не арендован. Осталось внести данные предприятия, сверстать записку в Word и арендовать VPS, после чего слить ветку.</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="v">2 886</div><div class="l">тестов, 0 падений (на старте 2 333); +33 Python-теста</div></div>
+  <div class="kpi"><div class="v">96,12 %</div><div class="l">покрытие строк проекта (порог 80 %; сервер 97,47, консоль 95,44, агент 93,99)</div></div>
+  <div class="kpi"><div class="v">10 000</div><div class="l">устройств 12 мин: обрывов и потерь QoS 1 — 0, p95 приёма 0,9 с</div></div>
+  <div class="kpi"><div class="v">RS1 35 МиБ</div><div class="l">PSS агента (цель ≤ 60 МБ), staging R8, эмулятор</div></div>
+  <div class="kpi"><div class="v">RS2 10,2 МБ</div><div class="l">трафик агента в сутки (цель ≤ 20), 15 мин с экстраполяцией</div></div>
+  <div class="kpi"><div class="v">≈ 79 стр.</div><div class="l">основная часть записки (цель 60–80), <code>--strict</code> — 0 ошибок</div></div>
+  <div class="kpi"><div class="v">15 слайдов</div><div class="l">презентация; доклад ≈ 8,6 мин (1 119 слов)</div></div>
+  <div class="kpi"><div class="v">0 / 20 / 58</div><div class="l">ревью: Critical / Important / Minor; Important закрыты все</div></div>
+</div>
+
+<p><b>Файлы для сдачи</b> (в git не попадают, <code>.gitignore</code>):
+<code>docs/diploma/RestoFleet-thesis.docx</code> — записка (3,1 МБ),
+<code>docs/diploma/RestoFleet-defense.pptx</code> — презентация (1,0 МБ). Исходники записки — <code>docs/diploma/*.md</code>, доклад — <code>docs/diploma/speech.md</code>, сборка — <code>docs/diploma/README.md</code>.<br>
+Отчёт этапа — <code>docs/reports/3-diploma/README.md</code>, итог прогона — <code>swarm-report/diploma-2026-12-05.md</code>, решения (Rulings 600–829) — <code>docs/reports/3-diploma/decisions.md</code>.</p>
+
+<nav class="toc">
+<ol>
+  <li><a href="#prev">Предыдущие этапы</a></li>
+  <li><a href="#stages">Стадии этапа Д</a>
+    <ol>
+      <li><a href="#s-plan">План</a></li>
+      <li><a href="#s-dm1">ДМ1 — контракт, спайк mTLS</a></li>
+      <li><a href="#s-a">Поток A — бэкенд</a></li>
+      <li><a href="#s-b">Поток B — Desktop-консоль</a></li>
+      <li><a href="#s-c">Поток C — агент, нагрузка, VPS</a></li>
+      <li><a href="#s-d">Поток D — записка</a></li>
+      <li><a href="#s-merge">ДМ15 — слияние</a></li>
+      <li><a href="#s-review">ДМ16 — ревью</a></li>
+      <li><a href="#s-fix">ДМ18 — исправления</a></li>
+      <li><a href="#s-val">ДМ17 — валидация</a></li>
+      <li><a href="#s-postval">Исправления после валидации</a></li>
+      <li><a href="#s-close">Закрытие</a></li>
+    </ol>
+  </li>
+  <li><a href="#accept">Приёмка (разд. 7)</a></li>
+  <li><a href="#problems">Проблемы и недоделки</a>
+    <ol>
+      <li><a href="#p-unverified">Не проверено</a></li>
+      <li><a href="#p-minor">Открытые Minor ревью</a></li>
+      <li><a href="#p-limits">Принятые ограничения</a></li>
+      <li><a href="#p-thesis">Оговорки в записке</a></li>
+      <li><a href="#p-docs">Хвосты в репозитории</a></li>
+      <li><a href="#p-future">Направления развития</a></li>
+    </ol>
+  </li>
+  <li><a href="#todo">Что сделать пользователю</a></li>
+</ol>
+</nav>
+
+<!-- ============================================================ -->
+<h2 id="prev">1. Предыдущие этапы</h2>
+<table>
+  <tr><th style="width:150px">Этап</th><th>Итог</th><th style="width:150px">Отчёт</th></tr>
+  <tr><td class="n"><b>MVP-A</b> · 10.11</td><td>Проверили осуществимость требований: матрица ✅/⚠️/❌, Capability Lab, ТЗ v0.3. ✅ M1–M7, S2, S3, L2. ⚠️ RS1/RS2 на debug-сборке, S1 на 1 000. Реальные устройства, планшет и API 29–35 отложены на MVP-B.</td><td><code>swarm-report/mvp-a-2026-11-10.md</code></td></tr>
+  <tr><td class="n"><b>Курсовая (К)</b> · 12.11</td><td>Ядро платформы: протокол, бэкенд Ktor, Mosquitto + DynSec, агент обычного режима, симулятор; 1 869 тестов, 96,3 %. Эксперимент «MQTT против REST-опроса»: трафик в 1,6–5,7 раза меньше, CPU сервера в 5–17 раз ниже. Записка 53 стр.</td><td><code>swarm-report/coursework-2026-11-11.md</code></td></tr>
+  <tr><td class="n"><b>Практика (П)</b> · 23.11</td><td>Тревоги R-01…R-09, агрегатор и классификатор инцидентов, WebSocket, сессии, Android-консоль (10 фич). Точность классификатора 96/96. 2 333 теста, 96,81 %. Отчёт по практике с 79 заглушками предприятия. Тег <code>practice</code> стоит, <code>main</code> содержит слитую практику, но не запушен.</td><td><code>swarm-report/practice-2026-11-23.md</code></td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="stages">2. Стадии этапа Д</h2>
+<p class="note">Работа шла в четырёх потоках в отдельных worktree (реш. 609). После потоков: одно слияние, одно ревью, одна валидация и один раунд исправлений. Снимки кликабельны: открывается оригинал.</p>
+
+<!-- План -->
+<div class="card" id="s-plan">
+  <h3>План и старт <span class="badge ok">готово</span></h3>
+  <div class="meta">Коммит <code>9ec31be</code> · Rulings 600–629 · план <code>docs/superpowers/plans/2026-11-23-diploma.md</code></div>
+  <ul>
+    <li>Вехи ДМ1–ДМ19, четыре потока: A — бэкенд (ДМ1–ДМ5), B — Desktop (ДМ6–ДМ9), C — агент, нагрузка, VPS (ДМ10–ДМ13), D — записка (ДМ14, ДМ19a). Критический путь ≈ 68 ч.</li>
+    <li>Решения пользователя на старте (600–608): ночной прогон без вопросов, VPS нет — VPS-подобный профиль (601), Device Owner — на эмуляторе (603), нагрузка — 12 мин с экстраполяцией (604), записка 60–80 стр. (605).</li>
+  </ul>
+  <div class="figs">
+    <figure><a href="../docs/diploma/img/architecture-d.png"><img src="../docs/diploma/img/architecture-d.png" alt="Архитектура этапа Д"></a>
+      <figcaption><b>Архитектура выпускной работы.</b> Агенты ресторана (кухня в DO и киоске, зал, сборка) работают через MQTT 5 с mTLS. На сервере: Mosquitto с DynSec, nginx, backend на Ktor и Koin, PostgreSQL с TimescaleDB, УЦ устройств. Клиенты — Desktop- и Android-консоль, симулятор на 10 000 устройств.</figcaption></figure>
+  </div>
+</div>
+
+<!-- ДМ1 -->
+<div class="card" id="s-dm1">
+  <h3>ДМ1 — контракт и спайк mTLS (поток A) <span class="badge ok">готово</span></h3>
+  <div class="meta">Коммит <code>6f1d4e9</code> · Rulings 630–641 · <code>docs/reports/3-diploma/D-backend.md</code></div>
+  <ul>
+    <li>DTO этапа Д добавлены в <code>shared:protocol</code>, <code>WorkSchedule</code> и <code>ShadowMerge</code> — в <code>shared:shadow</code>. 34 фикстуры, <code>openapi.yaml</code> 2.0.0-diploma (21 <code>x-planned</code>), версии BouncyCastle, ZXing и CameraX; гейт зелёный, 2 367 тестов.</li>
+    <li><b>Спайк mTLS + DynSec.</b> Вариант 1 (<code>use_identity_as_username true</code>) отклонён: после <code>disableClient</code> клиент снова входил (CONNACK 0), потому что basic-auth DynSec не вызывался. Принят вариант 2 «сертификат + пароль DynSec» (реш. 630). CA устройств — отдельный корень: иначе листенер 8884 принимал бы любой сертификат стенда.</li>
+  </ul>
+  <p><b>Проблемы:</b> брокер не связывает CN сертификата с логином, эту привязку держит сервер при выпуске (CN = <code>deviceId</code>). CRL Mosquitto перечитывает только при перезапуске (это всплыло позже как RV-5).</p>
+  <div class="figs">
+    <figure><a href="../docs/diploma/img/mtls-trust.png"><img src="../docs/diploma/img/mtls-trust.png" alt="Цепочки доверия mTLS"></a>
+      <figcaption><b>Цепочки доверия mTLS.</b> Корень стенда для TLS-сервера и отдельный корень CA устройств для клиентских сертификатов листенера 8884, плюс пароль DynSec.</figcaption></figure>
+  </div>
+</div>
+
+<!-- Поток A -->
+<div class="card" id="s-a">
+  <h3>Поток A (ДМ2–ДМ5) — бэкенд и брокер <span class="badge ok">готово</span></h3>
+  <div class="meta">Rulings 642–669 · <code>D-backend.md</code> · итог на <code>4e302de</code>: 2 476 тестов, 96,54 %, миграции V5–V10</div>
+  <table>
+    <tr><th style="width:70px">Веха</th><th>Что сделано</th><th style="width:210px">Коммиты</th></tr>
+    <tr><td>ДМ2</td><td><code>AccessPolicy</code> (22 права × 3 роли admin/support/observer). Область наблюдателя: на чужое отвечает 404. <code>GET /me</code>; аудит пишется в той же транзакции, что изменение. Опасные команды: 428 → <code>X-RF-Confirm</code>. Групповые команды через broadcast ресторана. Миграция V5.</td><td><code>a0cbed8</code>, <code>45edb9d</code>, <code>6ddb065</code></td></tr>
+    <tr><td>ДМ3</td><td>DynSec-роль ресторана <code>rest-&lt;id&gt;</code>, <code>dynsec-sync</code>, CA устройств, листенер 8884, выпуск и продление сертификатов по CSR, <code>test-security.sh</code>, V6</td><td><code>be419ac</code></td></tr>
+    <tr><td>ДМ4</td><td>Рабочие часы ресторана, неизменяемый код ресторана. Профили <code>global ⊕ role ⊕ restaurant ⊕ device</code> (реш. 653) и отчёт «применено X из Y». Каталог правил с переопределениями, длительностью и рабочими часами, правила R-10…R-12; V7, V8</td><td><code>59ab0d5</code>, <code>dad706c</code>, <code>10d7f29</code>, <code>48075b4</code></td></tr>
+    <tr><td>ДМ5</td><td>TimescaleDB: V9 — гипертаблицы, V10 — агрегаты <code>probe_1h</code> и <code>telemetry_1h</code>. <code>GET /availability</code>, отчёты в JSON и CSV</td><td><code>4e302de</code></td></tr>
+  </table>
+  <p><b>Отклонения:</b> порядок слоёв профиля изменён (ресторан стоит после роли, а в спецификации было наоборот). Ошибки валидации правил возвращают 400, а не 422. Timescale — миграции V9/V10 вместо V8/V9.<br>
+  <b>Проблемы:</b> <code>test-backend.sh</code> и <code>test-security.sh</code> внутри потока проверены только <code>bash -n</code>, на стенде их прогнали в ДМ15. Сжатие гипертаблиц забыли — найдено потоком C (KD-4).</p>
+  <div class="figs">
+    <figure><a href="../docs/diploma/img/access-model.png"><img src="../docs/diploma/img/access-model.png" alt="Модель доступа"></a>
+      <figcaption><b>Модель доступа.</b> Три роли, права на каждом маршруте и область наблюдателя по ресторанам.</figcaption></figure>
+    <figure><a href="../docs/diploma/img/profile-layers.png"><img src="../docs/diploma/img/profile-layers.png" alt="Слои профиля"></a>
+      <figcaption><b>Слои профиля параметров.</b> Итоговый <code>desired</code> устройства складывается из слоёв global ⊕ role ⊕ restaurant ⊕ device.</figcaption></figure>
+  </div>
+</div>
+
+<!-- Поток B -->
+<div class="card" id="s-b">
+  <h3>Поток B (ДМ6–ДМ9) — Desktop-консоль <span class="badge ok">готово</span></h3>
+  <div class="meta">Rulings 670–699 · <code>D-console.md</code> · 525 тестов консоли и Konsist, пороги Kover модулей выполнены</div>
+  <table>
+    <tr><th style="width:70px">Веха</th><th>Что сделано</th><th style="width:210px">Коммиты</th></tr>
+    <tr><td>ДМ6</td><td>Каркас <code>DesktopMainComponent</code>: 10 секций, «список + карточка» (<code>childPanels</code>). Права в UI через <code>GET /me</code> (по умолчанию всё запрещено). <code>app-desktop</code> 1440×900, обход <code>--snapshot-tour</code></td><td><code>752b2ed</code></td></tr>
+    <tr><td>ДМ7</td><td>Рестораны: таблица, карточка, создание и правка с часами. QR провижининга, диалог подтверждения 428, групповые команды</td><td><code>42cfc0b</code></td></tr>
+    <tr><td>ДМ8</td><td>Тепловая карта доступности, редактор слоёв профиля, «применено X из Y»</td><td><code>86b181a</code></td></tr>
+    <tr><td>ДМ9</td><td>Редактор правил, отчёты с CSV, журнал аудита, хвосты П; подстройка под контракт ДМ1–ДМ5</td><td><code>62e8935</code>, <code>a23af19</code></td></tr>
+  </table>
+  <p><b>Проблемы:</b> внутри вех Desktop вручную не запускали, смотрели только PNG теста обхода на <code>MockEngine</code> с пустыми данными. Поэтому падение «Доступности» на реальных данных (V-1, Critical) нашлось только на валидации. Карточки в <code>--snapshot-tour</code> открываются по эвристике нажатий (реш. 684).</p>
+  <div class="figs">
+    <figure><a href="../docs/reports/3-diploma/img/d-admin-01-overview.png"><img src="../docs/reports/3-diploma/img/d-admin-01-overview.png" alt="Обзор admin"></a>
+      <figcaption><b>Обзор (admin).</b> Онлайн/офлайн, тревоги, рестораны с проблемами (симулятор S8, R-07). Слева — 10 разделов, справа — панель карточки.</figcaption></figure>
+    <figure><a href="../docs/reports/3-diploma/img/d-admin-03-availability.png"><img src="../docs/reports/3-diploma/img/d-admin-03-availability.png" alt="Тепловая карта доступности"></a>
+      <figcaption><b>Доступность — тепловая карта.</b> На этой секции был блокер V-1, исправлен в <code>b7038eb</code>. На снимке видна обрезанная подпись первой колонки (V-5, исправлено в <code>006172d</code>).</figcaption></figure>
+    <figure><a href="../docs/reports/3-diploma/img/d-rest-02-create-form.png"><img src="../docs/reports/3-diploma/img/d-rest-02-create-form.png" alt="Создание ресторана"></a>
+      <figcaption><b>Создание ресторана DSK-01 в Desktop:</b> код, название, город, адрес, пояс Asia/Yekaterinburg. Приёмочный критерий разд. 7.</figcaption></figure>
+    <figure><a href="../docs/reports/3-diploma/img/d-rest-04-edit-hours.png"><img src="../docs/reports/3-diploma/img/d-rest-04-edit-hours.png" alt="Правка часов"></a>
+      <figcaption><b>Правка рабочих часов</b> (Пн–Пт 10–23, Сб–Вс 10–22). Часы и пояс доходят до <code>desired</code> устройств ресторана.</figcaption></figure>
+    <figure><a href="../docs/reports/3-diploma/img/d-rest-06-audit.png"><img src="../docs/reports/3-diploma/img/d-rest-06-audit.png" alt="Аудит"></a>
+      <figcaption><b>Журнал аудита:</b> <code>restaurant.create</code> и <code>restaurant.update</code> со значениями «было/стало».</figcaption></figure>
+    <figure><a href="../docs/reports/3-diploma/img/d-prov-01-form.png"><img src="../docs/reports/3-diploma/img/d-prov-01-form.png" alt="Провижининг"></a>
+      <figcaption><b>Выпуск кода и QR регистрации.</b> Снимок формы сделан до выпуска: код — секрет и в снимки не попадает.</figcaption></figure>
+    <figure><a href="../docs/reports/3-diploma/img/d-admin-07-profiles-card.png"><img src="../docs/reports/3-diploma/img/d-admin-07-profiles-card.png" alt="Профили"></a>
+      <figcaption><b>Профиль параметров:</b> слой и отметки «наследуется / задано здесь», итог «применено X из Y».</figcaption></figure>
+    <figure><a href="../docs/reports/3-diploma/img/d-admin-08-rules-card.png"><img src="../docs/reports/3-diploma/img/d-admin-08-rules-card.png" alt="Правила"></a>
+      <figcaption><b>Карточка правила:</b> включение, длительность, рабочие часы, переопределения по ресторанам. На валидации правило создали через API, а не в UI.</figcaption></figure>
+    <figure><a href="../docs/reports/3-diploma/img/d-admin-09-reports.png"><img src="../docs/reports/3-diploma/img/d-admin-09-reports.png" alt="Отчёты"></a>
+      <figcaption><b>Отчёты с выгрузкой CSV.</b> Сохранение через системный диалог не проверено: обход шёл без окна.</figcaption></figure>
+    <figure><a href="../docs/reports/3-diploma/img/d-observer-04-restaurants-card.png"><img src="../docs/reports/3-diploma/img/d-observer-04-restaurants-card.png" alt="Наблюдатель"></a>
+      <figcaption><b>Роль observer:</b> 7 разделов (без профилей, правил, аудита), видны только свои рестораны. Рис. 3.3 записки.</figcaption></figure>
+  </div>
+</div>
+
+<!-- Поток C -->
+<div class="card" id="s-c">
+  <h3>Поток C (ДМ10–ДМ13) — агент DO, QR/mTLS, нагрузка 10 000, VPS-профиль <span class="badge ok">готово</span> <span class="badge warn">5 известных дефектов → ДМ18</span></h3>
+  <div class="meta">Rulings 700–729 · <code>D-agent.md</code>, <code>docs/experiments/load-10k.md</code> · после ДМ12: агент domain 97,49 %, data 92,42 %</div>
+  <table>
+    <tr><th style="width:70px">Веха</th><th>Что сделано</th><th style="width:210px">Коммиты</th></tr>
+    <tr><td>ДМ10</td><td>Команды Device Owner (<code>reboot</code>, <code>install_update</code>, <code>lock_task</code>/<code>unlock_task</code>), режим DO определяется автоматически. <code>KioskPolicy</code>, <code>allowedApps</code>, рабочие часы, подписка на broadcast ресторана; <code>DeviceOwnerCommandsTest</code> — 48 строк</td><td><code>a189997</code></td></tr>
+    <tr><td>ДМ11</td><td>QR через CameraX и ZXing. Ключ хранится в AndroidKeyStore (EC P-256, два слота), свой <code>X509ExtendedKeyManager</code>, CSR без BouncyCastle, продление. CA флота в release (<code>-Prf.fleetCaPath</code>), сборка <code>staging</code> с R8</td><td><code>9791233</code></td></tr>
+    <tr><td>ДМ12</td><td>AG-77 (приоритеты и свёртка буфера), AG-46, цель <code>gateway</code> (AG-36), инструкции для вендоров (AG-04), SSID, датчики, акселерометр</td><td><code>72f2981</code></td></tr>
+    <tr><td>ДМ13</td><td>Симулятор на 10 000 устройств, <code>tools/load/*</code>, <code>docker-compose.vps.yml</code>, <code>deploy/vps/*</code> (deploy, firewall, <code>pg-backup</code>, <code>restore-check</code>), CI-деплой по тегу</td><td><code>d7108bc</code>, <code>bfdc16a</code>, слияние <code>56f8312</code></td></tr>
+  </table>
+  <p><b>Проблемы, переданные в ДМ18 (KD-1…KD-5):</b> <code>migrate</code>/<code>seed</code> падали при включённом mTLS; <code>dynsec-sync</code> не подключался; неверный файл опций в <code>test-security.sh</code>; <b>рост БД ≈ 41 ГиБ/сутки</b> без сжатия, при котором диск VPS заполнился бы за 1–2 суток; поля <code>aggregated</code>/<code>samples</code> вне контракта. Первый прогон 10 000 (до TimescaleDB) дал эпизод из 107 обрывов: брокер и Postgres упёрлись в квоты CPU, p95 приёма вырос до 10,7 с.</p>
+  <div class="figs">
+    <figure><a href="../docs/reports/3-diploma/img/a-do-01-status.png"><img src="../docs/reports/3-diploma/img/a-do-01-status.png" alt="Статус агента"></a>
+      <figcaption><b>Экран статуса агента в Device Owner</b> после регистрации по QR → CSR → mTLS (S1, эмулятор <code>rf-api36-do</code>). Рис. Г.9 записки.</figcaption></figure>
+    <figure><a href="../docs/reports/3-diploma/img/a-do-02-kiosk.png"><img src="../docs/reports/3-diploma/img/a-do-02-kiosk.png" alt="Киоск"></a>
+      <figcaption><b>Киоск Chrome по <code>desired.kiosk</code>:</b> HOME не выводит из киоска, выход — командой <code>unlock_task</code> (428 → 201).</figcaption></figure>
+    <figure><a href="../docs/diploma/img/deploy-vps.png"><img src="../docs/diploma/img/deploy-vps.png" alt="Развёртывание на VPS"></a>
+      <figcaption><b>Схема развёртывания на VPS:</b> наружу открыты только 443 и 8883 → mTLS 8884, лимиты 4 vCPU / 8 ГБ, бэкап.</figcaption></figure>
+  </div>
+</div>
+
+<!-- Поток D -->
+<div class="card" id="s-d">
+  <h3>Поток D — записка ВКР (ДМ14, ДМ19a, ДМ19b) <span class="badge ok">готово в ветке</span> <span class="badge todo">данные — пользователю</span></h3>
+  <div class="meta">Rulings 730–749, 820–829 · <code>D-thesis.md</code>, <code>docs/diploma/README.md</code> · ветка <code>stage/3-diploma-thesis</code> слита в <code>40d5eec</code></div>
+  <ul>
+    <li><b>Структура — по образцу кафедры ИТ НТИ (филиал) УрФУ и ГОСТ 7.32-2017</b> (реш. 730) вместо структуры ТЗ 16.5. Порядок: титул НТИ УрФУ, реферат, содержание, сокращения, введение; гл. 1 «Разработка требований», 2 «Проектирование», 3 «Реализация и тестирование», 4 «Организационно-экономические аспекты» (экономика — п. 4.3), 5 «Информационная безопасность»; заключение, 95 источников; приложения А (сокращённое ТЗ), Б (протокол испытаний), В (акт о тестировании), Г (руководство пользователя).</li>
+    <li><b>ДМ14</b> — генераторы <code>build_thesis.py</code>, <code>economics.py</code>, <code>figures.py</code>, <code>build_slides.py</code>, <code>renumber_sources.py</code>; черновики глав. Объём сокращён с ≈ 87 до ≈ 69 стр. Коммиты: <code>6426073</code> … <code>5edf061</code>.</li>
+    <li><b>ДМ19a</b> — гл. 2 и 5 сверены с кодом, гл. 3 написана по коду (листинги <code>AccessPolicy</code>, <code>DesiredResolver</code>/<code>ShadowMerge</code>, V9, <code>KioskPolicy</code>), приложение Г полностью. Коммиты: <code>0a5ea36</code>, <code>d5ea711</code>, <code>d57b415</code>, <code>0ee0905</code>, <code>6568010</code>.</li>
+    <li><b>ДМ19b</b> — п. 3.3 по итогам валидации и нагрузки, приложения Б–Г, 11 снимков ДМ17, слайды и доклад, сверка TimescaleDB и отзыва сессий. Коммиты: <code>dc2fdc5</code>, <code>3b57db0</code>, <code>55b8cb8</code>, <code>79784fd</code>, <code>d12ea29</code>, <code>b92b62a</code>.</li>
+    <li><b>Метрики:</b> <code>--strict</code> — 0 ошибок, 3 предупреждения (листинги 16–22 строк); 24 рисунка; <code>--strict --final</code> — 57 ошибок, и все это данные пользователя (41 заглушка предприятия + 16 <code>[[TODO проверить]]</code>), плюс 9 полей титула. Шапки повторяются в 61/61 таблице, <code>cantSplit</code> стоит у 481 из 492 строк. <code>test_economics.py</code> — 27 OK.</li>
+  </ul>
+  <p><b>Проблемы:</b> пришлось сливать <code>stage/3-diploma</code> трижды (<code>ec41ddc</code>, <code>a599b54</code>, <code>73ca611</code>), чтобы цифры успевали за валидацией и исправлениями. Объём дважды упирался в 80 стр. и главы сокращались (реш. 739, 744). Word не автоматизировался (прошлое зависание), поэтому вёрстка за пользователем.</p>
+</div>
+
+<!-- ДМ15 -->
+<div class="card" id="s-merge">
+  <h3>ДМ15 — слияние потоков <span class="badge ok">готово</span></h3>
+  <div class="meta">Коммиты <code>eda3251</code> (B), <code>ee57310</code> (C), <code>1ebd8a7</code> (стенд), D — <code>40d5eec</code></div>
+  <p>B и C слиты <code>--no-ff</code>. Стенд dev: <code>test-backend.sh</code> 31/31, <code>test-security.sh</code> 9/9, <code>dynsec-sync</code> без отказов, но только после KD-1…KD-3. Worktree B, C и D удалены. Сами ветки <code>stage/3-diploma-agent</code>, <code>-console</code>, <code>-thesis</code> и <code>worktree-agent-ad4fefe235c6155f0</code> остались.</p>
+</div>
+
+<!-- ДМ16 -->
+<div class="card" id="s-review">
+  <h3>ДМ16 — ревью этапа <span class="badge ok">Critical 0</span> <span class="badge warn">Important 20</span> <span class="badge info">Minor 58</span> <span class="badge bad">KD 5</span></h3>
+  <div class="meta">Коммит <code>5511be2</code> · <code>docs/reports/3-diploma/review.md</code> · весь diff <code>main..stage/3-diploma</code>: 691 файл, +34 720 / −877; ревью только по коду</div>
+  <p>Critical не найдено. BOLA для наблюдателя закрыт на всех путях, токен подтверждения одноразовый и атомарный, ключи CA не попадают в git, в release-агенте нет отладочной поверхности.
+  <b>Главные риски:</b> жизненный цикл прав (роль из JWT, сессии после смены пароля), отзыв сертификатов только в БД, производительность пересчёта профилей и <code>availability</code> на 10 000, потеря телеметрии в буфере агента, вероятная несовместимость ключа AndroidKeyStore с TLS (RV-8).</p>
+</div>
+
+<!-- ДМ18 -->
+<div class="card" id="s-fix">
+  <h3>ДМ18 — раунд исправлений (KD-1…KD-5, RV-1…RV-20) <span class="badge ok">все закрыты</span></h3>
+  <div class="meta">Rulings 760–789 · <code>D-fixes.md</code> · коммиты <code>aa53d1a</code>, <code>1ebd8a7</code>, <code>f31a1de</code>, <code>ae51243</code>, <code>5fe7c24</code>, <code>a32e8ca</code>, <code>21c07d0</code>, <code>1862fdc</code>, <code>4d28702</code> · миграции V11–V13 · гейт rc=0 на каждом коммите</div>
+  <table>
+    <tr><th style="width:90px">Находки</th><th>Что сделано</th></tr>
+    <tr><td>KD-1…KD-3</td><td>Одноразовые команды не читают CA; учётка и роль <code>backend-sync</code> для <code>dynsec-sync</code>; файл опций <code>-u</code>/<code>-P</code> и строгие исходы в <code>test-security.sh</code></td></tr>
+    <tr><td>KD-4, RV-20</td><td>V11 — сжатие (чанки по часу, сжатие через 2 ч): расчётно ≈ 2,0 ГиБ/сутки вместо 41, ≈ 66 ГиБ за 30 сут. V13 — <code>refresh_continuous_aggregate</code> по всей истории</td></tr>
+    <tr><td>KD-5</td><td><code>aggregated</code>/<code>samples</code> добавлены в <code>TelemetryDto</code>, фикстуру и openapi</td></tr>
+    <tr><td>RV-1…RV-3</td><td>Роль, блокировка и эпоха сессий читаются из БД (кэш 30 с); WS перепроверяет пользователя; отзыв сессий при смене пароля или роли; CLI <code>user-disable</code>; изменения пользователей пишутся в аудит</td></tr>
+    <tr><td>RV-4</td><td>Групповой токен привязан к ролям и <code>ttlSec</code></td></tr>
+    <tr><td>RV-5</td><td>CRL без перезапуска брокера невозможен. Компенсация: пароль DynSec + <code>disableClient</code>, продление раз в сутки под блокировкой (реш. 769)</td></tr>
+    <tr><td>RV-6</td><td><code>deploy.sh</code>: владельцы секретов 10001/70, ключ CA — 400. Проверено на ФС Linux VM Docker, на настоящем хосте нет</td></tr>
+    <tr><td>RV-7…RV-10</td><td>Агент: общий <code>OutboxLock</code>; ключ с <code>DIGEST_NONE</code>; ремонт mTLS и дозапись по CSR; <code>lock_task</code> держится до <code>unlock_task</code></td></tr>
+    <tr><td>RV-11…RV-13</td><td>Консоль: «Подтвердить» показывается только при праве; ошибка записи CSV выводится в UI; протокол не экспортируется в domain (правило Konsist)</td></tr>
+    <tr><td>RV-14…RV-19</td><td>Порт <code>AreaRecompute</code> (часы ресторана пересчитывают <code>desired</code>); CAS по версии; пересчёт профиля в фоне пачками по 500; <code>availability</code> на окнах ≥ 24 ч берёт <code>probe_1h</code>; R-11/R-12 видят все тревоги; проверка слоя по типовым устройствам ролей</td></tr>
+  </table>
+  <p><b>Проблемы:</b> повторный стенд с нуля уронил <code>seed</code>, потому что правка ресторана после RV-14 потянула MQTT. Исправлено портом <code>AreaRecompute</code> в <code>4d28702</code>. Миграция V11 на живой БД ловила взаимоблокировку с заданиями агрегатов, поэтому V13 выполняется вне транзакции.</p>
+</div>
+
+<!-- ДМ17 -->
+<div class="card" id="s-val">
+  <h3>ДМ17 — валидация на VPS-подобном профиле <span class="badge ok">принято</span> <span class="badge warn">с дефектами V-1…V-7</span></h3>
+  <div class="meta">05.12 05:45–07:50 · <code>local-vps.sh up --with-test-tools</code>, лимиты ≤ 4 CPU / 5 ГБ · эмуляторы <code>rf-api36-do</code>, <code>rf-api36</code> · коммиты <code>8496f0b</code>, <code>b7038eb</code> (V-1), <code>30f5e96</code>, <code>1aef980</code> · <code>validation.md</code></div>
+  <table>
+    <tr><th style="width:190px">Шаг</th><th style="width:80px">Итог</th><th>Цифры и оговорки</th></tr>
+    <tr><td>Стенд, деплой скриптом</td><td><span class="badge ok">✅</span></td><td>≈ 1,5 мин, миграции V1–V13, <code>/health</code>, <code>dynsec-sync</code></td></tr>
+    <tr><td><code>test-backend.sh</code> / <code>test-security.sh</code></td><td><span class="badge ok">✅</span></td><td>31/31 и 9/9. Скрипты пришлось запускать с <code>COMPOSE_*</code> и временными ссылками (V-3)</td></tr>
+    <tr><td>Матрица доступа curl</td><td><span class="badge ok">✅</span></td><td>25/25: observer получает 404 на чужое и 403 на изменения, support — 403 на опасное</td></tr>
+    <tr><td>Опасные и групповые команды, аудит</td><td><span class="badge ok">✅</span></td><td>428 → 201 → 412; 13 видов действий в аудите, утечек секретов 0</td></tr>
+    <tr><td>Бэкап, CSV, Timescale</td><td><span class="badge ok">✅</span></td><td><code>restore-check.sh --strict</code> (26 таблиц); BOM, <code>;</code>, защита от формул; 4 гипертаблицы, 2 агрегата, 14 заданий</td></tr>
+    <tr><td>Desktop (три роли)</td><td><span class="badge bad">V-1</span> → <span class="badge ok">✅</span></td><td>Падение на «Доступности» (Critical) исправлено в ходе прохода. Наблюдателю видна кнопка «Команда» (V-4). UI проверялся без окна, харнессом</td></tr>
+    <tr><td>Ресторан в Desktop</td><td><span class="badge ok">✅</span></td><td>DSK-01 создан и изменён → <code>restaurant.create/update</code> → <code>desired</code></td></tr>
+    <tr><td>S1 (QR → CSR → mTLS)</td><td><span class="badge ok">✅</span></td><td>online ≈ 2 с, TLS 1.3, <code>mode=device_owner</code>; рукопожатие AndroidKeyStore работает (RV-8 снят). QR подавался через <code>DEV_PROVISION_QR</code>, а не камерой</td></tr>
+    <tr><td>S4, S5, S6, S7</td><td><span class="badge ok">✅</span></td><td>S4 — «1 из 1» за 3 с; S5 — <code>expired</code> за 66 с; S6 — R-04 срабатывает в рабочие часы и молчит вне их; S7 — R-05 и R-09 <code>backend_local</code></td></tr>
+    <tr><td>S9 DO / обычный, киоск</td><td><span class="badge ok">✅</span></td><td>DO: 428 → 201 → <code>succeeded</code> → перезагрузка. Обычный режим: <code>unsupported</code>/<code>requires_device_owner</code>. Итог приходит до перезагрузки (V-6, документация)</td></tr>
+    <tr><td>S2</td><td><span class="badge warn">⚠️ V-2</span></td><td>R-01 подавлена ложной R-07 из умолчаний стенда. Агент шёл через Toxiproxy только с паролем; после исправления S2 не повторялся</td></tr>
+    <tr><td>S3, S8 а/б/в, R-10…R-12</td><td><span class="badge ok">✅</span></td><td>S8: 12/12, 1/1, 2/2. S3 — короткий сценарий, задержку в WS не мерили</td></tr>
+    <tr><td>RS1 / RS2</td><td><span class="badge ok">✅</span> <span class="badge warn">⚠️</span></td><td>PSS 35,0–35,3 МиБ; ≈ 10,2 МБ/сутки за 15 мин вместо 30. Пробы к стенду падали <code>tls_error</code></td></tr>
+    <tr><td>Нагрузка 10 000</td><td><span class="badge ok">✅</span></td><td>10 000/10 000, 0 обрывов; 499,8 сообщ./с; приём p50/p95/макс. 0,55/0,90/1,85 с; команды 120/120, p95 36,6 мс; CPU в лимитах; ОЗУ ≈ 1,7 из 4,9 ГБ; регистрация 744 с</td></tr>
+    <tr><td><code>availability</code>, профиль</td><td><span class="badge ok">✅</span></td><td>116/81/81/109 мс (6 ч … 30 сут); 10 077 теней пересчитаны за 17,8 с в фоне</td></tr>
+    <tr><td>Сжатие</td><td><span class="badge ok">✅</span> <span class="badge warn">⚠️</span></td><td>×6,8 и ×12,6 на 12-минутных чанках (нижняя граница). Сутки ≈ 2,0–4,5 ГиБ, за 30 сут — 60–135 ГиБ</td></tr>
+    <tr><td>Дозапись сертификата (RV-9)</td><td><span class="badge warn">не проверено</span></td><td>снаружи сценарий не вызвать, есть только модульные тесты</td></tr>
+  </table>
+  <p><b>Дефекты:</b> <span class="badge bad">V-1 Critical</span> вложенная прокрутка тепловой карты; <span class="badge warn">V-2 Important</span> умолчания проб стенда на VPS; <span class="badge warn">V-7 Important</span> устройство «зависает» online после захвата сессии MQTT; <span class="badge info">V-3…V-6 Minor</span>. Инцидент: пароль <code>support</code> VPS-профиля однажды попал в вывод сессии валидатора. Снимок удалили, пароль сменили (реш. 791), в git ничего не попало.</p>
+  <div class="figs">
+    <figure><a href="../docs/reports/3-diploma/img/d-admin-02-incidents-card.png"><img src="../docs/reports/3-diploma/img/d-admin-02-incidents-card.png" alt="Инцидент"></a>
+      <figcaption><b>Карточка инцидента в Desktop</b> во время прогонов S8: классификация и состав тревог.</figcaption></figure>
+    <figure><a href="../docs/reports/3-diploma/img/c-05-command-support.png"><img src="../docs/reports/3-diploma/img/c-05-command-support.png" alt="Android-консоль support"></a>
+      <figcaption><b>Android-консоль, роль support:</b> «Перезагрузить — опасная команда: только администратор». В Д проверялась только smoke-тестом.</figcaption></figure>
+  </div>
+</div>
+
+<!-- После валидации -->
+<div class="card" id="s-postval">
+  <h3>Исправления после валидации (V-2…V-7) <span class="badge ok">закрыты</span></h3>
+  <div class="meta">Rulings 797–800 · коммиты <code>b2e5aa4</code> (V-7), <code>7064830</code> (V-2, V-3), <code>006172d</code> (V-4, V-5, V-6), <code>237b61e</code> (отчёт)</div>
+  <ul>
+    <li><b>V-7:</b> LWT неизвестного подключения теперь закрывает сессию и ставит <code>offline</code>. «Сирота» автопереподключения HiveMQ в агенте сразу отключается. Воспроизведено в <code>K3ScenariosTest</code> на Mosquitto + Postgres.</li>
+    <li><b>V-2:</b> <code>RF_DESIREDSTAND=false</code> на VPS-профиле, цели проверок задаются профилями ролей. <b>V-3:</b> <code>local-vps.sh test backend|security</code>.</li>
+    <li><b>V-4/V-5:</b> кнопка «Команда» показывается только при праве <code>command.send</code>; подпись тепловой карты занимает весь свой шаг. <b>V-6:</b> документация о времени итога <code>reboot</code> исправлена.</li>
+    <li>Перепроверка V-2 и V-7 на VPS-профиле, поднятом с нуля: ✅. Тома профиля пересозданы, поэтому данных ДМ17 в БД профиля нет (отчёт и снимки лежат в git).</li>
+  </ul>
+  <p><b>Не проверено:</b> живой агент в сценарии V-7 (агентскую часть покрывает только <code>DisconnectPolicyTest</code>); сторож «нет данных → offline» не вводился.</p>
+</div>
+
+<!-- Закрытие -->
+<div class="card" id="s-close">
+  <h3>Закрытие этапа (ДМ19b.5) <span class="badge ok">готово</span></h3>
+  <div class="meta">Коммиты <code>2a6dfe6</code>, слияние D <code>40d5eec</code>, <code>3d3c854</code> · Rulings 801–803</div>
+  <ul>
+    <li>Отчёт этапа, <b>ТЗ v0.6</b>, <code>docs/stages/3-diploma.md</code> (разд. 5 отмечен, оговорки в разд. 7), handoff, <code>swarm-report/diploma-2026-12-05.md</code>.</li>
+    <li>Метрики сняты по JUnit-отчётам и <code>koverXmlReportCi</code> на <code>237b61e</code>, без повторного полного гейта (реш. 802). Последний кодовый коммит с гейтом rc=0 — <code>006172d</code>.</li>
+    <li><code>3d3c854</code> — в описании <code>POST /devices/self/certificate</code> в <code>docs/openapi.yaml</code> и копии в ресурсах «раз в час» исправлено на «раз в сутки». Гейт по нему шёл параллельно с подготовкой этого отчёта, поэтому его результата здесь нет.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="accept">3. Приёмка (<code>docs/stages/3-diploma.md</code>, разд. 7)</h2>
+<table>
+  <tr><th style="width:270px">Критерий</th><th style="width:105px">Итог</th><th>Оговорки</th></tr>
+  <tr><td>S1–S9; S9: <code>reboot</code> в обычном режиме → <code>unsupported</code>, в DO → перезагрузка, киоск</td><td><span class="badge ok">✅</span> <span class="badge warn">оговорки</span></td><td>S2 после V-2 не повторялся. DO проверен на эмуляторе, не на планшете. QR подавался через <code>DEV_PROVISION_QR</code>, без камеры. S3 — короткий сценарий</td></tr>
+  <tr><td>Рестораны создаются и правятся в Desktop, изменения видны в аудите</td><td><span class="badge ok">✅</span></td><td>UI проверялся без окна, compose ui-test-харнессом (реш. 790)</td></tr>
+  <tr><td>10 000 устройств на 4 vCPU / 8 ГБ</td><td><span class="badge ok">✅</span> <span class="badge warn">оговорки</span></td><td>Локальный VPS-подобный профиль (≤ 4 CPU / 5 ГБ — строже VPS), окно 12 мин с линейной экстраполяцией, пробы <code>synthetic</code>. Для 30 сут сырых данных нужен диск 100–150 ГБ</td></tr>
+  <tr><td>Агент: ОЗУ ≤ 60 МБ, трафик ≤ 20 МБ/сутки</td><td><span class="badge ok">✅</span> <span class="badge warn">оговорки</span></td><td>Staging на эмуляторе, 15 мин вместо 30. Трафик проб на VPS будет немного выше. Батарея не измерялась</td></tr>
+  <tr><td>Система работает на VPS</td><td><span class="badge warn">⚠️</span></td><td>Только VPS-подобный профиль локально (VPS не арендован, реш. 601). Настоящий деплой — за пользователем по <code>deploy/vps/README.md</code></td></tr>
+  <tr><td>Экономика, записка ВКР, руководство, акт</td><td><span class="badge ok">✅</span> <span class="badge todo">данные</span></td><td>≈ 79 стр.; <code>--final</code> падает только на данных пользователя (заглушки, TODO, титул)</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="problems">4. Проблемы и недоделки</h2>
+<p class="note">Приоритеты: <span class="badge bad">P1</span> закрыть до защиты, иначе на защите будет вопрос без ответа; <span class="badge warn">P2</span> закрыть до реальной эксплуатации; <span class="badge info">P3</span> развитие и качество.</p>
+
+<h3 id="p-unverified" style="margin-top:18px">4.1 Что не проверено</h3>
+<div class="prio p1">
+  <h4><span class="badge bad">P1</span> До защиты</h4>
+  <ul>
+    <li><b>QR-камера</b>: на стенде QR подавался через <code>DEV_PROVISION_QR</code>, CameraX + ZXing на живой камере не запускались.</li>
+    <li><b>Планшет Android 8.0 в режиме DO (MVP-B)</b>: DO, киоск и <code>reboot</code> проверены только на эмуляторе <code>rf-api36-do</code>.</li>
+    <li><b>Настоящий Linux-VPS</b>: <code>deploy.sh</code> с правами секретов (RV-6) проверен только на ФС Linux VM Docker; firewall (<code>firewall.md</code>, IPv6 — RV-45), Let's Encrypt и домен не настраивались; CI-деплой по тегу (<code>.github/workflows/deploy.yml</code>) не запускался — нет VPS и секретов окружения.</li>
+    <li><b>Дозапись сертификата и ремонт ключа mTLS (RV-9) на живом агенте</b>: есть только модульные тесты <code>RenewCertificateTest</code>.</li>
+    <li><b>S2 после исправления V-2</b> не повторялся. Агент через Toxiproxy подключался только по паролю: mTLS через прокси не провести.</li>
+  </ul>
+</div>
+<div class="prio p2">
+  <h4><span class="badge warn">P2</span> Важно, но приёмку не ломает</h4>
+  <ul>
+    <li>Desktop: <b>сохранение CSV через системный диалог</b> и <b>создание правила в UI</b> не проверены (правило создано через API). Весь Desktop проверялся без окна, харнессом.</li>
+    <li>Живой агент (эмулятор) в сценарии V-7: агентская часть покрыта <code>DisconnectPolicyTest</code>, серверная — <code>K3ScenariosTest</code>.</li>
+    <li><b>Батарея агента</b> не измерялась (на эмуляторе нельзя). RS2 измерен за 15 мин вместо 30, пробы падали <code>tls_error</code>.</li>
+    <li><b>Суточный прогон 10 000</b> не проводился: окно 12 мин, остальное экстраполировано. Машина локальная, «не с нуля» (в БД лежали данные шагов 17.1–17.3); <code>availability</code> мерили одним запросом; пересчёт профиля шёл после окна, при отключённых устройствах.</li>
+    <li><b>Сжатие на реальных часовых чанках</b> не измерено: синтетика даёт ×13,8/×22,3, 12-минутный факт ×6,8/×12,6. Отсюда разброс прогноза диска 60–135 ГиБ за 30 сут.</li>
+    <li><b>Задержка доставки R-03 в WS</b> не замерялась (в П было 0,53–0,56 с). S3 проверен коротким сценарием вместо <code>sm04</code>.</li>
+    <li>События устройств чужого ресторана в WS наблюдателя отдельно не провоцировались: фильтр покрыт только <code>RealtimeScopeTest</code>.</li>
+    <li>Датчики (освещённость, температуры под DO), SSID и акселерометр — только модульные тесты.</li>
+    <li>Android-консоль в Д — только smoke под support.</li>
+  </ul>
+</div>
+
+<h3 id="p-minor" style="margin-top:22px">4.2 Открытые Minor ревью ДМ16 (RV-21…RV-78, все 58 открыты)</h3>
+<p class="note">Подробности, файлы и строки — <code>docs/reports/3-diploma/review.md</code>, раздел «Minor». Пометка <span class="badge warn">P2</span> — пункты, связанные с безопасностью или потерей данных; их стоит закрыть первыми.</p>
+<table>
+  <tr><th style="width:150px">Область</th><th>Находки</th></tr>
+  <tr><td><b>Доступ, сессии, аудит, команды</b> (14)</td><td>
+    <span class="badge warn">P2</span> RV-21 наблюдатель видит в инцидентах сведения о соседних ресторанах (<code>suppressedAlerts</code>, <code>otherRestaurantsOk</code>);
+    <span class="badge warn">P2</span> RV-24 нет denylist <code>jti</code>, access JWT действует до 15 мин после выхода;
+    <span class="badge warn">P2</span> RV-26 две копии списка опасных команд без теста на равенство;
+    <span class="badge warn">P2</span> RV-27 отказы 412 не попадают в аудит;
+    RV-22 лишний <code>auth.logout</code>; RV-23 матрица не проверяет отсутствие побочных эффектов; RV-25 <code>command_confirmations</code> не чистится; RV-28 регистрация без CSR и выпуск кодов не связаны в аудите; RV-29/RV-30 неполные <code>details</code>/<code>objectType</code>; RV-31 групповые команды без идемпотентности, лимит считается до отсева; RV-32 неизменяемость <code>audit_log</code> — только соглашение; RV-33 нет теста параллельного погашения токена; RV-34 логин в <code>login_failed</code> не маскируется; RV-35 KDoc.</td></tr>
+  <tr><td><b>mTLS, DynSec, развёртывание</b> (11)</td><td>
+    <span class="badge warn">P2</span> RV-42 Actions закреплены по тегу, а не по SHA, нет <code>persist-credentials: false</code>;
+    <span class="badge warn">P2</span> RV-43 nginx без <code>ssl_ciphers</code> и <code>limit_req</code>;
+    <span class="badge warn">P2</span> RV-44 <code>pg-backup</code> работает от root, дампы не шифруются;
+    <span class="badge warn">P2</span> RV-45 нет <code>ip6tables</code>;
+    RV-36 <code>dynsec-sync</code> только добавляет, но не удаляет; RV-37 разбор ASN.1 и <code>notAfter</code> CA; RV-38 сессия <code>dynsec-sync</code>; RV-39 широкие полномочия учётки <code>backend</code> (принятый риск); RV-40 компенсация <code>createClient</code> при <code>Failure</code>; RV-41 путь ключа CA; RV-46 <code>test-security.sh</code> на VPS с публичным сертификатом.</td></tr>
+  <tr><td><b>Агент</b> (8)</td><td>
+    <span class="badge warn">P2</span> RV-47 <code>allowedApps</code> и пакет киоска проверяются только по формату (можно разрешить Settings);
+    <span class="badge warn">P2</span> RV-48 злой QR перерегистрирует устройство без подтверждения;
+    <span class="badge warn">P2</span> RV-52 release без CA собирается молча;
+    RV-49 предел PEM при записи; RV-50 гонки регистрации и продления; RV-51 транспорт при автопереподключении; RV-53 повторная свёртка часа, чтение буфера на каждом тике; RV-54 двойной <code>startLockTask</code>.</td></tr>
+  <tr><td><b>Консоль</b> (13)</td><td>RV-55 опрос групповой команды; RV-56 зависание «Сохранить»; RV-57 двойное удаление переопределения; RV-58 сырые английские ошибки полей; RV-59 нет «Повторить» без <code>/me</code>; RV-60 код в буфере обмена не очищается; RV-61 имя ресторана для групповой команды; RV-62 карточка после создания ресторана; RV-63 поиск в провижининге; RV-64 тест <code>support sees seven</code>; RV-65 нет таймера токена подтверждения; RV-66 <code>--snapshot-tour</code>; RV-67 родитель <code>FileDialog</code>.</td></tr>
+  <tr><td><b>Данные и производительность</b> (11)</td><td>
+    <span class="badge warn">P2</span> RV-74 дубликат <code>pkg</code> в <code>apps</code> роняет пачку ingest (poison);
+    <span class="badge warn">P2</span> RV-71 обратный порядок блокировок профиль/тень (40P01 → 500);
+    RV-68 идемпотентность V10; RV-69 <code>telemetry_1h</code> никто не читает; RV-70 N+1 в «X из Y» и пагинация <code>pending</code>; RV-72 <code>MatureConditions</code> O(S×N); RV-73 R-12 у офлайн-устройств, загрузка всех теней; RV-75 устройства <code>poll</code> в отчётах; RV-76 инциденты обрезаются до 1 000; RV-77 формулы CSV с ведущими пробелами; RV-78 500 вместо 409 на гонке UNIQUE.</td></tr>
+</table>
+
+<h3 id="p-limits" style="margin-top:22px">4.3 Принятые ограничения (осознанные решения)</h3>
+<ul>
+  <li><span class="badge warn">P2</span> <b>Отзыв сертификата на брокере</b> работает только через пароль DynSec и <code>disableClient</code>: CRL Mosquitto перечитывает лишь при перезапуске. Компенсация — продление раз в сутки (реш. 630, 769).</li>
+  <li><span class="badge warn">P2</span> <b>Нет сторожа «нет данных дольше N × интервал → offline»</b>: если LWT потеряется, статус может остаться online (реш. 797).</li>
+  <li><span class="badge warn">P2</span> <b>Диск VPS:</b> с полным <code>payload jsonb</code> установившийся объём при 10 000 устройств ≈ 66 ГиБ, без него ≈ 29 ГиБ. Нужен диск 100–150 ГБ.</li>
+  <li><span class="badge info">P3</span> Экрана управления пользователями нет, есть CLI <code>user</code> и <code>user-disable</code> (в FR-CN его нет, реш. 612, 767).</li>
+  <li><span class="badge info">P3</span> Пороги агента задаются профилем, а редактор правил настраивает включение, длительность, часы и серверные параметры (реш. 656). Рабочие часы не управляют киоском (778).</li>
+</ul>
+
+<h3 id="p-thesis" style="margin-top:22px">4.4 Оговорки в записке</h3>
+<ul>
+  <li><span class="badge bad">P1</span> <b>Экономика (п. 4.3) посчитана на примерных данных</b> (100 ресторанов, 600 устройств). NPV за 3 года отрицательный: −1 125 522 ₽ по прямому эффекту и −47 495 ₽ с косвенным эффектом (сокращение потерь от простоя), дисконтированная окупаемость 3,1 года. Безубыточность наступает от <b>≈ 103 ресторанов</b> с косвенным эффектом и от <b>≈ 271</b> по прямому. Вывод зависит от реальных данных предприятия.</li>
+  <li>«На VPS» означает VPS-подобный профиль; DO и RS1/RS2 измерены на эмуляторе; 10 000 — окно 12 мин с экстраполяцией; QR подавался без камеры. В тексте это оговорено так же, как в отчёте этапа.</li>
+  <li>Трудоёмкость (940 ч) — оценка автора, помечена <code>[[TODO проверить]]</code>. Лицензия TimescaleDB описана как Community / Timescale License, условия для собственного VPS тоже под TODO.</li>
+  <li>Генератор: 3 предупреждения (листинги 16–22 строк); 11 длинных строк таблиц переносятся; содержание и NUMPAGES обновляет Word; «Продолжение таблицы» вписывается вручную; формулы (4.1)–(4.3) набраны абзацем (их можно заменить редактором формул Word).</li>
+</ul>
+
+<h3 id="p-docs" style="margin-top:22px">4.5 Хвосты в репозитории</h3>
+<ul>
+  <li><span class="badge info">P3</span> <code>docs/reports/3-diploma/README.md</code>, <code>docs/handoff.md</code> и <code>swarm-report/diploma-2026-12-05.md</code> писались до слияния D. В них осталось «закрыт, кроме финала записки» и «слить D — оркестратор», хотя D уже слита (<code>40d5eec</code>). Пункт об <code>openapi.yaml</code> в «Направлениях развития» тоже устарел: исправлено в <code>3d3c854</code>.</li>
+  <li><span class="badge info">P3</span> Ветки <code>stage/3-diploma-agent</code>, <code>stage/3-diploma-console</code>, <code>stage/3-diploma-thesis</code> и <code>worktree-agent-ad4fefe235c6155f0</code> слиты, их можно удалить.</li>
+  <li><span class="badge info">P3</span> <code>AGENTS.md</code> (копия <code>CLAUDE.md</code>) не отслеживается git.</li>
+</ul>
+
+<h3 id="p-future" style="margin-top:22px">4.6 Направления развития</h3>
+<div class="cols">
+  <div>
+    <h4>Из Rulings ДМ18 и валидации</h4>
+    <ul>
+      <li>CRL/OCSP или плагин авторизации по CN на mTLS-листенере (769).</li>
+      <li>Сторож «нет данных → offline» (797).</li>
+      <li>Не хранить полный <code>payload jsonb</code> телеметрии (≈ 29 вместо ≈ 66 ГиБ, 764).</li>
+      <li>Показывать ошибки mTLS в экране статуса и мастере агента (776).</li>
+      <li>Взвешивать <code>telemetry_1h</code> по <code>samples</code> (763).</li>
+      <li>Агрегат 5 мин с гистограммой для суточных окон доступности (774).</li>
+      <li>Экран управления пользователями в Desktop; суточный нагрузочный прогон на настоящем VPS.</li>
+    </ul>
+  </div>
+  <div>
+    <h4>Кандидаты ТЗ 17.2 (не приняты в Д)</h4>
+    <ul>
+      <li>Подписанный allowlist <code>watchedApps</code>/<code>install_update</code>; доступ техника к DO-операциям в release; замеры RS1/RS2 внутри агента; разрешение на локальную сеть при <code>targetSdk 37</code>; wake lock на батарейных устройствах.</li>
+    </ul>
+    <h4>ТЗ 17.1</h4>
+    <ul>
+      <li>Prometheus/Grafana, интеграция с СУ, push и Telegram, Desktop-агент, устройства курьеров, SDK, OTA агента, прогнозирование отказов, отказоустойчивость (кластер брокера, несколько backend, резервирование БД).</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="todo">5. Что сделать пользователю</h2>
+<ol class="steps">
+  <li><span class="badge todo">записка</span> <b>41 заглушку <code>[[ДАННЫЕ ПРЕДПРИЯТИЯ: …]]</code></b> (гл. 1 — 16, гл. 4 — 9, акт о тестировании, прил. В — 10, прочие — 6; акт уже входит в 41) заполнить в тексте, а данные экономики — в <code>tools/diploma/economics_inputs.json</code>, затем запустить <code>economics.py</code>.</li>
+  <li><span class="badge todo">записка</span> <b>Титул:</b> <code>cp docs/diploma/title.example.yaml docs/diploma/title.local.yaml</code>, вписать 9 полей (ФИО, группа, шифр, руководитель, консультанты, нормоконтролёр, год). Файл в <code>.gitignore</code>.</li>
+  <li><span class="badge todo">записка</span> <b>16 меток <code>[[TODO проверить: …]]</code></b>: зарплата по Росстату (ОКВЭД 62), норма часов 2026 г., тариф 0,2 %, трудоёмкость по журналу, стоимость компьютера, лицензия Timescale для своего VPS, тарифы VPS (Timeweb / Selectel / REG.RU), продление домена .ru, ключевая ставка Банка России, стоимость Android Management API, выходные данные источников (гл. 1, 3, 4, <code>99-sources.md</code>).</li>
+  <li><span class="badge todo">решение</span> <b>Упоминать ли ИИ-инструменты</b> в п. 4.2 «Особенности организации разработки». Сейчас в записке их нет. Сверьтесь с требованиями кафедры.</li>
+  <li><span class="badge todo">решение</span> <b>Экономика:</b> на примерных данных NPV отрицательный, окупаемость наступает от ≈ 103 ресторанов (с косвенным эффектом) или ≈ 271 (только прямой). С реальными данными ООО «…» расчёт пересчитается, и выводы п. 4.3.6 и заключения, возможно, придётся переформулировать.</li>
+  <li><span class="badge todo">записка</span> <b>Пересборка:</b> <code>/tmp/rf-venv/bin/python -I tools/diploma/build_thesis.py --strict --final</code> — ошибок быть не должно; затем <code>build_slides.py</code>.</li>
+  <li><span class="badge todo">записка</span> <b>Вёрстка в Word:</b> обновить поля (F9 по оглавлению, NUMPAGES в реферате), вписать «Продолжение таблицы», проверить перенос 11 длинных строк, сохранить PDF.</li>
+  <li><span class="badge todo">записка</span> <b>Антиплагиат ≤ 25 %</b> по памятке кафедры.</li>
+  <li><span class="badge bad">до защиты</span> <b>VPS:</b> арендовать 4 vCPU / 8 ГБ с <b>диском 100–150 ГБ</b>, развернуть по <code>deploy/vps/README.md</code> (домен, Let's Encrypt, firewall, секреты CI). После этого можно повторить S2 и <code>test-security.sh</code> с публичным сертификатом.</li>
+  <li><span class="badge bad">до защиты</span> <b>Планшет и QR-камера:</b> проверить DO, киоск и регистрацию по QR на реальном планшете Android 8.0 (MVP-B).</li>
+  <li><span class="badge info">git</span> <b>Слияние:</b> <code>stage/3-diploma</code> → <code>main</code>, тег <code>diploma</code>, push. Это делаете вы. <code>main</code> уже содержит слитую практику и тоже не запушен. Репозиторий публичный, поэтому перед push нужен скан истории на секреты.</li>
+  <li><span class="badge info">git</span> <b><code>AGENTS.md</code></b> не в git (копия <code>CLAUDE.md</code>): решите, коммитить его, удалить или исключить.</li>
+  <li><span class="badge info">git</span> <b><code>diplom.info/</code></b> исключён локально через <code>.git/info/exclude</code>. В git не добавлять: репозиторий публичный.</li>
+</ol>
+
+<p class="note" style="margin-top:30px">Отчёт собран по <code>docs/reports/3-diploma/*</code>, <code>docs/experiments/load-10k.md</code>, <code>docs/diploma/*</code>, <code>docs/handoff.md</code>, <code>swarm-report/*</code> и <code>git log main..stage/3-diploma</code> на 05.12.2026. 19 снимков.</p>
+
+</div>
+</body>
+</html>
