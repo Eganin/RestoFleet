@@ -1,5 +1,7 @@
 package ru.restofleet.server.data.di
 
+import ru.restofleet.server.domain.profile.AreaRecompute
+import ru.restofleet.server.domain.profile.BackgroundAreaRecompute
 import ru.restofleet.server.data.jobs.CoroutineBackgroundJobs
 import ru.restofleet.server.domain.common.BackgroundJobs
 import ru.restofleet.server.domain.profile.DesiredRecompute
@@ -228,6 +230,8 @@ val domainModule = module {
     factoryOf(::DesiredResolver)
     factoryOf(::ProfileArea)
     single { DesiredRecompute(get(), get(), get(), get(), get(), get(), get()) }
+    // serve: пересчёт области в фоне; одноразовые команды подменяют на пустой (server:app, реш. 772)
+    single<AreaRecompute> { BackgroundAreaRecompute(get(), get()) }
     factoryOf(::ListProfiles)
     factoryOf(::GetProfile)
     factoryOf(::UpdateProfile)

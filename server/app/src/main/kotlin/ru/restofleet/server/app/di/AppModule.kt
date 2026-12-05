@@ -1,5 +1,6 @@
 package ru.restofleet.server.app.di
 
+import ru.restofleet.server.domain.profile.AreaRecompute
 import ru.restofleet.server.api.ReportUseCases
 import ru.restofleet.server.api.RuleUseCases
 import ru.restofleet.server.domain.alert.usecase.MatureConditions
@@ -105,9 +106,18 @@ class ServeJobs(
 }
 
 /** Модули `serve`; для `migrate`/`seed` — без [apiModule] (JWT им не нужен). */
+/**
+ * Одноразовые команды (`migrate`, `seed`, `user`): брокера нет — пересчёт области не запускается (реш. 772);
+ * заменяет `BackgroundAreaRecompute` из `domainModule`.
+ */
+private val oneShotRecomputeModule = module {
+    single<AreaRecompute> { AreaRecompute { } }
+}
+
 fun serveModules(runtime: RuntimeConfig): List<Module> = listOf(appModule(runtime), dataModule, domainModule, apiModule)
 
-fun databaseModules(runtime: RuntimeConfig): List<Module> = listOf(appModule(runtime), dataModule, domainModule)
+fun databaseModules(runtime: RuntimeConfig): List<Module> =
+    listOf(appModule(runtime), dataModule, domainModule, oneShotRecomputeModule)
 
 /** Use cases маршрутам — параметрами (арх. разд. 8): `get()` только здесь, в composition root. */
 fun apiUseCases(koin: Koin): ApiUseCases = with(koin) {

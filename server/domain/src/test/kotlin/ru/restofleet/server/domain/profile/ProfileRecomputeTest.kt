@@ -105,14 +105,15 @@ class ProfileRecomputeTest {
     fun workHoursOrTimezoneChangeRecomputesTheRestaurantAreaOtherFieldsDoNot() = runTest {
         w.restaurant("r-1")
         val ids = devices(3)
-        val updateRestaurant = UpdateRestaurant(w.restaurants, w.audit, w.tx, w.clock, recompute, w.jobs)
+        val updateRestaurant =
+            UpdateRestaurant(w.restaurants, w.audit, w.tx, w.clock, BackgroundAreaRecompute(recompute, w.jobs))
 
         updateRestaurant(RestaurantId("r-1"), RestaurantPatch(name = "Новое имя"))
         assertThat(w.jobs.launched).isEmpty()
         val hours = WorkSchedule(mapOf("mon" to listOf(WorkInterval("09:00", "18:00"))))
         updateRestaurant(RestaurantId("r-1"), RestaurantPatch(workHours = hours))
 
-        assertThat(w.jobs.launched).containsExactly("restaurant r-1 work hours")
+        assertThat(w.jobs.launched).containsExactly("restaurant r-1 recompute")
         ids.forEach { id ->
             val desired = w.db.state.shadows.getValue(id).desired
             assertThat(desired["workHours"]).isNotNull()

@@ -75,6 +75,17 @@ class BackendOnPostgresTest {
     }
 
     @Test
+    fun `seed and user need neither the broker nor its CA - the stand seed container has none`() {
+        // ДМ18 на стенде (реш. 772): правка часов ресторана тянула пересчёт desired с публикацией в MQTT
+        run(listOf("migrate"), env)
+        val noBroker = env + ("RF_MQTT_CAFILE" to "/nonexistent/ca.crt")
+        val args = listOf("seed", "--restaurants", "$seedDir/restaurants.yaml", "--users", "$seedDir/users.yaml")
+
+        assertThat(run(args, noBroker)).isEqualTo(0)
+        assertThat(run(args, noBroker)).isEqualTo(0)
+    }
+
+    @Test
     fun `seed fails when the admin secret is missing`() {
         run(listOf("migrate"), env)
         val args = listOf(

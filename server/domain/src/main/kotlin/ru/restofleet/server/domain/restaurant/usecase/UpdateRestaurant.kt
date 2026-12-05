@@ -5,10 +5,9 @@ import ru.restofleet.server.domain.audit.AuditActions
 import ru.restofleet.server.domain.audit.AuditActor
 import ru.restofleet.server.domain.audit.AuditObjects
 import ru.restofleet.server.domain.audit.AuditTrail
-import ru.restofleet.server.domain.common.BackgroundJobs
 import ru.restofleet.server.domain.common.ServerError
 import ru.restofleet.server.domain.common.TransactionRunner
-import ru.restofleet.server.domain.profile.DesiredRecompute
+import ru.restofleet.server.domain.profile.AreaRecompute
 import ru.restofleet.server.domain.profile.ProfileKey
 import ru.restofleet.server.domain.profile.ProfileScope
 import ru.restofleet.server.domain.restaurant.Restaurant
@@ -31,8 +30,7 @@ class UpdateRestaurant(
     private val audit: AuditTrail,
     private val tx: TransactionRunner,
     private val clock: Clock,
-    private val recompute: DesiredRecompute,
-    private val jobs: BackgroundJobs,
+    private val areaRecompute: AreaRecompute,
 ) {
     suspend operator fun invoke(
         id: RestaurantId,
@@ -79,8 +77,7 @@ class UpdateRestaurant(
             }
         }
         if (result is Outcome.Success && scheduleChanged) {
-            val key = ProfileKey(ProfileScope.RESTAURANT, id.value)
-            jobs.launch("restaurant ${id.value} work hours") { recompute.apply(key) }
+            areaRecompute.request(ProfileKey(ProfileScope.RESTAURANT, id.value))
         }
         return result
     }

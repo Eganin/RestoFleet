@@ -41,7 +41,7 @@ class AuditTrailTest {
     private val admin = AuditActor("u-1", "admin", "admin")
 
     private val create = CreateRestaurant(w.restaurants, w.audit, w.tx, w.ids, w.clock)
-    private val update = UpdateRestaurant(w.restaurants, w.audit, w.tx, w.clock, w.recompute, w.jobs)
+    private val update = UpdateRestaurant(w.restaurants, w.audit, w.tx, w.clock, w.areaRecompute)
     private val desired =
         UpdateDesired(w.devices, w.shadows, w.publisher, w.audit, w.tx, w.clock, w.profiles, w.resolver, w.bus)
     private val send = SendCommand(w.devices, w.commands, w.publisher, w.audit, w.confirmations, w.tx, w.ids, w.clock)
