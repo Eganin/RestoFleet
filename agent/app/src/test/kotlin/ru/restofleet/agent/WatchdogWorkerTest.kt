@@ -13,7 +13,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import io.mockk.coEvery
+import io.mockk.coVerify
 import ru.restofleet.agent.data.lifecycle.ServiceStarter
+import ru.restofleet.agent.domain.usecase.RenewCertificate
+import ru.restofleet.agent.domain.certificate.RenewalOutcome
 
 @RunWith(RobolectricTestRunner::class)
 class WatchdogWorkerTest {
@@ -24,13 +28,15 @@ class WatchdogWorkerTest {
     @Test
     fun doWorkEnsuresServiceRunningWithWatchdogReasonAndSucceeds() {
         val starter = mockk<ServiceStarter>(relaxed = true)
+        val renew = mockk<RenewCertificate>()
+        coEvery { renew() } returns RenewalOutcome.NotDue
         val worker = TestListenableWorkerBuilder<WatchdogWorker>(context)
             .setWorkerFactory(object : WorkerFactory() {
                 override fun createWorker(
                     appContext: Context,
                     workerClassName: String,
                     workerParameters: WorkerParameters,
-                ): ListenableWorker = WatchdogWorker(appContext, workerParameters, starter)
+                ): ListenableWorker = WatchdogWorker(appContext, workerParameters, starter, renew)
             })
             .build()
 
@@ -38,5 +44,6 @@ class WatchdogWorkerTest {
 
         assertThat(result).isEqualTo(ListenableWorker.Result.success())
         verify(exactly = 1) { starter.ensureRunning("watchdog") }
+        coVerify(exactly = 1) { renew() }
     }
 }

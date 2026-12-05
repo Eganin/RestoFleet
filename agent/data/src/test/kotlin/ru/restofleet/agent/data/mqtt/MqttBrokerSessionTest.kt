@@ -22,6 +22,7 @@ import ru.restofleet.shared.kernel.Clock
 import ru.restofleet.shared.kernel.DeviceId
 import ru.restofleet.shared.kernel.IdGenerator
 import ru.restofleet.shared.kernel.Outcome
+import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.TrustManagerFactory
 
 internal class FakeLink(
@@ -37,6 +38,7 @@ internal class FakeLink(
     var onPublish: (OutboundMessage) -> Unit = {}
     var publishResult: (OutboundMessage) -> Outcome<Unit, MqttError> = { Outcome.Success(Unit) }
     var subscribeResult: Outcome<Unit, MqttError> = Outcome.Success(Unit)
+    var subscribeResultFor: (List<String>) -> Outcome<Unit, MqttError> = { subscribeResult }
 
     override suspend fun connect(): Outcome<String, MqttError> {
         trace += "connect:$connId"
@@ -46,7 +48,7 @@ internal class FakeLink(
     override suspend fun subscribe(topics: List<String>): Outcome<Unit, MqttError> {
         trace += "subscribe:${topics.joinToString(",")}"
         subscriptions += topics
-        return subscribeResult
+        return subscribeResultFor(topics)
     }
 
     override suspend fun publish(message: OutboundMessage): Outcome<Unit, MqttError> {
@@ -68,10 +70,19 @@ internal class FakeLinkFactory(private val trace: MutableList<String>) : MqttLin
     val queue = ArrayDeque<FakeLink>()
     val settingsSeen = mutableListOf<BrokerSettings>()
     val trustSeen = mutableListOf<TrustManagerFactory>()
+    val keysSeen = mutableListOf<KeyManagerFactory?>()
+    val configsSeen = mutableListOf<MqttSessionConfig>()
 
-    override fun create(settings: BrokerSettings, trust: TrustManagerFactory, configs: ConnectionConfigs): MqttLink {
+    override fun create(
+        settings: BrokerSettings,
+        trust: TrustManagerFactory,
+        keys: KeyManagerFactory?,
+        configs: ConnectionConfigs,
+    ): MqttLink {
         settingsSeen += settings
         trustSeen += trust
+        keysSeen += keys
+        configsSeen += configs.next()
         return queue.removeFirst()
     }
 }

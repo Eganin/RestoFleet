@@ -3,6 +3,7 @@ package ru.restofleet.agent.presentation.setup.viewmodel.model
 import ru.restofleet.agent.domain.capability.Permission
 import ru.restofleet.agent.domain.error.ProvisionError
 import ru.restofleet.agent.domain.model.Registration
+import ru.restofleet.agent.domain.model.Vendor
 import ru.restofleet.agent.presentation.common.SettingsTarget
 import ru.restofleet.console.core.mvi.contract.MviState
 
@@ -22,6 +23,10 @@ data class SetupSession(
     val error: ProvisionError? = null,
     val registration: Registration? = null,
     val labAvailable: Boolean = false,
+    /** Открыт экран сканирования QR (FR-AG-11). */
+    val scanning: Boolean = false,
+    /** Производитель для инструкции «автозапуск и батарея» (AG-04). */
+    val vendor: Vendor = Vendor.OTHER,
 ) : MviState
 
 /** Стенд с точки зрения эмулятора: nginx `apk-host` проксирует `/api/` на бэкенд (реш. 211, контракт K2). */

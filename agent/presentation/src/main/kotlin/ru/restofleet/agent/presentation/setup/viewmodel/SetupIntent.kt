@@ -18,6 +18,13 @@ sealed interface SetupIntent : MviIntent {
         data class EditCode(val text: String) : User
         data object Submit : User
 
+        /** QR провижининга (FR-AG-11): открыть сканер, закрыть его, прочитанная строка QR. */
+        data object StartScan : User
+        data object CancelScan : User
+        data class QrScanned(val text: String) : User {
+            override fun toString(): String = "QrScanned(text=***)"
+        }
+
         /** Результат → экран статуса. */
         data object Finish : User
         data object OpenLab : User

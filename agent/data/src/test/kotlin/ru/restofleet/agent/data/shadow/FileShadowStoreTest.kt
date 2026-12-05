@@ -10,8 +10,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import ru.restofleet.agent.domain.model.DesiredShadow
+import ru.restofleet.agent.domain.model.KioskSpec
+import ru.restofleet.agent.domain.model.ProbeKind
 import ru.restofleet.agent.domain.model.ProbeTarget
 import ru.restofleet.agent.domain.model.Thresholds
+import ru.restofleet.shared.shadow.WorkInterval
+import ru.restofleet.shared.shadow.WorkSchedule
 import java.io.File
 
 class FileShadowStoreTest {
@@ -40,6 +44,32 @@ class FileShadowStoreTest {
 
         assertThat(loaded!!.probes.single().expectedStatus).isNull()
         assertThat(loaded.version).isEqualTo(5)
+    }
+
+    @Test
+    fun diplomaFieldsSurviveARestart() = runTest {
+        val diploma = shadow.copy(
+            workHours = WorkSchedule(mapOf("fri" to listOf(WorkInterval("09:00", "02:00")))),
+            timezone = "Europe/Moscow",
+            kiosk = KioskSpec(true, "com.android.chrome", "https://kitchen.example/"),
+            allowedApps = listOf("com.android.chrome"),
+            probes = shadow.probes + ProbeTarget("gw", "", 2_000, kind = ProbeKind.GATEWAY),
+        )
+        FileShadowStore(file()).save(diploma)
+
+        assertThat(FileShadowStore(file()).load()).isEqualTo(diploma)
+    }
+
+    @Test
+    fun fileOfThePracticeStageHasNoDiplomaFields() = runTest {
+        FileShadowStore(file()).save(shadow)
+
+        val loaded = FileShadowStore(file()).load()!!
+
+        assertThat(loaded.kiosk).isNull()
+        assertThat(loaded.allowedApps).isNull()
+        assertThat(loaded.workHours).isNull()
+        assertThat(file().readText()).doesNotContain("kiosk")
     }
 
     @Test

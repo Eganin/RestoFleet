@@ -6,7 +6,9 @@ import ru.restofleet.server.simulator.domain.model.DesiredUpdate
 import ru.restofleet.server.simulator.domain.model.IncomingCommand
 import ru.restofleet.server.simulator.domain.model.ProbeTarget
 import ru.restofleet.server.simulator.domain.model.Thresholds
+import ru.restofleet.shared.kernel.DeviceId
 import ru.restofleet.shared.protocol.RfJson
+import ru.restofleet.shared.protocol.dto.BroadcastCommandDto
 import ru.restofleet.shared.protocol.dto.CommandRequestDto
 import ru.restofleet.shared.protocol.dto.ShadowDesiredDto
 import ru.restofleet.shared.protocol.rest.PollCommandsResponseDto
@@ -43,6 +45,15 @@ object InboundMapper {
         receivedAtNanos = receivedAtNanos,
         correlationData = correlationData,
     )
+
+    /**
+     * Групповая команда ресторана (`rf/v1/rest/<id>/broadcast`, реш. 614, ДМ13.1): для своей роли — обычная команда с
+     * `cmdId = <groupId>:<deviceId>` (ответ в свой `cmd/res`), для чужой роли или битого JSON — `null`.
+     */
+    fun broadcast(json: String, deviceId: DeviceId, role: String, receivedAtNanos: Long): IncomingCommand? =
+        decode { RfJson.decodeFromString(BroadcastCommandDto.serializer(), json) }
+            ?.takeIf { it.appliesTo(role) }
+            ?.let { command(it.toRequest(deviceId), receivedAtNanos) }
 
     fun pollCommands(json: String, receivedAtNanos: Long): List<IncomingCommand>? =
         decode { RfJson.decodeFromString(PollCommandsResponseDto.serializer(), json) }

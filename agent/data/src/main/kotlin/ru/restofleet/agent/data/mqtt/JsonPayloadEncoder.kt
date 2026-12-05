@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import ru.restofleet.agent.data.mqtt.mapping.EventMapper
 import ru.restofleet.agent.data.mqtt.mapping.ProbeMapper
+import ru.restofleet.agent.data.mqtt.mapping.ShadowMapper
 import ru.restofleet.agent.data.mqtt.mapping.TelemetryMapper
 import ru.restofleet.agent.domain.command.CommandOutcome
 import ru.restofleet.agent.domain.command.CommandStatus
@@ -22,6 +23,7 @@ import ru.restofleet.shared.protocol.dto.ShadowReportedDto
 import ru.restofleet.shared.protocol.dto.TelemetryConfigDto
 import ru.restofleet.shared.protocol.dto.TelemetryDto
 import ru.restofleet.shared.protocol.dto.ThresholdsDto
+import ru.restofleet.shared.protocol.dto.WorkHoursDto
 
 /**
  * [PayloadEncoder] протокола: JSON UTF-8 по DTO из `shared:protocol` (решение 3.2 о `result`: значения-строки,
@@ -63,7 +65,7 @@ class JsonPayloadEncoder : PayloadEncoder {
             probes = s.probes.map {
                 ProbeTargetDto(
                     id = it.id,
-                    type = "http",
+                    type = it.kind.code,
                     url = it.url,
                     intervalSec = it.intervalSec,
                     timeoutMs = it.timeoutMs,
@@ -72,6 +74,10 @@ class JsonPayloadEncoder : PayloadEncoder {
                     expectedStatus = it.expectedStatus,
                 )
             },
+            workHours = s.workHours?.let(WorkHoursDto::from),
+            timezone = s.timezone,
+            kiosk = ShadowMapper.kioskDto(s.kiosk),
+            allowedApps = s.allowedApps,
             appliedVersion = s.version,
             appliedAt = appliedAt,
             errors = errors,

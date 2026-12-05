@@ -12,6 +12,8 @@ sealed interface SetupAction : MviAction {
     data class BaseUrlChanged(val text: String) : SetupAction
     data class CodeChanged(val text: String) : SetupAction
     data object SubmitStarted : SetupAction
+    data object ScanStarted : SetupAction
+    data object ScanClosed : SetupAction
     data class SubmitFailed(val error: ProvisionError) : SetupAction
     data class Provisioned(val registration: Registration) : SetupAction
 }

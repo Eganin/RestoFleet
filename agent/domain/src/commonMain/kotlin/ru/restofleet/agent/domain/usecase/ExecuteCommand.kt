@@ -58,6 +58,7 @@ class ExecuteCommand(
         Command.Reboot -> admin.reboot().toOutcome()
         is Command.InstallApk -> admin.installApk(command.pkg, command.url, command.sha256).toOutcome()
         is Command.LockTask -> admin.startLockTask(command.pkg, command.url).toOutcome()
+        Command.UnlockTask -> admin.stopLockTask().toOutcome()
         is Command.RunProbe -> onDemand.runProbe(command.target)
         Command.CollectDiagnostics -> onDemand.collectDiagnostics()
     }

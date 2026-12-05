@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
+import ru.restofleet.shared.kernel.DeviceId
 import ru.restofleet.server.simulator.data.protocol.InboundMapper
 import ru.restofleet.server.simulator.data.protocol.ProtocolMapper
 import ru.restofleet.server.simulator.domain.model.CommandReply
@@ -39,6 +40,32 @@ class ProtocolMapperTest {
         thermalStatus = "NONE", rssi = -58, freeMb = 2_048, availMb = 900, uptimeSec = 7_200,
         foregroundApp = "ru.restofleet.dummy.waiter",
     )
+
+    @Test
+    fun extendedTelemetryCarriesLightAndSsid() {
+        val dto = ProtocolMapper.telemetry(sample.copy(lightLux = 320.5, ssid = "Kitchen-5G"))
+
+        assertThat(dto.light!!.lux).isEqualTo(320.5)
+        assertThat(dto.net!!.ssid).isEqualTo("Kitchen-5G")
+        assertThat(ProtocolMapper.telemetry(sample).light).isNull()
+        assertThat(ProtocolMapper.telemetry(sample).net!!.ssid).isNull()
+    }
+
+    @Test
+    fun broadcastForTheRoleBecomesAnOwnCommandAndOthersAreSkipped() {
+        val id = DeviceId.parse("sim-0001")!!
+        val json = fixture("broadcast-command.json")
+
+        val command = InboundMapper.broadcast(json, id, "kitchen", receivedAtNanos = 7)!!
+
+        assertThat(command.cmdId).isEqualTo("g-01J9ZF:sim-0001")
+        assertThat(command.type).isEqualTo("show_message")
+        assertThat(command.params["level"]).isEqualTo("info")
+        assertThat(command.correlationData).isNull()
+        assertThat(InboundMapper.broadcast(json, id, "hall", 7)).isNull()
+        assertThat(InboundMapper.broadcast(fixture("broadcast-command-all-roles.json"), id, "hall", 7)).isNotNull()
+        assertThat(InboundMapper.broadcast("{ broken", id, "kitchen", 7)).isNull()
+    }
 
     @Test
     fun desiredFixtureIsDecodedIntoAnUpdate() {

@@ -3,6 +3,7 @@ package ru.restofleet.agent.data.mqtt
 import kotlinx.coroutines.channels.ReceiveChannel
 import ru.restofleet.agent.domain.port.BrokerSettings
 import ru.restofleet.shared.kernel.Outcome
+import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.TrustManagerFactory
 
 /** Событие соединения, которое клиент сообщает после первого успешного подключения. */
@@ -55,7 +56,18 @@ internal interface MqttLink {
 }
 
 internal fun interface MqttLinkFactory {
-    fun create(settings: BrokerSettings, trust: TrustManagerFactory, configs: ConnectionConfigs): MqttLink
+    /** [keys] — клиентский ключ для mTLS-листенера (`null` — без клиентского сертификата). */
+    fun create(
+        settings: BrokerSettings,
+        trust: TrustManagerFactory,
+        keys: KeyManagerFactory?,
+        configs: ConnectionConfigs,
+    ): MqttLink
+}
+
+/** Клиентский ключ слота [alias] и цепочка [chainPem] для TLS (`KeystoreClientKey`). */
+fun interface ClientKeyMaterial {
+    fun keyManagerFactory(alias: String, chainPem: String): Outcome<KeyManagerFactory, MqttError>
 }
 
 /** Источник PEM CA стенда: debug читает `R.raw.stand_ca`, release возвращает `null` (системным CA не доверяем). */

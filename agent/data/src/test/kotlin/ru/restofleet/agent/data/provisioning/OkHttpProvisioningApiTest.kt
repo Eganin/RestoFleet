@@ -7,6 +7,8 @@ import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.SocketEffect
+import kotlinx.serialization.builtins.serializer
+import okhttp3.Credentials
 import okhttp3.OkHttpClient
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
@@ -14,12 +16,15 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import ru.restofleet.agent.domain.error.ProvisionError
+import ru.restofleet.agent.domain.model.BrokerEndpoint
 import ru.restofleet.agent.domain.model.DeviceRole
 import ru.restofleet.agent.domain.model.ProvisionedDevice
 import ru.restofleet.shared.kernel.DeviceId
 import ru.restofleet.shared.kernel.Outcome
 import ru.restofleet.shared.protocol.RfJson
 import ru.restofleet.shared.protocol.dto.DeviceInfoDto
+import ru.restofleet.shared.protocol.rest.CertificateDto
+import ru.restofleet.shared.protocol.rest.CertificateRenewRequestDto
 import ru.restofleet.shared.protocol.rest.ProvisionRequestDto
 import java.time.Duration
 
@@ -45,7 +50,7 @@ class OkHttpProvisioningApiTest {
     private fun baseUrl() = server.url("/").toString().removeSuffix("/")
 
     private fun provision(api: OkHttpProvisioningApi = api(), url: String = baseUrl()) =
-        runBlocking { api.provision(url, "ABCD-EFGH") }
+        runBlocking { api.provision(url, "ABCD-EFGH", null) }
 
     private fun respond(code: Int, body: String, vararg headers: Pair<String, String>) {
         val builder = MockResponse.Builder().code(code).body(body)
@@ -165,6 +170,73 @@ class OkHttpProvisioningApiTest {
         server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.Stall).build())
 
         assertThat(provision()).isEqualTo(Outcome.Failure(ProvisionError.Timeout))
+    }
+
+    private val deviceCa = HeldCertificate.Builder().certificateAuthority(0).ecdsa256().commonName("device-ca").build()
+    private val leaf = HeldCertificate.Builder().ecdsa256().commonName("d-1f2e").signedBy(deviceCa).build()
+    private val chainPem = leaf.certificatePem() + deviceCa.certificatePem()
+
+    private fun mtlsBody(certificate: String, mtls: String = """{"host":"broker.example","port":8884}""") =
+        okBody.removeSuffix("}") + ",\"certificate\":" + RfJson.encodeToString(String.serializer(), certificate) +
+            ",\"mtls\":" + mtls + "}"
+
+    @Test
+    fun csrIsSentAndIssuedCertificateWithMtlsEndpointIsReturned() {
+        respond(201, mtlsBody(chainPem))
+
+        val outcome = runBlocking { api().provision(baseUrl(), "ABCD-EFGH", "CSR-PEM") }
+
+        val provisioned = (outcome as Outcome.Success).value
+        assertThat(provisioned.mtlsEndpoint).isEqualTo(BrokerEndpoint("broker.example", 8884))
+        assertThat(provisioned.certificate!!.chainPem).isEqualTo(chainPem)
+        assertThat(provisioned.certificate!!.notAfter).isEqualTo(leaf.certificate.notAfter.time)
+        val sent = RfJson.decodeFromString(ProvisionRequestDto.serializer(), server.takeRequest().body!!.utf8())
+        assertThat(sent.csr).isEqualTo("CSR-PEM")
+    }
+
+    @Test
+    fun brokenCertificateOrMtlsAddressMeansPasswordOnly() {
+        respond(201, mtlsBody("garbage"))
+        respond(201, mtlsBody(chainPem, """{"host":"bad host!","port":8884}"""))
+
+        val broken = (provision() as Outcome.Success).value
+        val badHost = (provision() as Outcome.Success).value
+
+        assertThat(broken.certificate).isNull()
+        assertThat(badHost.mtlsEndpoint).isNull()
+    }
+
+    @Test
+    fun renewSendsCsrWithBasicDeviceCredentialsAndReturnsTheCertificate() {
+        respond(200, RfJson.encodeToString(CertificateDto.serializer(), CertificateDto(chainPem, 1_900_000_000_000)))
+
+        val outcome = runBlocking { api().renew(baseUrl(), DeviceId.parse("d-1f2e")!!, "s3cr3t", "NEW-CSR") }
+
+        val issued = (outcome as Outcome.Success).value
+        assertThat(issued.notAfter).isEqualTo(1_900_000_000_000)
+        assertThat(issued.notBefore).isEqualTo(leaf.certificate.notBefore.time)
+        val request = server.takeRequest()
+        assertThat(request.url.encodedPath).isEqualTo("/api/v1/devices/self/certificate")
+        assertThat(request.headers["Authorization"]).isEqualTo(Credentials.basic("d-1f2e", "s3cr3t"))
+        assertThat(RfJson.decodeFromString(CertificateRenewRequestDto.serializer(), request.body!!.utf8()).csr)
+            .isEqualTo("NEW-CSR")
+    }
+
+    @Test
+    fun renewRefusalsAndBrokenAnswersUseProvisioningCodes() {
+        respond(429, """{"code":"rate_limited","message":"m"}""", "Retry-After" to "3600")
+        respond(200, """{"certificate":"garbage","notAfter":1}""")
+        respond(401, """{"code":"unauthorized","message":"m"}""")
+        val id = DeviceId.parse("d-1f2e")!!
+
+        assertThat(runBlocking { api().renew(baseUrl(), id, "pw", "C") })
+            .isEqualTo(Outcome.Failure(ProvisionError.RateLimited(3600)))
+        assertThat(runBlocking { api().renew(baseUrl(), id, "pw", "C") })
+            .isEqualTo(Outcome.Failure(ProvisionError.InvalidResponse))
+        assertThat(runBlocking { api().renew(baseUrl(), id, "pw", "C") })
+            .isEqualTo(Outcome.Failure(ProvisionError.Rejected("unauthorized")))
+        assertThat(runBlocking { api().renew("not a url", id, "pw", "C") })
+            .isEqualTo(Outcome.Failure(ProvisionError.InvalidBaseUrl))
     }
 
     @Test

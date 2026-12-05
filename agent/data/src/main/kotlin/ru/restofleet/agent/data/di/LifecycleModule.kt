@@ -4,8 +4,12 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import ru.restofleet.agent.domain.port.WatchedApps
+import ru.restofleet.agent.domain.model.Reading
+import ru.restofleet.agent.data.deviceadmin.HardwarePropertiesCollector
+import ru.restofleet.agent.data.collectors.LightSensorCollector
+import ru.restofleet.agent.data.collectors.SsidCollector
 import ru.restofleet.agent.data.collectors.AndroidTelemetrySource
-import ru.restofleet.agent.data.collectors.DefaultWatchedApps
 import ru.restofleet.agent.data.credentials.CredentialsCheck
 import ru.restofleet.agent.data.lifecycle.AndroidCpuWakeLock
 import ru.restofleet.agent.data.lifecycle.AndroidWizardPermissions
@@ -40,7 +44,19 @@ val lifecycleModule: Module = module {
     single<WizardPermissions> { get<DevicePermissions>() }
     single<CpuWakeLock> { AndroidCpuWakeLock(androidContext()) }
     single<SequenceSource> { InMemorySequenceSource() }
-    single<TelemetrySource> { AndroidTelemetrySource(get(), get(), get(), get(), get(), get()) }
+    // Д (ДМ12.5): SSID — только при выданной геолокации; освещённость; температуры под Device Owner
+    single<TelemetrySource> {
+        val permissions = get<DevicePermissions>()
+        val ssid = get<SsidCollector>()
+        val light = get<LightSensorCollector>()
+        val temps = get<HardwarePropertiesCollector>()
+        AndroidTelemetrySource(
+            get(), get(), get(), get(), get(), get(),
+            ssid = { if (permissions.fineLocationGranted()) (ssid.read() as? Reading.Available)?.value else null },
+            lightSensor = { light.read() },
+            temps = { temps.read() },
+        )
+    }
     single { CollectTelemetry(get(), get(), get()) }
     // Публикация телеметрии (MQTT) подключена лениво: use case берётся из mqttModule на каждом тике
     // После публикации тик проверяет пороги и передний план (EvaluateThresholds, FR-AG-40/41) — тоже из mqttModule
@@ -48,7 +64,8 @@ val lifecycleModule: Module = module {
         TelemetryTick(
             get(),
             get(),
-            get<DefaultWatchedApps>().packages,
+            // AG-46: версии в телеметрии — статический список ∪ desired.watchedApps, без перезапуска
+            { get<WatchedApps>().packages().sorted() },
             publish = { get<PublishTelemetry>()(it) },
             evaluate = { get<EvaluateThresholds>()(it) },
         )

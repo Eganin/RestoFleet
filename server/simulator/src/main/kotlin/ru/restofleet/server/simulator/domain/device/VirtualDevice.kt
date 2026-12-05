@@ -61,6 +61,8 @@ class VirtualDevice(
     private val faults: FaultPlan = FaultPlan.NONE,
     /** Режим `synthetic`: цели проверок задаёт сценарий, `desired.probes` их не заменяет (FR-SM-05). */
     private val fixedProbes: List<ProbeTarget>? = null,
+    /** Поля телеметрии Д (ДМ13.1): освещённость по времени суток и SSID ресторана. */
+    private val extendedTelemetry: Boolean = false,
 ) {
     var config: DeviceConfig = initialConfig
         private set
@@ -95,11 +97,20 @@ class VirtualDevice(
             availMb = state.availMb,
             uptimeSec = (now - bootMillis).coerceAtLeast(0L) / MS_IN_SEC,
             foregroundApp = profile.foregroundApp,
+            lightLux = if (extendedTelemetry) lightAt(dayClock.hour(now)) else null,
+            ssid = if (extendedTelemetry) SSID else null,
         )
         val sample = FaultEffects.apply(raw, faults.activeAt(now))
         val events = thresholds.evaluate(sample, config.thresholds) +
             foreground.evaluate(sample.foregroundApp, now, config.thresholds.fgAbsentMin)
         return Tick(sample, events)
+    }
+
+    /** Освещённость зала: днём (7–23 ч) 250…400 лк, ночью 2…10 лк — как у датчика планшета у окна кухни. */
+    private fun lightAt(hour: Double): Double {
+        val day = hour >= DAY_START && hour < DAY_END
+        val (base, spread) = if (day) DAY_LUX to DAY_LUX_SPREAD else NIGHT_LUX to NIGHT_SPREAD
+        return ((base + random.nextDouble() * spread) * TENTHS).roundToInt() / TENTHS
     }
 
     /** Цели проверок: из сценария в режиме `synthetic`, иначе из `desired`. */
@@ -223,6 +234,13 @@ class VirtualDevice(
     ) = CommandReply(cmd.cmdId, status, now, result, reason, cmd.correlationData)
 
     companion object {
+        private const val DAY_START = 7.0
+        private const val DAY_END = 23.0
+        private const val DAY_LUX = 250.0
+        private const val DAY_LUX_SPREAD = 150.0
+        private const val NIGHT_LUX = 2.0
+        private const val NIGHT_SPREAD = 8.0
+        private const val SSID = "RestoFleet-Kitchen"
         const val PING = "ping"
         const val SHOW_MESSAGE = "show_message"
         const val LAUNCH_APP = "launch_app"

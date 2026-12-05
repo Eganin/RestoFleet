@@ -9,8 +9,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.restofleet.agent.domain.error.ProvisionError
+import ru.restofleet.agent.domain.model.Registration
+import ru.restofleet.agent.domain.model.Vendor
 import ru.restofleet.agent.domain.usecase.GetPermissions
 import ru.restofleet.agent.domain.usecase.Provision
+import ru.restofleet.agent.domain.usecase.ProvisionFromQr
 import ru.restofleet.agent.presentation.common.guarded
 import ru.restofleet.agent.presentation.setup.api.ISetupRouter
 import ru.restofleet.agent.presentation.setup.viewmodel.SetupIntent.User
@@ -35,8 +38,16 @@ class SetupViewModel(
     labAvailable: Boolean,
     private val io: CoroutineDispatcher,
     scope: CoroutineScope = defaultScope(),
+    /** Регистрация по QR (FR-AG-11); `null` — сканер недоступен. */
+    private val provisionFromQr: ProvisionFromQr? = null,
+    /** Производитель устройства для инструкции «автозапуск и батарея» (AG-04). */
+    vendor: Vendor = Vendor.OTHER,
 ) : BaseMviViewModel<SetupSession, SetupUiState, SetupIntent, SetupAction, SetupEffect>(
-    store = MviStore(SetupSession(labAvailable = labAvailable), SetupReducer(), SetupUiStateMapper()::map),
+    store = MviStore(
+        SetupSession(labAvailable = labAvailable, vendor = vendor),
+        SetupReducer(),
+        SetupUiStateMapper()::map,
+    ),
     scope = scope,
 ) {
     init {
@@ -53,9 +64,8 @@ class SetupViewModel(
             User.Back -> if (state.step == SetupStep.REGISTRATION) {
                 reduce(SetupAction.StepChanged(SetupStep.PERMISSIONS))
             }
-            is User.EditBaseUrl -> reduce(SetupAction.BaseUrlChanged(intent.text))
-            is User.EditCode -> reduce(SetupAction.CodeChanged(intent.text))
-            User.Submit -> submit()
+            is User.EditBaseUrl, is User.EditCode, User.Submit, User.StartScan, User.CancelScan, is User.QrScanned ->
+                onRegistration(intent)
             User.Finish -> if (state.step == SetupStep.DONE) router.openStatus()
             User.OpenLab -> if (state.labAvailable) router.openLab()
         }
@@ -67,15 +77,38 @@ class SetupViewModel(
         }
     }
 
-    private fun submit() {
+    /** Шаг регистрации: адрес и код вручную или QR (FR-AG-10, 11). */
+    private fun onRegistration(intent: SetupIntent) {
+        when (intent) {
+            is User.EditBaseUrl -> reduce(SetupAction.BaseUrlChanged(intent.text))
+            is User.EditCode -> reduce(SetupAction.CodeChanged(intent.text))
+            User.Submit -> submit { provision(state.baseUrl, state.code) }
+            User.StartScan -> if (provisionFromQr != null) reduce(SetupAction.ScanStarted)
+            User.CancelScan -> reduce(SetupAction.ScanClosed)
+            is User.QrScanned -> onQrScanned(intent.text)
+            else -> Unit
+        }
+    }
+
+    /** Первый прочитанный QR закрывает сканер; повторные кадры, пришедшие до закрытия, игнорируются. */
+    private fun onQrScanned(text: String) {
+        val fromQr = provisionFromQr ?: return
+        if (!state.scanning || state.isSubmitting) return
+        reduce(SetupAction.ScanClosed)
+        start { fromQr(text) }
+    }
+
+    private fun submit(call: suspend () -> Outcome<Registration, ProvisionError>) {
         if (!state.canSubmit) return
-        val baseUrl = state.baseUrl
-        val code = state.code
+        start(call)
+    }
+
+    private fun start(call: suspend () -> Outcome<Registration, ProvisionError>) {
         reduce(SetupAction.SubmitStarted)
         scope.launch {
             var failure: ProvisionError = ProvisionError.Failed(UNKNOWN)
             val outcome = guarded({ failure = ProvisionError.Failed(it::class.simpleName ?: UNKNOWN) }) {
-                withContext(io) { provision(baseUrl, code) }
+                withContext(io) { call() }
             }
             reduce(
                 when (outcome) {

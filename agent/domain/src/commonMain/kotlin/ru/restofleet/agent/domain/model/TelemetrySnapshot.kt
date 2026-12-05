@@ -10,4 +10,8 @@ data class TelemetrySnapshot(
     val foregroundApp: ForegroundApp?,
     val apps: List<AppVersion>,
     val unavailable: Map<String, UnavailableReason>,
+    /** Освещённость (AG-28), если есть датчик. */
+    val light: LightLevel? = null,
+    /** Температуры CPU, корпуса и батареи (AG-29), только под Device Owner. */
+    val hwTemps: HardwareTemps? = null,
 )

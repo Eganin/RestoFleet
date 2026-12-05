@@ -110,6 +110,35 @@ class JsonPayloadEncoderTest {
     }
 
     @Test
+    fun reportedEchoesTheDiplomaFields() {
+        // AG-52: workHours, timezone, kiosk, allowedApps возвращаются как пришли — delta тени пуста
+        val shadow = ShadowMapper.fromDto(Fixtures.decode("shadow-desired-diploma", ShadowDesiredDto.serializer()))
+
+        val reported = json(encoder.reported(shadow, 7, emptyList()))
+        val desiredJson = Fixtures.json("shadow-desired-diploma") as JsonObject
+
+        listOf("workHours", "timezone", "kiosk", "allowedApps").forEach { key ->
+            assertWithMessage(key).that(reported[key]).isEqualTo(desiredJson[key])
+        }
+    }
+
+    @Test
+    fun reportedEchoesGatewayTargetsWithTheirType() {
+        val shadow = ShadowMapper.fromDto(Fixtures.decode("shadow-desired-diploma", ShadowDesiredDto.serializer()))
+
+        val reported = json(encoder.reported(shadow, 7, emptyList()))
+
+        assertThat(reported["probes"]).isEqualTo((Fixtures.json("shadow-desired-diploma") as JsonObject)["probes"])
+    }
+
+    @Test
+    fun reportedWithoutDiplomaFieldsOmitsThem() {
+        val reported = json(encoder.reported(DesiredShadow(3, 30, emptyList(), emptyList()), 7, emptyList()))
+
+        assertThat(reported.keys).containsNoneOf("workHours", "timezone", "kiosk", "allowedApps")
+    }
+
+    @Test
     fun reportedWithoutExpectedStatusOmitsTheField() {
         val shadow = DesiredShadow(3, 30, emptyList(), listOf(ProbeTarget("api", "https://a.example/", 5000)))
 

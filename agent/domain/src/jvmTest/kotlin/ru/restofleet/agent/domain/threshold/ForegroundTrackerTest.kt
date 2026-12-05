@@ -20,7 +20,53 @@ class ForegroundTrackerTest {
         since: Long = minute * MIN,
         watched: List<String> = listOf(chrome),
         limit: Int = 10,
-    ): List<AgentEvent> = tracker.evaluate(minute * MIN, fg?.let { ForegroundApp(it, since) }, watched, limit)
+        open: Boolean = true,
+    ): List<AgentEvent> =
+        tracker.evaluate(minute * MIN, fg?.let { ForegroundApp(it, since) }, watched, limit, trackAbsence = open)
+
+    @Test
+    fun outsideWorkingHoursAbsenceDoesNotRipenButChangesAreReported() {
+        tick(0, chrome)
+        tick(1, settings, open = false)
+
+        assertThat(tick(30, settings, since = 1 * MIN, open = false)).isEmpty()
+        assertThat(tick(31, launcher, open = false)).containsExactly(ForegroundChanged(31 * MIN, settings, launcher))
+    }
+
+    @Test
+    fun afterOpeningTheAbsenceEpisodeStartsAtOpeningNotEarlier() {
+        tick(0, settings, since = 0, open = false)
+
+        // Открылись в минуту 60: settings на экране с минуты 0, но эпизод считается с открытия
+        assertThat(tick(60, settings, since = 0)).isEmpty()
+        assertThat(tick(69, settings, since = 0)).isEmpty()
+        assertThat(tick(70, settings, since = 0))
+            .containsExactly(ForegroundAbsent(70 * MIN, chrome, 60 * MIN, 10, settings))
+    }
+
+    @Test
+    fun episodeReportedBeforeClosingIsForgottenAndReportedAgainAfterOpening() {
+        tick(0, settings, since = 0)
+        assertThat(tick(10, settings, since = 0)).hasSize(1)
+
+        tick(20, settings, since = 0, open = false)
+
+        assertThat(tick(100, settings, since = 0)).isEmpty()
+        assertThat(tick(110, settings, since = 0))
+            .containsExactly(ForegroundAbsent(110 * MIN, chrome, 100 * MIN, 10, settings))
+    }
+
+    @Test
+    fun pauseSurvivesCheckpointRestore() {
+        tick(0, settings, since = 0, open = false)
+        val checkpoint = tracker.checkpoint()
+        tick(60, settings, since = 0)
+        tracker.restore(checkpoint)
+
+        assertThat(tick(65, settings, since = 0)).isEmpty()
+        assertThat(tick(75, settings, since = 0))
+            .containsExactly(ForegroundAbsent(75 * MIN, chrome, 65 * MIN, 10, settings))
+    }
 
     @Test
     fun firstObservationIsABaselineNotAChange() {

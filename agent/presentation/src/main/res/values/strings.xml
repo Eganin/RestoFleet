@@ -96,6 +96,27 @@
     <string name="setup_error_invalid_response">Непонятный ответ стенда</string>
     <string name="setup_error_storage">Учётка не сохранилась — код погашен, нужен новый</string>
     <string name="setup_error_failed">Сбой: %1$s</string>
+    <string name="setup_error_invalid_qr">QR не похож на код регистрации RestoFleet</string>
+    <string name="setup_error_qr_not_https">В QR адрес стенда не https — регистрация отклонена</string>
+    <string name="setup_error_qr_code">В QR неверный код регистрации</string>
+    <string name="setup_error_qr_version">QR от более новой версии RestoFleet — обновите агент</string>
+    <string name="setup_scan_qr">Сканировать QR</string>
+    <string name="setup_scan_hint">Наведите камеру на QR из консоли RestoFleet (раздел «Провижининг»)</string>
+    <string name="setup_scan_cancel">Отмена</string>
+    <string name="setup_scan_no_camera">Без доступа к камере QR не прочитать — введите адрес и код вручную</string>
+    <string name="setup_vendor_title">Автозапуск и батарея</string>
+    <string name="setup_vendor_note">Пункты меню могут отличаться в зависимости от версии системы.</string>
+    <string name="setup_vendor_xiaomi_autostart">Xiaomi, Redmi, POCO: в сведениях о приложении включите «Автозапуск».</string>
+    <string name="setup_vendor_xiaomi_battery">В разделе батареи приложения выберите режим без ограничений.</string>
+    <string name="setup_vendor_samsung_battery">Samsung: в разделе батареи приложения выберите «Без ограничений».</string>
+    <string name="setup_vendor_samsung_sleep">Уберите RestoFleet из списков спящих приложений, если он там есть.</string>
+    <string name="setup_vendor_huawei_launch">Huawei, Honor: в настройках запуска приложений разрешите автозапуск и работу в фоне вручную.</string>
+    <string name="setup_vendor_huawei_battery">Отключите для RestoFleet оптимизацию батареи.</string>
+    <string name="setup_vendor_other_background">Разрешите приложению работу в фоне и автозапуск, если система это спрашивает.</string>
+    <string name="setup_vendor_other_battery">Отключите для RestoFleet оптимизацию батареи.</string>
+    <string name="setup_vendor_open_app">Сведения о приложении</string>
+    <string name="setup_vendor_open_battery">Оптимизация батареи</string>
+    <string name="lab_settings_app_details">Сведения о приложении</string>
 
     <!-- Экран статуса -->
     <string name="status_title">Статус агента</string>

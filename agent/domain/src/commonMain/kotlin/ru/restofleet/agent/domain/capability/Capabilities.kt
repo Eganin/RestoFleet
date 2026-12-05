@@ -29,7 +29,7 @@ data class Capabilities(
      * Отказ из-за киоска: `null` — киоск не мешает. Под киоском `ShowMessage` (уведомление не видно) и `LaunchApp`
      * для пакета вне [kioskPackages] (запуск блокирует система) честно получают `kiosk_active`, а не ложный успех.
      * Идёт после [check]: неверные аргументы по-прежнему `Unsupported`. `Beep`, `Ping`, `Reboot`, `InstallApk`,
-     * `LockTask`, `RunProbe`, `CollectDiagnostics` киоск не затрагивает.
+     * `LockTask`, `UnlockTask`, `RunProbe`, `CollectDiagnostics` киоск не затрагивает.
      */
     fun kioskRefusal(command: Command): String? = when {
         !kioskActive -> null
@@ -48,6 +48,7 @@ data class Capabilities(
      * `null` — команду можно исполнять; иначе `reason` для `Unsupported`. Команда приходит по сети, поэтому формат
      * аргументов проверяется здесь же, до обращения к портам. Порядок: режим, затем формат аргументов.
      */
+    @Suppress("CyclomaticComplexMethod") // таблица «команда → проверка»: исчерпывающий when проверяет компилятор
     fun check(command: Command): String? = when (command) {
         Command.Ping -> null
         is Command.ShowMessage -> checkShowMessage(command)
@@ -56,6 +57,7 @@ data class Capabilities(
         Command.Reboot -> requireDeviceOwner()
         is Command.InstallApk -> requireDeviceOwner() ?: checkInstall(command)
         is Command.LockTask -> requireDeviceOwner() ?: checkTarget(command.pkg, command.url)
+        Command.UnlockTask -> requireDeviceOwner()
         is Command.RunProbe -> if (command.target.isBlank()) "invalid_target" else null
         Command.CollectDiagnostics -> null
     }

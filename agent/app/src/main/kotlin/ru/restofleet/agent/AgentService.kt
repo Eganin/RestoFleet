@@ -17,6 +17,7 @@ import ru.restofleet.agent.data.lifecycle.TelemetryLoop
 import ru.restofleet.agent.data.di.AGENT_DISPATCHER
 import ru.restofleet.agent.data.di.SESSION_SCOPE
 import ru.restofleet.agent.data.mqtt.SessionRuntime
+import ru.restofleet.agent.domain.usecase.RefreshDeviceOwnerMode
 
 /**
  * Foreground-сервис (specialUse): держит цикл телеметрии и MQTT-сессию. Тонкий: вся логика в
@@ -33,7 +34,15 @@ class AgentService : LifecycleService(), KoinComponent {
     private val dispatcher: CoroutineDispatcher by inject(AGENT_DISPATCHER)
     private val runtime: SessionRuntime by inject()
     private val sessionScope: CoroutineScope by inject(SESSION_SCOPE)
+    private val refreshDeviceOwner: RefreshDeviceOwnerMode by inject()
     private val cycle by lazy { AgentCycle(lifecycleScope, loop, journal, dispatcher, wakeLock) }
+    private val ownerChanges = DeviceOwnerChangeReceiver { sessionScope.launch { refreshDeviceOwner() } }
+
+    override fun onCreate() {
+        super.onCreate()
+        // ДМ10.2: режим Device Owner пересчитывается и по смене владельца, без перезапуска сервиса
+        ownerChanges.register(this)
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
@@ -79,6 +88,7 @@ class AgentService : LifecycleService(), KoinComponent {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(ownerChanges)
         cycle.stop()
         sessionScope.launch { runtime.stop() }
         super.onDestroy()

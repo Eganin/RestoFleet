@@ -25,6 +25,7 @@ import ru.restofleet.shared.protocol.dto.DeviceStateDto
 import ru.restofleet.shared.protocol.dto.EventDto
 import ru.restofleet.shared.protocol.dto.FgAbsentEventDto
 import ru.restofleet.shared.protocol.dto.FgChangedEventDto
+import ru.restofleet.shared.protocol.dto.LightDto
 import ru.restofleet.shared.protocol.dto.MemoryDto
 import ru.restofleet.shared.protocol.dto.NetDto
 import ru.restofleet.shared.protocol.dto.ProbeReportDto
@@ -62,12 +63,13 @@ object ProtocolMapper {
         seq = sample.seq,
         battery = BatteryDto(sample.batteryLevel, sample.charging, sample.plugged, sample.batteryTempC),
         thermal = ThermalDto(status = sample.thermalStatus),
-        net = NetDto(type = NET_TYPE, rssi = sample.rssi, validated = true),
+        net = NetDto(type = NET_TYPE, rssi = sample.rssi, validated = true, ssid = sample.ssid),
         storage = StorageDto(sample.freeMb),
         memory = MemoryDto(sample.availMb),
         uptimeSec = sample.uptimeSec,
         foregroundApp = sample.foregroundApp,
         apps = listOfNotNull(sample.foregroundApp?.let { AppVersionDto(it, APP_VERSION_NAME, APP_VERSION_CODE) }),
+        light = sample.lightLux?.let(::LightDto),
     )
 
     fun event(event: SimEvent): EventDto = when (event) {

@@ -2,12 +2,16 @@ package ru.restofleet.agent.data.mqtt.mapping
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
+import ru.restofleet.agent.domain.model.KioskSpec
+import ru.restofleet.agent.domain.model.ProbeKind
 import ru.restofleet.agent.domain.model.ProbeTarget
 import ru.restofleet.agent.domain.model.Thresholds
 import ru.restofleet.shared.kernel.Outcome
 import ru.restofleet.shared.kernel.errorOrNull
 import ru.restofleet.shared.kernel.getOrNull
 import ru.restofleet.shared.protocol.dto.ShadowDesiredDto
+import ru.restofleet.shared.shadow.WorkInterval
+import ru.restofleet.shared.shadow.WorkSchedule
 
 class ShadowMapperTest {
     private val expectedProbes = listOf(
@@ -82,5 +86,42 @@ class ShadowMapperTest {
     @Test
     fun missingRequiredFieldIsFailure() {
         assertThat(ShadowMapper.parse("""{"version": 1}""".toByteArray()).errorOrNull()).isNotNull()
+    }
+
+    @Test
+    fun diplomaFieldsAreCarriedToTheDomain() {
+        val shadow = ShadowMapper.fromDto(Fixtures.decode("shadow-desired-diploma", ShadowDesiredDto.serializer()))
+
+        assertThat(shadow.timezone).isEqualTo("Europe/Moscow")
+        assertThat(shadow.kiosk).isEqualTo(KioskSpec(true, "com.android.chrome", "https://kitchen.company.example/"))
+        assertThat(shadow.allowedApps).containsExactly("com.android.chrome", "com.android.settings").inOrder()
+        assertThat(shadow.workHours).isEqualTo(
+            WorkSchedule(
+                mapOf(
+                    "mon" to listOf(WorkInterval("09:00", "22:00")),
+                    "fri" to listOf(WorkInterval("09:00", "02:00")),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun gatewayTargetIsKeptAndTcpIsSkipped() {
+        // AG-36: цель gateway без url проходит в домен; tcp агент не проверяет
+        val shadow = ShadowMapper.fromDto(Fixtures.decode("shadow-desired-diploma", ShadowDesiredDto.serializer()))
+
+        assertThat(shadow.probes.map { it.id to it.kind })
+            .containsExactly("api" to ProbeKind.HTTP, "gw" to ProbeKind.GATEWAY)
+        assertThat(shadow.probes.last().url).isEmpty()
+    }
+
+    @Test
+    fun shadowOfThePracticeStageHasNoDiplomaFields() {
+        val shadow = ShadowMapper.fromDto(Fixtures.decode("shadow-desired", ShadowDesiredDto.serializer()))
+
+        assertThat(shadow.kiosk).isNull()
+        assertThat(shadow.allowedApps).isNull()
+        assertThat(shadow.workHours).isNull()
+        assertThat(shadow.timezone).isNull()
     }
 }

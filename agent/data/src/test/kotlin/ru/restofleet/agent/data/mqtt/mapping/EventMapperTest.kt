@@ -6,6 +6,7 @@ import ru.restofleet.agent.domain.capability.CheckId
 import ru.restofleet.agent.domain.capability.CheckResult
 import ru.restofleet.agent.domain.capability.CheckStatus
 import ru.restofleet.agent.domain.model.AgentEvent
+import ru.restofleet.agent.domain.model.MotionKind
 import ru.restofleet.agent.domain.model.AgentEvent.Lifecycle.Phase
 import ru.restofleet.agent.domain.model.AgentEvent.PackageChanged.Change
 import ru.restofleet.agent.domain.model.NetworkState
@@ -23,6 +24,12 @@ import ru.restofleet.shared.protocol.dto.ThresholdEventDto
 class EventMapperTest {
     private fun check(fixture: String, event: AgentEvent) =
         assertMatchesFixture(fixture, EventDto.serializer(), EventMapper.toDto(event))
+
+    @Test
+    fun motionMatchesFixture() {
+        check("event-motion", AgentEvent.Motion(1_795_000_010_000, MotionKind.FREE_FALL))
+        assertThat(EventMapper.toDto(AgentEvent.Motion(1, MotionKind.SIGNIFICANT)).toString()).contains("significant")
+    }
 
     @Test
     fun probeDownMatchesFixture() {

@@ -1,0 +1,159 @@
+# VPS-профиль RestoFleet (ДМ13.3, разд. 4.6 `3-diploma.md`, реш. 601): переопределение поверх docker-compose.yml.
+#
+#   docker compose --env-file vps/.env -f docker-compose.yml -f docker-compose.vps.yml up -d --wait
+#
+# Что меняется относительно стенда:
+#   - наружу только HTTPS nginx (${RF_HTTPS_PORT}, по умолчанию 443) и mTLS-листенер брокера 8884, опубликованный как
+#     ${RF_MQTT_PORT} (по умолчанию 8883); парольный листенер 8883, Postgres и бэкенд — только внутри сети compose;
+#   - nginx — `vps/nginx-vps.conf`: домен ${RF_DOMAIN}, сертификат Let's Encrypt хоста, только /api/, WS и /health
+#     (Swagger и раздача APK наружу не публикуются);
+#   - без seed (рестораны заводятся в Desktop-консоли), toxiproxy и simulator — только с профилем `test-tools`;
+#   - лимиты ресурсов (сумма ≤ 4 vCPU / 8 ГБ, реш. 601), restart unless-stopped, ротация логов;
+#   - секреты — файлы `vps/out/*` (600, вне git), бэкап БД — сервис `pg-backup` (03:00, 7 дневных + 4 недельных);
+#   - образ бэкенда — по тегу релиза: ${RF_BACKEND_IMAGE}:${RF_IMAGE_TAG} (GHCR, `.github/workflows/deploy.yml`).
+# Локальный VPS-подобный прогон — `vps/local-vps.sh` (+ vps/docker-compose.vps-local.yml: localhost, лимиты ≤ 5 ГБ).
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: ${RF_LOG_MAX_SIZE:-20m}
+    max-file: "${RF_LOG_MAX_FILES:-5}"
+
+x-backend-image: &backend-image
+  image: ${RF_BACKEND_IMAGE:-restofleet/backend}:${RF_IMAGE_TAG:-dev}
+
+services:
+  mosquitto:
+    restart: unless-stopped
+    ports: !override
+      # Снаружи — только mTLS (сертификат + пароль DynSec, реш. 616, 630); 8883 с паролем — внутри сети compose
+      - "${RF_MQTT_PORT:-8883}:8884"
+    volumes: !override
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      # Серверный сертификат брокера с доменом в SAN — vps/make-broker-cert.sh (локально — сертификат стенда)
+      - ${RF_BROKER_CERTS:-./vps/out/broker}:/certs-src:ro
+      - mosquitto-data:/mosquitto/data
+    deploy:
+      resources:
+        limits: { cpus: "${RF_LIM_BROKER_CPUS:-0.75}", memory: "${RF_LIM_BROKER_MEM:-1536M}" }
+    logging: *logging
+
+  # HTTPS-вход VPS: тот же образ nginx, но своя конфигурация и сертификат Let's Encrypt хоста
+  apk-host:
+    restart: unless-stopped
+    ports: !override
+      - "${RF_HTTPS_PORT:-443}:443"
+    environment:
+      RF_DOMAIN: ${RF_DOMAIN:?set RF_DOMAIN in vps/.env}
+      # Шаблон подставляет только RF_DOMAIN: переменные nginx ($host и т. п.) не трогаются
+      NGINX_ENVSUBST_FILTER: "^RF_DOMAIN$"
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+      - /etc/nginx/conf.d
+    volumes: !override
+      - ./vps/nginx-vps.conf:/etc/nginx/templates/default.conf.template:ro
+      - ${RF_TLS_CERT:?set RF_TLS_CERT in vps/.env}:/etc/nginx/tls/fullchain.pem:ro
+      - ${RF_TLS_KEY:?set RF_TLS_KEY in vps/.env}:/etc/nginx/tls/privkey.pem:ro
+    deploy:
+      resources:
+        limits: { cpus: "${RF_LIM_NGINX_CPUS:-0.25}", memory: "${RF_LIM_NGINX_MEM:-128M}" }
+    logging: *logging
+
+  postgres:
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { cpus: "${RF_LIM_DB_CPUS:-1.25}", memory: "${RF_LIM_DB_MEM:-3072M}" }
+    logging: *logging
+
+  # Конфиг бэкенда при включённом mTLS читает CA устройств и в одноразовых командах (migrate, user) — монтируются те
+  # же файлы, что у backend (в docker-compose.yml у migrate их нет — заявка A, реш. 716)
+  migrate:
+    <<: *backend-image
+    secrets: [postgres-password, device-ca-key]
+    volumes:
+      - ./certs/out/device-ca/device-ca.crt:/certs/device-ca.crt:ro
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: "512M" }
+    logging: *logging
+
+  backend:
+    <<: *backend-image
+    restart: unless-stopped
+    # Бэкенд — только внутри сети compose (снаружи — через nginx); loopback-порт стенда снимается
+    ports: !reset []
+    environment:
+      # Агенты подключаются к домену; наружу открыт только mTLS-листенер — оба адреса указывают на него (реш. 715)
+      RF_PROVISIONING_BROKERHOST: ${RF_BROKER_HOST:?set RF_BROKER_HOST in vps/.env}
+      RF_PROVISIONING_BROKERPORT: ${RF_MQTT_PORT:-8883}
+      RF_PROVISIONING_MTLSPORT: ${RF_MQTT_PORT:-8883}
+      RF_RATELIMIT_PROVISIONPERMINUTE: ${RF_RATELIMIT_PROVISIONPERMINUTE:-60}
+    deploy:
+      resources:
+        limits: { cpus: "${RF_LIM_BACKEND_CPUS:-1.5}", memory: "${RF_LIM_BACKEND_MEM:-2560M}" }
+    logging: *logging
+
+  # Первый администратор VPS (README, «Первый администратор»): docker compose … --profile init run --rm admin-init
+  admin-init:
+    <<: *backend-image
+    profiles: ["init"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["user", "--login", "admin", "--role", "admin", "--password-file", "/run/secrets/admin-password"]
+    restart: "no"
+    secrets: [postgres-password, admin-password, device-ca-key]
+    volumes:
+      - ./certs/out/device-ca/device-ca.crt:/certs/device-ca.crt:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    logging: *logging
+
+  # Ежедневный бэкап БД (pg_dump -Fc в 03:00 по TZ сервера): 7 дневных + 4 недельных, файлы 600
+  pg-backup:
+    image: timescale/timescaledb:2.31.0-pg17
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/pg-backup.sh"]
+    environment:
+      TZ: ${TZ:-Europe/Moscow}
+      RF_BACKUP_HOUR: "${RF_BACKUP_HOUR:-3}"
+      RF_BACKUP_DAILY: "${RF_BACKUP_DAILY:-7}"
+      RF_BACKUP_WEEKLY: "${RF_BACKUP_WEEKLY:-4}"
+    secrets: [postgres-password]
+    volumes:
+      - ./vps/pg-backup.sh:/pg-backup.sh:ro
+      - ${RF_BACKUP_DIR:-./vps/out/backups}:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits: { cpus: "${RF_LIM_BACKUP_CPUS:-0.25}", memory: "${RF_LIM_BACKUP_MEM:-256M}" }
+    logging: *logging
+
+  toxiproxy:
+    profiles: ["test-tools"]
+
+  simulator:
+    profiles: ["test-tools", "experiment"]
+
+secrets:
+  postgres-password:
+    file: ./vps/out/postgres-password
+  backend-mqtt-password:
+    file: ./vps/out/backend-mqtt-password
+  jwt-secret:
+    file: ./vps/out/jwt-secret
+  admin-password:
+    file: ./vps/out/admin-password
+  support-password:
+    file: ./vps/out/support-password
+  observer-password:
+    file: ./vps/out/observer-password
+  device-ca-key:
+    file: ${RF_DEVICE_CA_KEY:-./certs/out/device-ca/device-ca.key}

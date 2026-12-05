@@ -119,6 +119,9 @@ class MqttDeviceLink(
     private val desiredTopic = Topics.shadowDesired(id)
     private val commandTopic = Topics.cmdReq(id)
 
+    /** Групповые команды ресторана (ДМ13.1, реш. 614): подписку даёт DynSec-роль `rest-<id>` (ДМ3). */
+    private val broadcastTopic = runCatching { Topics.restaurantBroadcast(credentials.restaurantId) }.getOrNull()
+
     @Volatile private var connId: String = ids.newId()
 
     @Volatile private var stopping = false
@@ -259,6 +262,7 @@ class MqttDeviceLink(
             val subscribe = Mqtt5Subscribe.builder()
                 .addSubscription(subscription(desiredTopic))
                 .addSubscription(subscription(commandTopic))
+                .apply { broadcastTopic?.let { addSubscription(subscription(it)) } }
                 .build()
             current.subscribe(subscribe).whenComplete { _, error -> if (error != null) metrics.publishFailed() }
         }
@@ -289,6 +293,8 @@ class MqttDeviceLink(
                 }.orElse(null)
                 InboundMapper.command(text, receivedAt, correlation)?.let { Incoming.Command(it) }
             }
+            broadcastTopic ->
+                InboundMapper.broadcast(text, id, credentials.role.code, receivedAt)?.let { Incoming.Command(it) }
             else -> null
         }
         incoming?.let { channel.trySend(it) }

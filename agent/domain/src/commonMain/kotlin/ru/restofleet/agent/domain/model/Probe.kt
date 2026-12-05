@@ -16,7 +16,14 @@ data class ProbeTarget(
     val failThreshold: Int = 3,
     val reference: Boolean = false,
     val expectedStatus: Int? = null,
+    /** Вид цели (AG-36): HTTPS-проба или TCP к шлюзу сети устройства (`url` пустой). */
+    val kind: ProbeKind = ProbeKind.HTTP,
 )
+
+/**
+ * Вид цели пробы: `http` — HTTPS-запрос к [ProbeTarget.url]; `gateway` — TCP к шлюзу по умолчанию (AG-36, реш. 633).
+ */
+enum class ProbeKind(val code: String) { HTTP("http"), GATEWAY("gateway") }
 
 /**
  * Класс ошибки пробы — общий [ProbeErrorClass] из `shared:probes` (реш. 227); псевдоним сохраняет имя MVP, КМ3 может

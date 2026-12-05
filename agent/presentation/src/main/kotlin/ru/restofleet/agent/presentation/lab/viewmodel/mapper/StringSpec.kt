@@ -24,6 +24,7 @@ fun SettingsTarget.labelRes(): Int = when (this) {
     SettingsTarget.NOTIFICATIONS -> R.string.lab_settings_notifications
     SettingsTarget.USAGE_ACCESS -> R.string.lab_settings_usage_access
     SettingsTarget.BATTERY_OPTIMIZATION -> R.string.lab_settings_battery_optimization
+    SettingsTarget.APP_DETAILS -> R.string.lab_settings_app_details
 }
 
 @StringRes

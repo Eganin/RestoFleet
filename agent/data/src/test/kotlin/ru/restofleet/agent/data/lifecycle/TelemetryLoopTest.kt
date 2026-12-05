@@ -182,7 +182,7 @@ class TelemetryLoopTest {
     fun tickCollectsLogsThenAppendsHeartbeat() = runTest {
         val heartbeat = HeartbeatLog(File(tmp.root, "hb"), clock)
         val logged = mutableListOf<String>()
-        val tick = TelemetryTick(collect, heartbeat, listOf("pkg.a"), logged::add)
+        val tick = TelemetryTick(collect, heartbeat, { listOf("pkg.a") }, logged::add)
         now = 5_000
 
         tick()
@@ -195,7 +195,7 @@ class TelemetryLoopTest {
     fun tickPublishesTheCollectedSnapshot() = runTest {
         val heartbeat = HeartbeatLog(File(tmp.root, "hb"), clock)
         val published = mutableListOf<Long>()
-        val tick = TelemetryTick(collect, heartbeat, emptyList(), {}, publish = { published += it.seq })
+        val tick = TelemetryTick(collect, heartbeat, { emptyList() }, {}, publish = { published += it.seq })
 
         tick()
 
@@ -207,7 +207,7 @@ class TelemetryLoopTest {
         val heartbeat = HeartbeatLog(File(tmp.root, "hb"), clock)
         val order = mutableListOf<String>()
         val tick = TelemetryTick(
-            collect, heartbeat, emptyList(), {},
+            collect, heartbeat, { emptyList() }, {},
             publish = { order += "publish:${it.seq}" },
             evaluate = { order += "evaluate:${it.seq}" },
         )
@@ -222,7 +222,7 @@ class TelemetryLoopTest {
         val heartbeat = HeartbeatLog(File(tmp.root, "hb"), clock)
         val logged = mutableListOf<String>()
         val tick = TelemetryTick(
-            collect, heartbeat, emptyList(), logged::add,
+            collect, heartbeat, { emptyList() }, logged::add,
             evaluate = { throw IllegalStateException("secret") },
         )
 
@@ -236,7 +236,7 @@ class TelemetryLoopTest {
         val heartbeat = HeartbeatLog(File(tmp.root, "hb"), clock)
         val logged = mutableListOf<String>()
         val tick = TelemetryTick(
-            collect, heartbeat, emptyList(), logged::add,
+            collect, heartbeat, { emptyList() }, logged::add,
             publish = { throw IllegalStateException("outbox: secret detail") },
         )
         now = 9_000
@@ -251,7 +251,7 @@ class TelemetryLoopTest {
     @Test
     fun genuineCancellationDuringPublishPropagates() = runTest {
         val heartbeat = HeartbeatLog(File(tmp.root, "hb"), clock)
-        val tick = TelemetryTick(collect, heartbeat, emptyList(), {}, publish = { awaitCancellation() })
+        val tick = TelemetryTick(collect, heartbeat, { emptyList() }, {}, publish = { awaitCancellation() })
         val job = launch { tick() }
         runCurrent()
 
@@ -272,7 +272,7 @@ class TelemetryLoopTest {
             clock,
             SequenceSource { 1L },
         )
-        val tick = TelemetryTick(failing, heartbeat, emptyList(), log = {})
+        val tick = TelemetryTick(failing, heartbeat, { emptyList() }, log = {})
 
         runCatching { tick() }
 

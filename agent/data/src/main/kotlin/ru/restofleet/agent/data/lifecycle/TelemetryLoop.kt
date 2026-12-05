@@ -21,13 +21,13 @@ import kotlin.coroutines.cancellation.CancellationException
 class TelemetryTick(
     private val collect: CollectTelemetry,
     private val heartbeat: HeartbeatLog,
-    private val watched: List<String>,
+    private val watched: suspend () -> List<String>,
     private val log: (String) -> Unit = { Log.i(TAG, it) },
     private val publish: suspend (TelemetrySnapshot) -> Unit = {},
     private val evaluate: suspend (TelemetrySnapshot) -> Unit = {},
 ) {
     suspend operator fun invoke() {
-        val snapshot = collect(watched)
+        val snapshot = collect(watched())
         log(
             "tick seq=${snapshot.seq} ts=${snapshot.ts} " +
                 "unavailable=${snapshot.unavailable.keys.sorted()}",

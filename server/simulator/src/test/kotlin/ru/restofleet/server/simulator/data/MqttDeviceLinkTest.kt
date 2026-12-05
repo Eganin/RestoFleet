@@ -138,6 +138,10 @@ class MqttDeviceLinkTest {
             assertThat(command.cmdId).isEqualTo("c-01J9Z5")
             assertThat(command.correlationData!!.decodeToString()).isEqualTo("corr-1")
             assertThat(command.receivedAtNanos).isGreaterThan(0L)
+            // ДМ13.1: групповая команда ресторана r-1 — своя роль (kitchen) исполняется как своя команда
+            observer.publish("rf/v1/rest/r-1/broadcast", File(fixtures, "broadcast-command.json").readText())
+            val group = (withTimeout(5_000) { link.incoming.first() } as Incoming.Command).command
+            assertThat(group.cmdId).isEqualTo("g-01J9ZF:${creds.deviceId}")
 
             val received = CommandReply(
                 command.cmdId, ReplyStatus.RECEIVED, 2, correlationData = command.correlationData,
