@@ -12,6 +12,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# Профиль (V-3, реш. 799): RF_COMPOSE — команда compose стенда (по умолчанию `docker compose`, стенд разработки),
+# RF_SECRETS_DIR — каталог паролей (по умолчанию out). VPS-профиль: `vps/local-vps.sh test backend|security` или
+# RF_COMPOSE="docker compose --env-file vps/.env -f docker-compose.yml -f docker-compose.vps.yml" RF_SECRETS_DIR=vps/out
+read -r -a compose <<<"${RF_COMPOSE:-docker compose}"
+secrets="${RF_SECRETS_DIR:-out}"
+
 BASE="${RF_BASE_URL:-https://localhost:8443}"
 CA=certs/out/public/ca.crt
 tmp="$(mktemp -d)"
@@ -22,7 +28,7 @@ broker_opts=/tmp/rfsmoke
 passed=0
 
 cleanup() {
-  docker compose exec -T mosquitto rm -rf "$broker_opts" >/dev/null 2>&1 || true
+  "${compose[@]}" exec -T mosquitto rm -rf "$broker_opts" >/dev/null 2>&1 || true
   rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -56,11 +62,11 @@ broker_login() {
       printf "cat > %s/%s <<'EOF'\n-h localhost\n-p 8883\n-V mqttv5\n--cafile /mosquitto/certs/ca.crt\n-u %s\n-P %s\n-i %s\nEOF\n" \
         "$broker_opts" "$tool" "$device_id" "$(cat "$tmp/device-password")" "$device_id"
     done
-  } | docker compose exec -T mosquitto sh -s
+  } | "${compose[@]}" exec -T mosquitto sh -s
 }
-as_device() { docker compose exec -T -e XDG_CONFIG_HOME="$broker_opts" mosquitto "$@"; }
+as_device() { "${compose[@]}" exec -T -e XDG_CONFIG_HOME="$broker_opts" mosquitto "$@"; }
 
-[ -s out/admin-password ] || fail "нет deploy/out/admin-password (./prepare-stand.sh)"
+[ -s "$secrets/admin-password" ] || fail "нет $secrets/admin-password (./prepare-stand.sh или vps/local-vps.sh)"
 [ -s "$CA" ] || fail "нет $CA (./prepare-stand.sh)"
 
 # --- 1. health через nginx: бэкенд, БД и брокер (TLS backend → mosquitto:8883) ---
@@ -73,7 +79,7 @@ pass "GET /health через nginx 8443: database и broker в порядке"
 pass "без токена — 401"
 
 # --- 2. вход admin ---
-printf '{"login":"admin","password":"%s"}' "$(cat out/admin-password)" >"$tmp/login.json"
+printf '{"login":"admin","password":"%s"}' "$(cat "$secrets/admin-password")" >"$tmp/login.json"
 [ "$(api POST /api/v1/auth/login "$tmp/login.json")" = 200 ] || fail "вход admin: $(jget "$tmp/resp" code)"
 printf 'Authorization: Bearer %s\n' "$(jget "$tmp/resp" accessToken)" >"$tmp/auth-header"
 jget "$tmp/resp" accessToken >"$tmp/access-token"
@@ -97,8 +103,8 @@ printf '{"refreshToken":"%s"}' "$(cat "$tmp/refresh-token-4")" >"$tmp/refresh3.j
 [ "$(api POST /api/v1/auth/refresh "$tmp/refresh1.json")" = 401 ] || fail "повтор refresh после использования преемника не 401"
 [ "$(api POST /api/v1/auth/refresh "$tmp/refresh3.json")" = 401 ] || fail "после повтора погашенного свежий refresh жив"
 pass "повтор refresh после использования преемника → 401 и отзыв всех токенов пользователя"
-if [ -s out/support-password ]; then
-  printf '{"login":"support","password":"%s"}' "$(cat out/support-password)" >"$tmp/login-support.json"
+if [ -s "$secrets/support-password" ]; then
+  printf '{"login":"support","password":"%s"}' "$(cat "$secrets/support-password")" >"$tmp/login-support.json"
   [ "$(api POST /api/v1/auth/login "$tmp/login-support.json")" = 200 ] || fail "вход support: $(jget "$tmp/resp" code)"
   printf '{"refreshToken":"%s"}' "$(jget "$tmp/resp" refreshToken)" >"$tmp/refresh-support.json"
   jget "$tmp/resp" refreshToken >"$tmp/refresh-token-support"
@@ -106,7 +112,7 @@ if [ -s out/support-password ]; then
   [ "$(api POST /api/v1/auth/refresh "$tmp/refresh-support.json")" = 401 ] || fail "refresh после logout не 401"
   pass "вход support, POST /auth/logout → 204, refresh после выхода → 401"
 else
-  say "SKIP вход support: нет out/support-password (./prepare-stand.sh)"
+  say "SKIP вход support: нет $secrets/support-password (./prepare-stand.sh)"
 fi
 ws_code="$(curl -sS --max-time 10 --cacert "$CA" -o /dev/null -w '%{http_code}' --http1.1 \
   -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
@@ -237,7 +243,7 @@ pass "cmd/res received + succeeded → GET /commands/{cmdId}: succeeded"
 # --- 8. перезапуск брокера: бэкенд переподключается по TLS с той же учёткой и постоянной сессией, подписывается
 # заново и снова принимает данные устройств (V-1: Mosquitto 2.1.2 не восстанавливает shared-подписки из persistence,
 # «health broker = true» без подписок приём не доказывает — проверяется запись новой телеметрии в БД) ---
-docker compose restart mosquitto >/dev/null 2>&1
+"${compose[@]}" restart mosquitto >/dev/null 2>&1
 broker=""
 for _ in $(seq 1 60); do
   api GET /health >/dev/null
@@ -276,9 +282,9 @@ user_header() { # user_header <login> <файл пароля> <файл заго
   printf 'Authorization: Bearer %s\n' "$(jget "$tmp/resp" accessToken)" >"$3"
   jget "$tmp/resp" accessToken >>"$tmp/role-tokens"
 }
-if [ -s out/observer-password ] && [ -s out/support-password ]; then
-  user_header support out/support-password "$tmp/auth-support"
-  user_header observer out/observer-password "$tmp/auth-observer"
+if [ -s "$secrets/observer-password" ] && [ -s "$secrets/support-password" ]; then
+  user_header support "$secrets/support-password" "$tmp/auth-support"
+  user_header observer "$secrets/observer-password" "$tmp/auth-observer"
   [ "$(api GET /api/v1/me "" auth)" = 200 ] && [ "$(jget "$tmp/resp" role)" = admin ] || fail "/me admin: $(cat "$tmp/resp")"
   [ "$(as_user "$tmp/auth-support" GET /api/v1/me)" = 200 ] && [ "$(jget "$tmp/resp" role)" = support ] \
     || fail "/me support: $(cat "$tmp/resp")"
@@ -305,7 +311,7 @@ if [ -s out/observer-password ] && [ -s out/support-password ]; then
   [ "$(as_user "$tmp/auth-observer" GET /api/v1/audit)" = 403 ] || fail "observer /audit не 403"
   pass "аудит: admin читает, observer → 403"
 else
-  say "SKIP роли: нет out/support-password или out/observer-password (./prepare-stand.sh)"
+  say "SKIP роли: нет $secrets/support-password или $secrets/observer-password (./prepare-stand.sh)"
 fi
 
 # --- 8b. рестораны, профили, правила (ДМ4, реш. 618–620, 653): часы → правка → аудит; профиль → «X из Y» ---
@@ -326,7 +332,7 @@ pass "часы ресторана → аудит; профиль рестора�
 
 # --- 8c. TimescaleDB, доступность, отчёты (ДМ5, реш. 621, 622, 657): гипертаблицы и агрегаты созданы миграцией;
 # GET /availability за 30 сут — время ответа (цель плана 5.4: ≤ 1 с при 40 ресторанах и 5 000 устройств); CSV — BOM ---
-ts_objects="$(docker compose exec -T postgres psql -U restofleet -d restofleet -tAc \
+ts_objects="$("${compose[@]}" exec -T postgres psql -U restofleet -d restofleet -tAc \
   "SELECT (SELECT count(*) FROM timescaledb_information.hypertables) || '/' ||
           (SELECT count(*) FROM timescaledb_information.continuous_aggregates)" | tr -d '[:space:]')"
 [ "$ts_objects" = "4/2" ] || fail "TimescaleDB: гипертаблиц/агрегатов $ts_objects (ожидалось 4/2)"
@@ -357,13 +363,13 @@ pass "выведенная учётка: брокер отказывает в п
 # --- 10. утечки: ни одного секрета в логах бэкенда и в выводе теста (только число) ---
 patterns="$tmp/patterns"
 {
-  cat out/admin-password out/jwt-secret out/postgres-password out/backend-mqtt-password
+  cat "$secrets/admin-password" "$secrets/jwt-secret" "$secrets/postgres-password" "$secrets/backend-mqtt-password"
   cat "$tmp/device-password" "$tmp/provisioning-code" "$tmp/access-token" "$tmp/refresh-token" \
     "$tmp/refresh-token-2" "$tmp/refresh-token-3" "$tmp/refresh-token-4"
-  if [ -s "$tmp/refresh-token-support" ]; then cat "$tmp/refresh-token-support" out/support-password; fi
-  if [ -s "$tmp/role-tokens" ]; then cat "$tmp/role-tokens" "$tmp/confirm-token" out/observer-password; fi
+  if [ -s "$tmp/refresh-token-support" ]; then cat "$tmp/refresh-token-support" "$secrets/support-password"; fi
+  if [ -s "$tmp/role-tokens" ]; then cat "$tmp/role-tokens" "$tmp/confirm-token" "$secrets/observer-password"; fi
 } | grep -v '^$' >"$patterns"
-leaks="$(docker compose logs --no-color backend migrate 2>/dev/null | grep -cFf "$patterns" || true)"
+leaks="$("${compose[@]}" logs --no-color backend migrate 2>/dev/null | grep -cFf "$patterns" || true)"
 own="$(grep -cFf "$patterns" "$log" || true)"
 [ "$leaks" = 0 ] && [ "$own" = 0 ] || fail "секреты в логах: backend/migrate $leaks, вывод теста $own"
 pass "утечек секретов: 0 (логи backend/migrate и вывод теста)"

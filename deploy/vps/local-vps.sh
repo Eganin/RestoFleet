@@ -8,9 +8,9 @@
 #   deploy/vps/local-vps.sh status                   # docker compose ps
 #   deploy/vps/local-vps.sh down [--purge]           # остановить (с --purge — удалить и тома проекта)
 #   deploy/vps/local-vps.sh compose <аргументы…>     # docker compose этого профиля (exec, logs, run …)
+#   deploy/vps/local-vps.sh test backend|security    # test-backend.sh / test-security.sh против этого профиля
 #
-# Секреты — vps/out/* (600, вне git); пароль admin — vps/out/admin-password (для test-security.sh — ссылка
-# deploy/out/admin-password, если своего файла там нет). Ничего секретного не печатается.
+# Секреты — vps/out/* (600, вне git); пароль admin — vps/out/admin-password. Ничего секретного не печатается.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -43,7 +43,6 @@ prepare() {
   for s in postgres-password:32 jwt-secret:48 admin-password:24 support-password:24 observer-password:24; do
     secret "${s%%:*}" "${s##*:}"
   done
-  [ -e out/admin-password ] || ln -s ../vps/out/admin-password out/admin-password
   if [ ! -s "$env_file" ]; then
     local dynsec
     dynsec=$(openssl rand -base64 32 | tr -d '/+=\n')
@@ -120,8 +119,18 @@ case "$cmd" in
     shift
     "${compose[@]}" "$@"
     ;;
+  test)
+    # Проверки стенда против этого профиля (V-3, реш. 799): compose и пароли VPS-профиля, mTLS снаружи — 8883
+    case "${2:-}" in
+      backend | security) ;;
+      *) fail "local-vps.sh test backend|security" ;;
+    esac
+    RF_COMPOSE="${compose[*]}" RF_SECRETS_DIR=vps/out RF_MTLS_PORT=8883 RF_BASE_URL=https://localhost:8443 \
+      ./"test-$2.sh"
+    ;;
   *)
-    echo "Использование: deploy/vps/local-vps.sh up [--with-test-tools] | status | down [--purge] | compose <…>" >&2
+    echo "Использование: deploy/vps/local-vps.sh up [--with-test-tools] | status | down [--purge] | compose <…> |" \
+      "test backend|security" >&2
     exit 2
     ;;
 esac

@@ -27,6 +27,12 @@ data class AppConfig(
     val incidents: IncidentsSection = IncidentsSection(),
     /** `desired` нового устройства по ролям `kitchen`, `hall`, `assembly` (реш. 425); нет роли — умолчание без проб. */
     val desired: Map<String, RoleDesiredSection> = emptyMap(),
+    /**
+     * Брать ли умолчания ролей [desired] (цели проверок стенда `10.0.2.2:1844x`, пакеты-заглушки). VPS-профиль ставит
+     * `RF_DESIREDSTAND=false` (V-2, реш. 798): роли стартуют без целей и отслеживаемых приложений, их задаёт
+     * администратор профилями ролей в Desktop-консоли.
+     */
+    val desiredStand: Boolean = true,
     /** Каталог секретов для `seed` (`passwordSecret` в `users.yaml`): в контейнере — `/run/secrets`. */
     val secretsDir: String = "/run/secrets",
 )

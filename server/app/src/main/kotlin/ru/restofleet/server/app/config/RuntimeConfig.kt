@@ -119,7 +119,7 @@ class RuntimeConfig private constructor(
                 mtls = config.provisioning.mtlsPort?.let { BrokerEndpoint(config.provisioning.brokerHost, it) },
                 tokenTtlMillis = config.provisioning.tokenTtlHours * MS_PER_HOUR,
                 desired = DesiredDefaults(
-                    config.desired.entries.associate { (code, section) ->
+                    config.desired.takeIf { config.desiredStand }.orEmpty().entries.associate { (code, section) ->
                         val role = requireNotNull(DeviceRole.fromCode(code)) { "desired: unknown role '$code'" }
                         role to section.toDocument()
                     },

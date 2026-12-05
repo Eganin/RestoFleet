@@ -47,6 +47,20 @@ class DesiredDefaultsConfigTest {
     }
 
     @Test
+    fun `vps profile switches the stand targets off - roles start without probes and watched apps`() {
+        // V-2 ДМ17 (реш. 798): цели стенда (10.0.2.2:1844x, /ref) на VPS давали ложные R-05/R-07
+        val vps = RuntimeConfig.forDatabaseOnly(AppConfigLoader.load(mapOf("RF_DESIREDSTAND" to "false"))) { "db" }
+
+        DeviceRole.entries.forEach { role ->
+            val doc = vps.provisioning.desired.forRole(role)
+            assertThat(doc.list("probes")).isEmpty()
+            assertThat(doc.list("watchedApps")).isEmpty()
+            assertThat(doc.toString()).doesNotContain("10.0.2.2")
+            assertThat(DesiredRules.validate(doc)).isNull()
+        }
+    }
+
+    @Test
     fun `invalid or unknown role section stops the start`() {
         val config = AppConfigLoader.load(emptyMap())
         val badUrl = RoleDesiredSection(probes = listOf(ProbeSection(id = "api", url = "https://x/h", intervalSec = 1)))
