@@ -132,6 +132,7 @@ internal class ExperimentRun(
             initialConfig = DeviceConfig(telemetryIntervalSec = scenario.telemetryIntervalSec),
             faults = FaultPlan(scenario.faults, index, started),
             fixedProbes = scenario.syntheticTargets.takeIf { synthetic },
+            extendedTelemetry = scenario.extendedTelemetry,
         )
         val status = StatusInfo(credentials.role, AGENT_VERSION, "boot-$started-$index")
         val probes = network?.takeIf { synthetic }?.let { world ->

@@ -1,0 +1,26 @@
+# Нагрузка 10 000 устройств (ДМ13.2, FR-SM-08, реш. 604): сокращённый прогон с экстраполяцией на сутки.
+# Профиль агента ТЗ: телеметрия 30 с, три цели проверок раз в 60 с (synthetic — пробы не ходят в сеть: нагрузка на
+# сервер та же, стенд не тратит сеть на 30 000 HTTPS-проб в минуту), поля телеметрии Д (освещённость, SSID).
+# Выборка команд — 10 в минуту (≥ 100 за окно) для p95 доставки. Запуск: tools/load/run-load.sh run load-10k
+name: load-10k
+mode: mqtt
+devices: 10000
+seed: 42
+rampPerSec: 200
+warmupSec: 60
+durationSec: 720
+telemetryIntervalSec: 30
+jitter: 0.05
+mix: { kitchen: 2, hall: 3, assembly: 1 }
+commands: { perMinute: 10, type: ping, ttlSec: 300 }
+network: baseline
+probeMode: synthetic
+syntheticTargets:
+  - { id: api, intervalSec: 60, failThreshold: 3 }
+  - { id: kds, intervalSec: 60, failThreshold: 3 }
+  - { id: ref, intervalSec: 60, failThreshold: 3, reference: true }
+extendedTelemetry: true
+endpoints:
+  api: http://backend-devices:8080
+  control: http://backend-ctl:8080
+  broker: { host: mosquitto, port: 8883 }

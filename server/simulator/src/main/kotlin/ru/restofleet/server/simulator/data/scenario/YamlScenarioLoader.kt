@@ -93,6 +93,7 @@ object YamlScenarioLoader {
                 EpisodePlan(it.rounds, it.roundSec, it.activeFromSec, it.activeSec, it.globalShare)
             },
             fleet = fleet?.let { FleetSpec(it.prefix, it.restaurants, it.perRestaurant) },
+            extendedTelemetry = extendedTelemetry,
         )
         return LoadedScenario(
             scenario,
@@ -128,6 +129,7 @@ private data class ScenarioFile(
     val outages: List<OutageFile> = emptyList(),
     val episodes: EpisodesFile? = null,
     val fleet: FleetFile? = null,
+    val extendedTelemetry: Boolean = false,
     val endpoints: EndpointsFile,
 )
 

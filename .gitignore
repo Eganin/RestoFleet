@@ -32,3 +32,7 @@ docs/practice/*.local.yaml
 docs/practice/*.docx
 docs/practice/*.pdf
 tools/practice/__pycache__/
+# VPS profile (stream C, DM13): env and secrets stay local
+deploy/vps/.env
+deploy/vps/out/
+tools/load/__pycache__/
