@@ -1,0 +1,15 @@
+# VPS-подобный профиль локально (ДМ13.3, реш. 601, 626): поверх docker-compose.yml + docker-compose.vps.yml.
+# Домен localhost, сертификат и CA стенда, порты 8443 (HTTPS) и 8883 (→ mTLS 8884), лимиты ≤ 4 CPU / 5 ГБ
+# (Docker Desktop даёт всей VM 8 ГБ, рядом — симулятор) — значения лимитов задаёт local-vps.sh в vps/out/local.env.
+# Инструменты проверок (toxiproxy, simulator) — профиль `test-tools`. Проект compose — restofleet-vps: тома и
+# контейнеры стенда разработки (`restofleet`) не затрагиваются.
+services:
+  simulator:
+    image: restofleet/simulator:vps-local
+    cpus: ${RF_SIM_CPUS:-2}
+    mem_limit: ${RF_SIM_MEM:-2g}
+    environment:
+      JAVA_OPTS: -Xmx${RF_SIM_HEAP:-1500m} -XX:+ExitOnOutOfMemoryError
+    volumes:
+      # Сценарии нагрузки 10 000 (ДМ13.2) — рядом со сценариями эксперимента КМ4
+      - ../tools/load/scenarios:/load-scenarios:ro

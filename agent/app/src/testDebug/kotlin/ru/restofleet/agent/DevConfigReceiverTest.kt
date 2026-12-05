@@ -68,7 +68,7 @@ class DevConfigReceiverTest {
                 single<ServiceStarter> { ServiceStarter { starts += it } }
                 single<CoroutineDispatcher>(AGENT_DISPATCHER) { Dispatchers.IO }
                 single<ProvisioningApi> {
-                    ProvisioningApi { url, code ->
+                    ProvisioningApi { url, code, _ ->
                         provisionCalls += url to code
                         provisionAnswer
                     }
@@ -237,13 +237,40 @@ class DevConfigReceiverTest {
     }
 
     @Test
+    fun provisionByQrPayloadUsesItsAddressAndCode() {
+        val payload = "restofleet://provision?v=1&api=https%3A%2F%2Fqr.example%3A8443&code=$CODE"
+
+        val result = apply(Intent(DevConfigReceiver.ACTION_PROVISION_QR).putExtra("payload", payload))
+
+        assertThat(result).isEqualTo(Activity.RESULT_OK to "ok deviceId=d-77 role=kitchen")
+        assertThat(provisionCalls).containsExactly("https://qr.example:8443" to CODE)
+    }
+
+    @Test
+    fun unreadableQrPayloadIsAnsweredWithTheParserCode() {
+        val result = apply(
+            Intent(DevConfigReceiver.ACTION_PROVISION_QR)
+                .putExtra("payload", "restofleet://provision?v=1&api=http%3A%2F%2Fx&code=$CODE"),
+        )
+
+        assertThat(result).isEqualTo(Activity.RESULT_CANCELED to "api_not_https")
+        assertThat(result.second).doesNotContain(CODE)
+        assertThat(provisionCalls).isEmpty()
+    }
+
+    @Test
     fun debugManifestRoutesTheProvisionActionToTheReceiver() {
         val receivers = context.packageManager.queryBroadcastReceivers(
             Intent(DevConfigReceiver.ACTION_PROVISION).setPackage(context.packageName),
             0,
         )
+        val qr = context.packageManager.queryBroadcastReceivers(
+            Intent(DevConfigReceiver.ACTION_PROVISION_QR).setPackage(context.packageName),
+            0,
+        )
 
         assertThat(receivers.map { it.activityInfo.name }).contains(DevConfigReceiver::class.java.name)
+        assertThat(qr.map { it.activityInfo.name }).contains(DevConfigReceiver::class.java.name)
     }
 
     private companion object {

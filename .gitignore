@@ -38,3 +38,7 @@ docs/diploma/*.docx
 docs/diploma/*.pdf
 docs/diploma/*.pptx
 tools/diploma/__pycache__/
+# VPS profile (stream C, DM13): env and secrets stay local
+deploy/vps/.env
+deploy/vps/out/
+tools/load/__pycache__/

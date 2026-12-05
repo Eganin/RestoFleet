@@ -23,6 +23,12 @@ sealed interface RealtimeEvent {
     data class AlertChanged(val view: AlertView) : RealtimeEvent
 
     data class IncidentChanged(val view: IncidentView) : RealtimeEvent
+
+    /** `desired` устройства изменился (профиль или тень, реш. 618; V-4): консоль обновляет карточку без опроса. */
+    data class ShadowChanged(val deviceId: DeviceId, val restaurantId: RestaurantId, val version: Long) : RealtimeEvent
+
+    /** Сессии пользователя отозваны (выход, кража refresh): его WebSocket закрываются (RV-15, реш. 643). */
+    data class SessionsRevoked(val userId: String) : RealtimeEvent
 }
 
 /**

@@ -28,6 +28,8 @@ dependencies {
     implementation(libs.hikaricp)
     implementation(libs.hivemq.mqtt.client)
     implementation(libs.bcrypt)
+    // Подпись CSR устройств (ДМ3, реш. 616): BouncyCastle — только здесь (Konsist, ArchitectureTest)
+    implementation(libs.bouncycastle.bcpkix)
     implementation(libs.kotlin.logging)
 
     implementation(project.dependencies.platform(libs.koin.bom))

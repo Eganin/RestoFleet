@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import ru.restofleet.console.core.designsystem.RfFonts
+import ru.restofleet.console.core.common.Rights
 import ru.restofleet.console.core.designsystem.RfSpacing
+import ru.restofleet.console.core.ui.can
 import ru.restofleet.console.core.designsystem.RfTheme
 import ru.restofleet.console.core.ui.ErrorState
 import ru.restofleet.console.feature.shadow.ui.viewmodel.ShadowIntent
@@ -69,8 +71,10 @@ fun ShadowScreen(state: ShadowUiState, onIntent: (ShadowIntent) -> Unit, modifie
                     }
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(RfSpacing.S)) {
-                            TextButton(onClick = { onIntent(ShadowIntent.User.StartJson) }, enabled = state.canEdit) { Text("JSON") }
-                            Button(onClick = { onIntent(ShadowIntent.User.StartEdit) }, enabled = state.canEdit) { Text("Изменить") }
+                            if (can(Rights.SHADOW_WRITE)) {
+                                TextButton(onClick = { onIntent(ShadowIntent.User.StartJson) }, enabled = state.canEdit) { Text("JSON") }
+                                Button(onClick = { onIntent(ShadowIntent.User.StartEdit) }, enabled = state.canEdit) { Text("Изменить") }
+                            }
                         }
                     }
                 }

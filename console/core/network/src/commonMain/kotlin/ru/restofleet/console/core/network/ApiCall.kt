@@ -18,8 +18,12 @@ private const val HTTP_UNAUTHORIZED = 401
 private const val HTTP_FORBIDDEN = 403
 private const val HTTP_NOT_FOUND = 404
 private const val HTTP_CONFLICT = 409
+private const val HTTP_PRECONDITION_FAILED = 412
 private const val HTTP_UNPROCESSABLE = 422
 private const val HTTP_TOO_MANY = 429
+
+/** Причина конфликта по умолчанию для 412: подтверждение недействительно или истекло. */
+const val CONFIRMATION_INVALID = "confirmation_invalid"
 
 /** Перевод ответа сервера в [ConsoleError] (одно место, одна таблица). */
 object ApiErrorMapper {
@@ -28,6 +32,8 @@ object ApiErrorMapper {
         HTTP_FORBIDDEN -> ConsoleError.Forbidden
         HTTP_NOT_FOUND -> ConsoleError.NotFound
         HTTP_CONFLICT -> ConsoleError.Conflict(error?.reason ?: error?.code)
+        // 412: токен подтверждения опасной команды не принят (реш. 647); в консоли это отдельная причина конфликта
+        HTTP_PRECONDITION_FAILED -> ConsoleError.Conflict(error?.code ?: CONFIRMATION_INVALID)
         HTTP_BAD_REQUEST, HTTP_UNPROCESSABLE ->
             ConsoleError.Validation(error?.field, error?.message ?: "invalid request")
         HTTP_TOO_MANY -> ConsoleError.RateLimited(retryAfter?.trim()?.toIntOrNull())
@@ -73,4 +79,27 @@ internal suspend inline fun <T> guardedCall(block: () -> Outcome<T, ConsoleError
     Outcome.Failure(ConsoleError.Server(0, "bad_response"))
 } catch (e: Exception) {
     Outcome.Failure(ConsoleError.Network)
+}
+
+/** Ответ, у которого один статус несёт другое тело: успех [Ok] или [Alt] (например, 428 с токеном подтверждения). */
+sealed interface Reply<out T, out A> {
+    data class Ok<T>(val value: T) : Reply<T, Nothing>
+
+    data class Alt<A>(val value: A) : Reply<Nothing, A>
+}
+
+/**
+ * Как [apiCall], но статус [altStatus] — не ошибка, а второй вид ответа [A]. Остальные неуспешные статусы
+ * превращаются в [ConsoleError] как обычно.
+ */
+suspend inline fun <reified T, reified A> apiCallAlt(
+    altStatus: Int,
+    crossinline request: suspend () -> HttpResponse,
+): Outcome<Reply<T, A>, ConsoleError> = guardedCall {
+    val response = request()
+    when {
+        response.status.value == altStatus -> Outcome.Success(Reply.Alt(response.body<A>()))
+        response.status.isSuccess() -> Outcome.Success(Reply.Ok(response.body<T>()))
+        else -> Outcome.Failure(response.toConsoleError())
+    }
 }

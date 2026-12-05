@@ -80,10 +80,14 @@ object IncidentKinds {
     const val RESTAURANT_NETWORK = "restaurant_network"
     const val BACKEND_GLOBAL = "backend_global"
     const val BACKEND_LOCAL = "backend_local"
+
+    /** R-10 (Д): медленно, но отвечает; при отказе того же ресторана не открывается (реш. 619). */
+    const val DEGRADATION = "degradation"
     val RULE_BY_KIND: Map<String, String> = mapOf(
         RESTAURANT_NETWORK to RuleIds.R07,
         BACKEND_GLOBAL to RuleIds.R08,
         BACKEND_LOCAL to RuleIds.R09,
+        DEGRADATION to RuleIds.R10,
     )
 
     const val STATE_OPEN = "open"

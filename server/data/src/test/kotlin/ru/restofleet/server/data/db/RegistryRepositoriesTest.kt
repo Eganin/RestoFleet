@@ -1,5 +1,7 @@
 package ru.restofleet.server.data.db
 
+import ru.restofleet.shared.shadow.WorkSchedule
+import ru.restofleet.shared.shadow.WorkInterval
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import ru.restofleet.server.data.support.Samples
@@ -35,9 +37,10 @@ internal class RegistryRepositoriesTest : PostgresTest() {
     @Test
     fun `restaurant update changes fields but not createdAt, code stays unique`() {
         val r = givenRestaurant("OLD")
+        val hours = WorkSchedule(mapOf("fri" to listOf(WorkInterval("22:00", "02:00")), "sun" to emptyList()))
         val changed = r.copy(
             code = "NEW", name = "Новый", city = "Москва", address = "Тверская, 1", timezone = "UTC",
-            updatedAt = T0 + 5,
+            updatedAt = T0 + 5, workHours = hours,
         )
 
         tx { restaurants.update(changed) }

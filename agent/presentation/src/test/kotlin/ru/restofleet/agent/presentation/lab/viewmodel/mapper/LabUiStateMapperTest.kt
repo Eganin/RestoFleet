@@ -163,6 +163,7 @@ class LabUiStateMapperTest {
             SettingsTarget.NOTIFICATIONS,
             SettingsTarget.USAGE_ACCESS,
             SettingsTarget.BATTERY_OPTIMIZATION,
+            SettingsTarget.APP_DETAILS,
         ).inOrder()
         assertThat(rows.getValue("L3").settingsTargets).isEmpty()
     }

@@ -1,0 +1,374 @@
+{
+  "comment": "Набор проверок ресторана (реш. 620, 636): base + patch -> первая ошибка (field, reason) или null. Одна ошибка на случай. Сервер (RestaurantRulesTest, ДМ4) и консоль (ДМ7) тестируют по этому файлу.",
+  "base": {
+    "code": "MSK-50",
+    "name": "Учебная кухня",
+    "city": "Москва",
+    "address": "ул. Учебная, 50",
+    "timezone": "Europe/Moscow"
+  },
+  "cases": [
+    {
+      "name": "valid base",
+      "patch": {}
+    },
+    {
+      "name": "code empty",
+      "patch": {
+        "code": ""
+      },
+      "field": "code",
+      "reason": "invalid_format"
+    },
+    {
+      "name": "code with space",
+      "patch": {
+        "code": "MSK 50"
+      },
+      "field": "code",
+      "reason": "invalid_format"
+    },
+    {
+      "name": "code cyrillic",
+      "patch": {
+        "code": "МСК-50"
+      },
+      "field": "code",
+      "reason": "invalid_format"
+    },
+    {
+      "name": "code with slash",
+      "patch": {
+        "code": "MSK/50"
+      },
+      "field": "code",
+      "reason": "invalid_format"
+    },
+    {
+      "name": "code 32 chars",
+      "patch": {
+        "code": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "name": "code 33 chars",
+      "patch": {
+        "code": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "field": "code",
+      "reason": "invalid_format"
+    },
+    {
+      "name": "code underscore and dash",
+      "patch": {
+        "code": "msk_50-a"
+      }
+    },
+    {
+      "name": "name empty",
+      "patch": {
+        "name": ""
+      },
+      "field": "name",
+      "reason": "required"
+    },
+    {
+      "name": "name blanks",
+      "patch": {
+        "name": "   "
+      },
+      "field": "name",
+      "reason": "required"
+    },
+    {
+      "name": "name 200 chars",
+      "patch": {
+        "name": "НННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННН"
+      }
+    },
+    {
+      "name": "name 201 chars",
+      "patch": {
+        "name": "ННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННННН"
+      },
+      "field": "name",
+      "reason": "too_long"
+    },
+    {
+      "name": "city empty",
+      "patch": {
+        "city": ""
+      },
+      "field": "city",
+      "reason": "required"
+    },
+    {
+      "name": "city blanks",
+      "patch": {
+        "city": "  "
+      },
+      "field": "city",
+      "reason": "required"
+    },
+    {
+      "name": "city 201 chars",
+      "patch": {
+        "city": "ГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГГ"
+      },
+      "field": "city",
+      "reason": "too_long"
+    },
+    {
+      "name": "address empty is fine",
+      "patch": {
+        "address": ""
+      }
+    },
+    {
+      "name": "address 200 chars",
+      "patch": {
+        "address": "АААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААА"
+      }
+    },
+    {
+      "name": "address 201 chars",
+      "patch": {
+        "address": "ААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААА"
+      },
+      "field": "address",
+      "reason": "too_long"
+    },
+    {
+      "name": "timezone unknown",
+      "patch": {
+        "timezone": "Mars/Olympus"
+      },
+      "field": "timezone",
+      "reason": "unknown_zone"
+    },
+    {
+      "name": "timezone empty",
+      "patch": {
+        "timezone": ""
+      },
+      "field": "timezone",
+      "reason": "unknown_zone"
+    },
+    {
+      "name": "timezone other valid",
+      "patch": {
+        "timezone": "Asia/Yekaterinburg"
+      }
+    },
+    {
+      "name": "work hours regular",
+      "patch": {
+        "workHours": {
+          "days": {
+            "mon": [
+              {
+                "from": "09:00",
+                "to": "18:00"
+              }
+            ],
+            "tue": [
+              {
+                "from": "09:00",
+                "to": "13:00"
+              },
+              {
+                "from": "14:00",
+                "to": "18:00"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "work hours through midnight",
+      "patch": {
+        "workHours": {
+          "days": {
+            "fri": [
+              {
+                "from": "22:00",
+                "to": "02:00"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "work hours full day",
+      "patch": {
+        "workHours": {
+          "days": {
+            "sat": [
+              {
+                "from": "00:00",
+                "to": "24:00"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "work hours empty day",
+      "patch": {
+        "workHours": {
+          "days": {
+            "sun": []
+          }
+        }
+      }
+    },
+    {
+      "name": "work hours from equals to",
+      "patch": {
+        "workHours": {
+          "days": {
+            "mon": [
+              {
+                "from": "09:00",
+                "to": "09:00"
+              }
+            ]
+          }
+        }
+      },
+      "field": "workHours.mon[0]",
+      "reason": "empty_interval"
+    },
+    {
+      "name": "work hours bad time",
+      "patch": {
+        "workHours": {
+          "days": {
+            "mon": [
+              {
+                "from": "9:00",
+                "to": "18:00"
+              }
+            ]
+          }
+        }
+      },
+      "field": "workHours.mon[0]",
+      "reason": "invalid_time"
+    },
+    {
+      "name": "work hours 24:00 as from",
+      "patch": {
+        "workHours": {
+          "days": {
+            "mon": [
+              {
+                "from": "24:00",
+                "to": "02:00"
+              }
+            ]
+          }
+        }
+      },
+      "field": "workHours.mon[0]",
+      "reason": "invalid_time"
+    },
+    {
+      "name": "work hours overlap",
+      "patch": {
+        "workHours": {
+          "days": {
+            "mon": [
+              {
+                "from": "09:00",
+                "to": "13:00"
+              },
+              {
+                "from": "12:00",
+                "to": "18:00"
+              }
+            ]
+          }
+        }
+      },
+      "field": "workHours.mon[1]",
+      "reason": "overlap"
+    },
+    {
+      "name": "work hours overlap with previous night",
+      "patch": {
+        "workHours": {
+          "days": {
+            "mon": [
+              {
+                "from": "22:00",
+                "to": "03:00"
+              }
+            ],
+            "tue": [
+              {
+                "from": "02:00",
+                "to": "10:00"
+              }
+            ]
+          }
+        }
+      },
+      "field": "workHours.tue[0]",
+      "reason": "overlap"
+    },
+    {
+      "name": "work hours five intervals",
+      "patch": {
+        "workHours": {
+          "days": {
+            "mon": [
+              {
+                "from": "01:00",
+                "to": "02:00"
+              },
+              {
+                "from": "03:00",
+                "to": "04:00"
+              },
+              {
+                "from": "05:00",
+                "to": "06:00"
+              },
+              {
+                "from": "07:00",
+                "to": "08:00"
+              },
+              {
+                "from": "09:00",
+                "to": "10:00"
+              }
+            ]
+          }
+        }
+      },
+      "field": "workHours.mon",
+      "reason": "too_many_intervals"
+    },
+    {
+      "name": "work hours unknown day",
+      "patch": {
+        "workHours": {
+          "days": {
+            "monday": [
+              {
+                "from": "09:00",
+                "to": "18:00"
+              }
+            ]
+          }
+        }
+      },
+      "field": "workHours.monday",
+      "reason": "unknown_day"
+    }
+  ]
+}

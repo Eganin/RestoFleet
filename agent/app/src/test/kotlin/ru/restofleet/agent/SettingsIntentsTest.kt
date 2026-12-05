@@ -47,5 +47,8 @@ class SettingsIntentsTest {
             .isEqualTo(Settings.ACTION_USAGE_ACCESS_SETTINGS)
         assertThat(intents.forTarget(SettingsTarget.BATTERY_OPTIMIZATION).action)
             .isEqualTo(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+        val details = intents.forTarget(SettingsTarget.APP_DETAILS)
+        assertThat(details.action).isEqualTo(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        assertThat(details.data.toString()).isEqualTo("package:ru.restofleet.agent")
     }
 }

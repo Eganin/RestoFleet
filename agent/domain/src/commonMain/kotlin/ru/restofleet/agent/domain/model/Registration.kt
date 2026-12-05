@@ -53,6 +53,9 @@ data class ProvisionedDevice(
     val brokerPort: Int,
     val restaurantCode: String? = null,
     val restaurantName: String? = null,
+    /** Выпущенный сертификат (если агент прислал CSR, реш. 616) и mTLS-листенер для него. */
+    val certificate: IssuedCertificate? = null,
+    val mtlsEndpoint: BrokerEndpoint? = null,
 ) {
     override fun toString(): String =
         "ProvisionedDevice(deviceId=${deviceId.value}, password=***, restaurantId=$restaurantId, role=$role, " +

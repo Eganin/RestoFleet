@@ -1,5 +1,6 @@
 package ru.restofleet.agent.data.mqtt
 
+import ru.restofleet.agent.domain.certificate.CertificateRenewalPolicy
 import ru.restofleet.agent.domain.port.BrokerSettings
 import ru.restofleet.shared.kernel.Clock
 import ru.restofleet.shared.kernel.IdGenerator
@@ -24,6 +25,8 @@ data class MqttSessionConfig(
     val willRetain: Boolean,
     val willQos: Int,
     val connId: String,
+    /** Листенер mTLS (сертификат + пароль, реш. 630); `false` — TLS + пароль. */
+    val mtls: Boolean = false,
 ) {
     override fun equals(other: Any?): Boolean = this === other || (
         other is MqttSessionConfig &&
@@ -37,30 +40,37 @@ data class MqttSessionConfig(
             willPayload.contentEquals(other.willPayload) &&
             willRetain == other.willRetain &&
             willQos == other.willQos &&
-            connId == other.connId
+            connId == other.connId &&
+            mtls == other.mtls
         )
 
     override fun hashCode(): Int = listOf(
         clientId, host, port, keepAliveSec, cleanStart, sessionExpirySec, willTopic, willPayload.contentHashCode(),
-        willRetain, willQos, connId,
+        willRetain, willQos, connId, mtls,
     ).hashCode()
 
     override fun toString(): String =
-        "MqttSessionConfig(clientId=$clientId, endpoint=$host:$port, connId=$connId, cleanStart=$cleanStart)"
+        "MqttSessionConfig(clientId=$clientId, endpoint=$host:$port, connId=$connId, cleanStart=$cleanStart, " +
+            "mtls=$mtls)"
 }
 
-/** Параметры сессии ТЗ 7.3 и брифа 3.6: keep-alive 30 с (`max_keepalive` брокера 120), 24 ч, `cleanStart=false`. */
+/**
+ * Параметры сессии ТЗ 7.3 и брифа 3.6: keep-alive 30 с (`max_keepalive` брокера 120), 24 ч, `cleanStart=false`.
+ * Листенер (ДМ11.2): есть действующий сертификат ([listener]) — mTLS-листенер из учётки, иначе парольный.
+ */
 object MqttSessionConfigFactory {
     const val KEEP_ALIVE_SEC = 30
     const val SESSION_EXPIRY_SEC = 86_400L
     const val STATUS_QOS = 1
 
     fun from(s: BrokerSettings, connId: String, clock: Clock): MqttSessionConfig {
-        val will = StatusDto(DeviceStateDto.OFFLINE, ts = clock.nowMillis(), connId = connId, reason = "lwt")
+        val now = clock.nowMillis()
+        val will = StatusDto(DeviceStateDto.OFFLINE, ts = now, connId = connId, reason = "lwt")
+        val mtls = listener(s, now)
         return MqttSessionConfig(
             clientId = s.deviceId.value,
-            host = s.host,
-            port = s.port,
+            host = mtls?.host ?: s.host,
+            port = mtls?.port ?: s.port,
             keepAliveSec = KEEP_ALIVE_SEC,
             cleanStart = false,
             sessionExpirySec = SESSION_EXPIRY_SEC,
@@ -69,8 +79,13 @@ object MqttSessionConfigFactory {
             willRetain = true,
             willQos = STATUS_QOS,
             connId = connId,
+            mtls = mtls != null,
         )
     }
+
+    /** mTLS-листенер, если сертификат есть и не истёк; иначе `null` — парольный листенер (реш. 705). */
+    fun listener(s: BrokerSettings, now: Long) =
+        s.mtls?.takeIf { CertificateRenewalPolicy.isUsable(it.certificate.notAfter, now) }
 }
 
 /**

@@ -123,6 +123,8 @@ object RuleEngine {
                 details("error" to signal.error, "failures" to signal.failures.toString()),
             ),
         )
+        // R-11 считает тик версий по device_apps (реш. 656), не правило приёма
+        is DeviceSignal.PackageChanged -> emptyList()
     }
 
     private fun thresholdFact(id: DeviceId, signal: DeviceSignal.Threshold): Fact? {
@@ -147,8 +149,8 @@ object RuleEngine {
         }
     }
 
-    /** Выполняется ли условие правила субъекта при этих фактах. */
-    private fun holds(subject: AlertSubject, conditions: Map<ConditionKey, Condition>): Boolean {
+    /** Выполняется ли условие правила субъекта при этих фактах (и для тика созревания, реш. 619). */
+    fun holds(subject: AlertSubject, conditions: Map<ConditionKey, Condition>): Boolean {
         val facets = conditions.keys.filter { it.subject == subject }.map { it.facet }.toSet()
         return when (subject.rule) {
             RuleId.R02 -> Facets.BATTERY_LOW in facets && Facets.CHARGING !in facets
@@ -157,7 +159,7 @@ object RuleEngine {
     }
 
     /** Значения условия для новой тревоги: из всех действующих фактов субъекта (без служебного `charging`). */
-    private fun details(subject: AlertSubject, conditions: Map<ConditionKey, Condition>): Map<String, String> =
+    fun details(subject: AlertSubject, conditions: Map<ConditionKey, Condition>): Map<String, String> =
         conditions.values.filter { it.key.subject == subject && it.key.facet != Facets.CHARGING }
             .sortedBy { it.key.facet }
             .fold(emptyMap()) { acc, c -> acc + c.details }

@@ -27,7 +27,9 @@ import java.io.File
  * проверил формат, SHA-256 и схема URL проверяются здесь повторно. Ставится только пакет из [watched] (FR-AG-68), APK
  * другого пакета отклоняет сама система (`setAppPackageName`).
  */
-@Suppress("LongParameterList") // зависимости адаптера: контекст, DPM, администратор, три шва и среда
+// LongParameterList: контекст, DPM, администратор, три шва и среда; TooManyFunctions: семь операций порта DeviceAdmin
+// и приватные шаги установки (скачать → сверить → поставить), allowlist вынесен в LockTaskAllowlist
+@Suppress("LongParameterList", "TooManyFunctions")
 class DpmDeviceAdmin(
     private val context: Context,
     private val dpm: DevicePolicyManager,
@@ -45,7 +47,7 @@ class DpmDeviceAdmin(
 ) : DeviceAdmin {
     /** Одновременно идёт не более одной установки: вторая сразу получает `install_in_progress` (решение 99). */
     private val installLock = Mutex()
-    private val self: String get() = context.packageName
+    private val allowlist = LockTaskAllowlist(dpm, admin, context.packageName)
 
     override suspend fun isDeviceOwner(): Boolean = role.isDeviceOwner()
 
@@ -129,19 +131,21 @@ class DpmDeviceAdmin(
         return when (val resolved = lockTask.target(pkg, url)) {
             is Outcome.Failure -> resolved
             is Outcome.Success ->
-                whitelist(pkg)?.let { Outcome.Failure(it) } ?: lockTask.start(resolved.value, pkg, url)
+                allowlist.add(pkg)?.let { Outcome.Failure(it) } ?: lockTask.start(resolved.value, pkg, url)
         }
     }
 
-    /** Список lock task = [своё приложение, pkg]; `null` — готово, иначе причина отказа. */
-    @Suppress("SwallowedException") // SecurityException означает потерю роли
-    private fun whitelist(pkg: String): DeviceAdminError? =
-        try {
-            dpm.setLockTaskPackages(admin, arrayOf(self, pkg).distinct().toTypedArray())
-            null
-        } catch (e: SecurityException) {
-            DeviceAdminError.NotDeviceOwner
-        }
+    override suspend fun stopLockTask(): Outcome<Unit, DomainError> =
+        ownerOnly { allowlist.leaveLockTask() }
+
+    override suspend fun setLockTaskPackages(allowed: List<String>): Outcome<Unit, DomainError> =
+        ownerOnly { allowlist.set(allowed) }
+
+    /** Без роли — `NotDeviceOwner` без обращения к DPM; иначе [action] (`null` — успех). */
+    private suspend fun ownerOnly(action: () -> DeviceAdminError?): Outcome<Unit, DomainError> {
+        val error = if (isDeviceOwner()) action() else DeviceAdminError.NotDeviceOwner
+        return error?.let { Outcome.Failure(it) } ?: Outcome.Success(Unit)
+    }
 
     override suspend fun grantSelfPermissions(): Map<String, Boolean> {
         val owner = isDeviceOwner()
@@ -157,7 +161,8 @@ class DpmDeviceAdmin(
     @Suppress("SwallowedException") // отказ системы — это `false` в результате
     private fun grant(permission: String): Boolean =
         try {
-            dpm.setPermissionGrantState(admin, self, permission, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+            val granted = DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+            dpm.setPermissionGrantState(admin, context.packageName, permission, granted)
         } catch (e: SecurityException) {
             false
         }

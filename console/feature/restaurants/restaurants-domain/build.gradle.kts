@@ -23,6 +23,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.console.core.common)
+            api(projects.shared.shadow)
             api(libs.kotlinx.coroutines.core)
         }
         jvmTest.dependencies {
@@ -30,6 +31,7 @@ kotlin {
             implementation(libs.truth)
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.turbine)
+            implementation(projects.console.core.testing)
         }
     }
 }

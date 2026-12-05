@@ -54,6 +54,39 @@ class RoomOutboxTest {
         assertThat(tags).containsExactly(2L, 4L, 3L, 1L, 5L).inOrder()
     }
 
+    /** AG-77: порядок досылки — события, итоги команд, reported и статус раньше проб, пробы раньше телеметрии. */
+    @Test
+    fun `flush order table puts everything before telemetry`() = runBlocking {
+        val outbox = outbox(capacity = 20)
+        val order = listOf(
+            MessageKind.TELEMETRY, MessageKind.PROBE, MessageKind.SHADOW_REPORTED, MessageKind.TELEMETRY,
+            MessageKind.EVENT, MessageKind.STATUS, MessageKind.COMMAND_RESULT, MessageKind.PROBE,
+        )
+        order.forEachIndexed { i, kind -> outbox.enqueue(msg(kind, i)) }
+
+        val kinds = outbox.peek(20).map { it.second.kind }
+
+        assertThat(kinds).containsExactly(
+            MessageKind.SHADOW_REPORTED, MessageKind.EVENT, MessageKind.STATUS, MessageKind.COMMAND_RESULT,
+            MessageKind.PROBE, MessageKind.PROBE, MessageKind.TELEMETRY, MessageKind.TELEMETRY,
+        ).inOrder()
+        assertThat(outbox.capacity).isEqualTo(20)
+    }
+
+    @Test
+    fun `replace puts the aggregate in place of the oldest record`() = runBlocking {
+        val outbox = outbox(capacity = 20)
+        listOf(1, 2, 3).forEach { outbox.enqueue(msg(MessageKind.TELEMETRY, it)) }
+        outbox.enqueue(msg(MessageKind.TELEMETRY, 4))
+        val ids = outbox.peek(3, MessageKind.TELEMETRY).map { it.first }
+
+        outbox.replace(ids, msg(MessageKind.TELEMETRY, 9))
+        outbox.replace(emptyList(), msg(MessageKind.TELEMETRY, 10))
+
+        assertThat(outbox.peek(10).map { it.second.createdAt }).containsExactly(9L, 4L).inOrder()
+        assertThat(outbox.peek(10).first().first).isEqualTo(ids.min())
+    }
+
     @Test
     fun `peek by kind returns only that kind in FIFO order and honours limit`() = runBlocking {
         val outbox = outbox()

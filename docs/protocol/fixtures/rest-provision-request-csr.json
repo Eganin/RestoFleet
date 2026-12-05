@@ -1,0 +1,6 @@
+{
+  "code": "RFP-7K3M-9QXA-2WBD",
+  "deviceInfo": { "model": "sdk_gphone64_arm64", "manufacturer": "Google", "osVersion": "16", "apiLevel": 36 },
+  "agentVersion": "2.0.0",
+  "csr": "-----BEGIN CERTIFICATE REQUEST-----\nEXAMPLE-not-a-real-csr\n-----END CERTIFICATE REQUEST-----\n"
+}

@@ -50,6 +50,10 @@ fun ServerError.toApiException(): ApiException = when (this) {
         ApiException(HttpStatusCode.Conflict, ApiErrorDto(code, "provisioning code is already used"))
     is ServerError.DeviceDecommissioned ->
         ApiException(HttpStatusCode.Gone, ApiErrorDto(code, "device is decommissioned"))
+    is ServerError.ConfirmationRequired ->
+        ApiException(HttpStatusCode.PreconditionRequired, ApiErrorDto(code, "confirmation required: $summary"))
+    is ServerError.ConfirmationInvalid ->
+        ApiException(HttpStatusCode.PreconditionFailed, ApiErrorDto(code, "confirmation is not valid", reason = reason))
     is ServerError.BrokerUnavailable ->
         ApiException(HttpStatusCode.ServiceUnavailable, ApiErrorDto(code, "broker unavailable: $operation"))
 }
@@ -63,6 +67,7 @@ fun <T> Outcome<T, ServerError>.orThrow(): T = when (this) {
 internal object ErrorCodes {
     const val BAD_REQUEST = "bad_request"
     const val UNAUTHORIZED = "unauthorized"
+    const val FORBIDDEN = "forbidden"
     const val NOT_FOUND = "not_found"
     const val RATE_LIMITED = "rate_limited"
     const val PAYLOAD_TOO_LARGE = "payload_too_large"

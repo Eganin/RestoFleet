@@ -6,6 +6,8 @@ import ru.restofleet.agent.domain.model.AppVersion
 import ru.restofleet.agent.domain.model.BatteryState
 import ru.restofleet.agent.domain.model.DeviceResources
 import ru.restofleet.agent.domain.model.ForegroundApp
+import ru.restofleet.agent.domain.model.LightLevel
+import ru.restofleet.agent.domain.model.HardwareTemps
 import ru.restofleet.agent.domain.model.NetworkState
 import ru.restofleet.agent.domain.model.NetworkType
 import ru.restofleet.agent.domain.model.PowerSource
@@ -57,6 +59,33 @@ class TelemetryMapperTest {
     @Test
     fun kitchenSnapshotMatchesFixture() {
         assertMatchesFixture("telemetry-kitchen", TelemetryDto.serializer(), TelemetryMapper.toDto(kitchen))
+    }
+
+    @Test
+    fun diplomaSensorsMatchFixture() {
+        // AG-24, 28, 29: SSID, освещённость и температуры под DO
+        val sensors = TelemetrySnapshot(
+            ts = 1_795_000_000_000,
+            seq = 42,
+            battery = BatteryState(levelPct = 64, charging = false, source = PowerSource.NONE, tempC = 33.1),
+            thermal = null,
+            network = NetworkState(NetworkType.WIFI, rssiDbm = -58, validated = true, ssid = "Kitchen-5G"),
+            resources = null,
+            foregroundApp = ForegroundApp("com.android.chrome", sinceMillis = 0),
+            apps = emptyList(),
+            unavailable = emptyMap(),
+            light = LightLevel(320.5f),
+            hwTemps = HardwareTemps(listOf(41.5f, 42.0f), listOf(31.2f), listOf(33.1f)),
+        )
+
+        val dto = TelemetryMapper.toDto(sensors)
+        val expected = Fixtures.decode("telemetry-diploma-sensors", TelemetryDto.serializer())
+
+        assertThat(dto.net).isEqualTo(expected.net)
+        assertThat(dto.light!!.lux).isWithin(0.01).of(expected.light!!.lux)
+        assertThat(dto.hwTemps!!.cpuC.zip(expected.hwTemps!!.cpuC).all { (a, b) -> kotlin.math.abs(a - b) < 0.01 })
+            .isTrue()
+        assertThat(dto.hwTemps!!.skinC).hasSize(1)
     }
 
     @Test

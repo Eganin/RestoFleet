@@ -1,13 +1,15 @@
 openapi: 3.0.3
 info:
   title: RestoFleet backend API
-  version: "1.1.0-practice"
+  version: "2.0.0-diploma"
   description: |
-    REST API бэкенда RestoFleet (этапы «курсовая» и «практика», ТЗ 8.2). Рукописная спецификация (реш. 212): тест
+    REST API бэкенда RestoFleet (этапы «курсовая», «практика» и «диплом», ТЗ 8.2). Рукописная спецификация (реш. 212): тест
     `OpenApiSpecTest` сверяет, что каждый маршрут Ktor описан здесь, а `docs/openapi.yaml` — копия этого файла.
     Контракт консоли зафиксирован в ПМ1 практики (реш. 408): DTO — `shared:protocol`, пакет `rest.console`,
-    `ConsoleContractTest` сверяет схемы с ними. Операции с `x-planned: true` ещё не реализованы — пометку снимает
-    задача, которая добавляет маршрут.
+    `ConsoleContractTest` сверяет схемы с ними. Пометка `x-planned: true` означала ещё не реализованную операцию; с ДМ5
+    диплома пометок нет — все операции реализованы. Контракт диплома — ДМ1 (реш. 611): роли и права (`GET /me`), аудит,
+    подтверждение опасных команд (`428` + `X-RF-Confirm`), групповые команды, профили параметров, правила,
+    доступность и отчёты, сертификаты устройств для mTLS.
 
     * Консоль и Swagger: `POST /api/v1/auth/login` → `accessToken` (JWT, 15 мин) в кнопке **Authorize** (`bearerAuth`).
     * Агент и симулятор: `POST /api/v1/provision` (без JWT) по одноразовому коду; REST-polling — HTTP Basic
@@ -30,6 +32,10 @@ tags:
   - name: realtime
   - name: polling
   - name: health
+  - name: access
+  - name: profiles
+  - name: rules
+  - name: reports
 security:
   - bearerAuth: []
 paths:
@@ -204,6 +210,14 @@ paths:
           in: query
           description: true — только устройства с открытой или подтверждённой неподавленной тревогой
           schema: { type: boolean, default: false }
+        - name: app
+          in: query
+          description: Пакет отслеживаемого приложения (Д, FR-CN-04, реш. 424; работает с ДМ4)
+          schema: { type: string, maxLength: 255 }
+        - name: appVersionLt
+          in: query
+          description: Только устройства, у которых `versionCode` пакета `app` меньше значения (Д, ДМ4)
+          schema: { type: integer, format: int64 }
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
       responses:
@@ -374,6 +388,11 @@ paths:
     post:
       tags: [commands]
       summary: Команда устройству (queued → cmd/req; офлайн-устройству — при подключении)
+      description: |
+        Д (реш. 613, ДМ2): опасная команда без заголовка `X-RF-Confirm` — `428` и `CommandConfirmation`; повтор того
+        же запроса с токеном — отправка. Роли без права — `403`.
+      parameters:
+        - $ref: "#/components/parameters/ConfirmHeader"
       requestBody:
         required: true
         content:
@@ -389,8 +408,11 @@ paths:
               schema: { $ref: "#/components/schemas/Command" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "410": { $ref: "#/components/responses/Gone" }
+        "412": { $ref: "#/components/responses/ConfirmationInvalid" }
+        "428": { $ref: "#/components/responses/ConfirmationRequired" }
         "503": { $ref: "#/components/responses/Unavailable" }
     get:
       tags: [commands]
@@ -681,6 +703,400 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  # ---------------------------------------------------------------------------------------------------------------
+  # Этап Д (ДМ1, реш. 611): контракт; пометки `x-planned: true` сняты вехами ДМ2–ДМ5 (с ДМ5 их нет).
+  # Общие коды Д: 401 — нет токена; 403 — роли не хватает права; 404 — нет объекта или он в чужом ресторане
+  # наблюдателя (реш. 612, существование не раскрывается); 409 — конфликт версии или уникальности; 412/428 —
+  # подтверждение опасной команды (реш. 613); 422 — документ профиля или параметры правила не прошли проверку.
+  # ---------------------------------------------------------------------------------------------------------------
+  /api/v1/me:
+    get:
+      tags: [access]
+      summary: Текущий пользователь, роль и права (реш. 612)
+      responses:
+        "200":
+          description: Пользователь
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/v1/audit:
+    get:
+      tags: [access]
+      summary: Журнал аудита, новые сначала (FR-BE-53; admin и support)
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - { name: user, in: query, description: Логин, schema: { type: string, maxLength: 100 } }
+        - { name: action, in: query, schema: { type: string, example: restaurant.update } }
+        - { name: objectType, in: query, schema: { type: string, example: restaurant } }
+        - { name: objectId, in: query, schema: { type: string } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Записи аудита
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AuditRecord" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/restaurants/{id}/commands:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - $ref: "#/components/parameters/ConfirmHeader"
+    post:
+      tags: [commands]
+      summary: Групповая команда устройствам ресторана (FR-BE-42, реш. 614; опасная — admin и подтверждение)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GroupCommandRequest" }
+      responses:
+        "201":
+          description: Принята; строки команд созданы для каждого подходящего устройства
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupCommand" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "412": { $ref: "#/components/responses/ConfirmationInvalid" }
+        "428": { $ref: "#/components/responses/ConfirmationRequired" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/v1/group-commands/{id}:
+    get:
+      tags: [commands]
+      summary: Групповая команда и счётчики статусов
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Групповая команда
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupCommand" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/param-profiles:
+    get:
+      tags: [profiles]
+      summary: Все слои профилей параметров (FR-BE-22, реш. 618)
+      parameters:
+        - { name: scope, in: query, schema: { $ref: "#/components/schemas/ProfileScope" } }
+      responses:
+        "200":
+          description: Слои
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ParamProfile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/param-profiles/{scope}/{ref}:
+    parameters:
+      - $ref: "#/components/parameters/ProfileScopePath"
+      - $ref: "#/components/parameters/ProfileRefPath"
+    get:
+      tags: [profiles]
+      summary: Слой профиля (нет слоя — 404)
+      responses:
+        "200":
+          description: Слой
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ParamProfile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [profiles]
+      summary: Записать слой (пересчёт desired затронутых устройств; глобальный — только admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ParamProfilePut" }
+      responses:
+        "200":
+          description: Записан
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ParamProfile" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/param-profiles/{scope}/{ref}/applied:
+    parameters:
+      - $ref: "#/components/parameters/ProfileScopePath"
+      - $ref: "#/components/parameters/ProfileRefPath"
+    get:
+      tags: [profiles]
+      summary: «Применено X из Y» по области слоя
+      responses:
+        "200":
+          description: Отчёт применения
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppliedReport" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/devices/{id}/desired/resolved:
+    parameters:
+      - $ref: "#/components/parameters/DeviceIdPath"
+    get:
+      tags: [profiles]
+      summary: Итоговый desired устройства и вклад слоёв
+      responses:
+        "200":
+          description: Итоговый desired
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResolvedDesired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/alert-rules/specs:
+    get:
+      tags: [rules]
+      summary: Каталог правил R-01…R-12 и их параметры (FR-BE-32, реш. 619)
+      responses:
+        "200":
+          description: Спецификации
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/RuleSpec" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/alert-rules:
+    get:
+      tags: [rules]
+      summary: Переопределения правил по областям
+      parameters:
+        - { name: ruleId, in: query, schema: { type: string, example: R-04 } }
+      responses:
+        "200":
+          description: Переопределения
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AlertRule" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [rules]
+      summary: Новое переопределение (только admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertRuleWrite" }
+      responses:
+        "201":
+          description: Создано
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertRule" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /api/v1/alert-rules/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [rules]
+      summary: Изменить переопределение (только admin; `expectedVersion` обязателен)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertRuleWrite" }
+      responses:
+        "200":
+          description: Изменено
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertRule" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+    delete:
+      tags: [rules]
+      summary: Удалить переопределение (действует нижний уровень)
+      responses:
+        "204": { description: Удалено }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/availability:
+    get:
+      tags: [reports]
+      summary: Доступность ресторанов по цели проверки, корзины времени и инциденты (FR-BE-38, CN-11)
+      description: |
+        Окно по умолчанию — последние 24 ч, не длиннее 366 сут (`from:range_too_long`), `from < to`
+        (`to:before_from`). Корзины выровнены по UTC: 5 мин — сырые пробы и точный p95 (окно ≤ 24 ч в пределах
+        хранения сырых 30 сут), 1 ч — `probe_1h` (≤ 30 сут), 1 сут — суммы `probe_1h`; p95 агрегатов — по гистограмме
+        (точность ± корзина, реш. 621, 657). `upRatio` — доля успешных проб; пустая корзина — `null`, а не 0.
+        `bucket` может быть только крупнее выбранного (`bucket:too_fine`, `bucket:unsupported`). Наблюдатель видит
+        свои рестораны; чужой или неизвестный `restaurant` — 404.
+      parameters:
+        - { name: target, in: query, required: true, schema: { type: string, example: api } }
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - name: bucket
+          in: query
+          description: Размер корзины, с (300, 3600, 86400); по умолчанию — по длине интервала
+          schema: { type: integer }
+        - { name: restaurant, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Доступность
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Availability" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/reports/restaurants:
+    get:
+      tags: [reports]
+      summary: Отчёт «Доступность ресторанов» (FR-BE-55)
+      description: |
+        Доля времени online активных устройств (по `device_sessions`) и доля успешных проб `api` (`probe_1h`).
+        Окно по умолчанию — последние 7 сут (≤ 366 сут). CSV (`format=csv`): `text/csv; charset=UTF-8`, BOM,
+        разделитель `;`, десятичная запятая, CRLF, защита от формул (`'` перед `= + - @ \t \r`), время — ISO 8601 в зоне
+        ресторана, `Content-Disposition: attachment; filename="<отчёт>-<from>-<to>.csv"` (UTC, `yyyyMMdd'T'HHmm'Z'`).
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - { name: restaurant, in: query, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/ReportFormat"
+      responses:
+        "200":
+          description: Отчёт (JSON или CSV с `Content-Disposition`)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestaurantsReport" }
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/reports/problem-devices:
+    get:
+      tags: [reports]
+      summary: Отчёт «Проблемные устройства» (FR-BE-55)
+      description: |
+        Топ-20 активных устройств по числу тревог, открытых в окне, затем по минутам offline; без тревог
+        и offline — не входят.
+        Окно по умолчанию — последние 7 сут (≤ 366 сут). CSV (`format=csv`): `text/csv; charset=UTF-8`, BOM,
+        разделитель `;`, десятичная запятая, CRLF, защита от формул (`'` перед `= + - @ \t \r`), время — ISO 8601 в зоне
+        ресторана, `Content-Disposition: attachment; filename="<отчёт>-<from>-<to>.csv"` (UTC, `yyyyMMdd'T'HHmm'Z'`).
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - { name: restaurant, in: query, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/ReportFormat"
+      responses:
+        "200":
+          description: Отчёт (JSON или CSV с `Content-Disposition`)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProblemDevicesReport" }
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/reports/backend:
+    get:
+      tags: [reports]
+      summary: Отчёт «Бэкенд» по ресторанам (FR-BE-55)
+      description: |
+        Доля успешных проб `api`, p95 по гистограмме `probe_1h` и число инцидентов любых целей, пересекающих
+        окно, по видам.
+        Окно по умолчанию — последние 7 сут (≤ 366 сут). CSV (`format=csv`): `text/csv; charset=UTF-8`, BOM,
+        разделитель `;`, десятичная запятая, CRLF, защита от формул (`'` перед `= + - @ \t \r`), время — ISO 8601 в зоне
+        ресторана, `Content-Disposition: attachment; filename="<отчёт>-<from>-<to>.csv"` (UTC, `yyyyMMdd'T'HHmm'Z'`).
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - { name: restaurant, in: query, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/ReportFormat"
+      responses:
+        "200":
+          description: Отчёт (JSON или CSV с `Content-Disposition`)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackendReport" }
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/devices/self/certificate:
+    post:
+      tags: [provisioning]
+      summary: Продление сертификата устройства для mTLS (Basic устройства, не чаще раза в час; реш. 616)
+      security:
+        - deviceBasic: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CertificateRenewRequest" }
+      responses:
+        "201":
+          description: Выпущен; прежний помечен заменённым
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Certificate" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { description: "renew_too_soon — не чаще раза в час; mtls_disabled — mTLS выключен", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "410": { $ref: "#/components/responses/Gone" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -715,7 +1131,48 @@ components:
       name: offset
       in: query
       schema: { type: integer, minimum: 0, default: 0 }
+    ConfirmHeader:
+      name: X-RF-Confirm
+      in: header
+      required: false
+      description: Токен подтверждения опасной команды из ответа 428 (реш. 613); одноразовый, TTL 120 с
+      schema: { type: string }
+    ProfileScopePath:
+      name: scope
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/ProfileScope" }
+    ProfileRefPath:
+      name: ref
+      in: path
+      required: true
+      description: id ресторана, роль устройства или id устройства; у `global` — `-` (реш. 635)
+      schema: { type: string }
+    ReportFormat:
+      name: format
+      in: query
+      schema: { type: string, enum: [json, csv], default: json }
   responses:
+    Forbidden:
+      description: Роли не хватает права (`forbidden`, реш. 612)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ConfirmationRequired:
+      description: Опасная команда без `X-RF-Confirm` — повторить запрос с токеном (реш. 613)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/CommandConfirmation" }
+    ConfirmationInvalid:
+      description: Токен подтверждения неизвестен, истёк, использован или выдан для другой цели, параметров или пользователя
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unprocessable:
+      description: Документ профиля или параметры правила не прошли проверку (`field`, `reason`)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     Healthy:
       description: Все компоненты доступны
       content:
@@ -821,6 +1278,9 @@ components:
         timezone: { type: string, example: Europe/Moscow }
         createdAt: { type: integer, format: int64 }
         updatedAt: { type: integer, format: int64 }
+        workHours: { $ref: "#/components/schemas/WorkHours" }
+        devicesTotal: { type: integer, description: "Активные устройства ресторана (Д)" }
+        devicesOnline: { type: integer, description: "Из них онлайн (Д)" }
     RestaurantRef:
       type: object
       required: [id, code, name]
@@ -837,14 +1297,17 @@ components:
         city: { type: string, maxLength: 200 }
         address: { type: string, maxLength: 200, default: "" }
         timezone: { type: string, description: IANA-зона }
+        workHours: { $ref: "#/components/schemas/WorkHours" }
     UpdateRestaurantRequest:
       type: object
+      description: Код ресторана неизменяем (реш. 620) — поля `code` нет
       properties:
-        code: { type: string }
         name: { type: string }
         city: { type: string }
         address: { type: string }
         timezone: { type: string }
+        workHours: { $ref: "#/components/schemas/WorkHours" }
+        clearWorkHours: { type: boolean, description: "true — сбросить рабочие часы (открыт всегда); вместе с workHours — 400" }
     DeviceRole:
       type: string
       enum: [kitchen, hall, assembly]
@@ -964,7 +1427,10 @@ components:
         type:
           type: string
           example: ping
-          description: ping, reboot, beep, show_message, launch_app, lock_task, run_probe, collect_diagnostics
+          description: |
+            ping, reboot, beep, show_message, launch_app, lock_task, unlock_task, run_probe, install_update,
+            collect_diagnostics. Опасные (`reboot`, `install_update`, `lock_task`, `unlock_task`) — только admin и с
+            подтверждением `X-RF-Confirm` (Д, реш. 613)
         params: { type: object, additionalProperties: true, default: {} }
         ttlSec: { type: integer, minimum: 1, maximum: 86400, default: 300 }
     Command:
@@ -982,6 +1448,7 @@ components:
         finishedAt: { type: integer, format: int64 }
         result: { type: object, additionalProperties: { type: string } }
         reason: { type: string }
+        groupId: { type: string, description: "Часть групповой команды (Д, реш. 614)" }
     IssueTokenRequest:
       type: object
       required: [restaurantId, role]
@@ -1014,6 +1481,7 @@ components:
         code: { type: string }
         deviceInfo: { $ref: "#/components/schemas/DeviceInfo" }
         agentVersion: { type: string, maxLength: 64 }
+        csr: { type: string, description: "PEM PKCS#10 ключа EC P-256 (Д, реш. 616): есть — в ответе `certificate` и `mtls`" }
     ProvisionResponse:
       type: object
       required: [deviceId, password, restaurantId, role, mqtt]
@@ -1030,6 +1498,14 @@ components:
             port: { type: integer, example: 8883 }
         restaurantCode: { type: string, description: "Код ресторана для мастера агента (V-5, П)" }
         restaurantName: { type: string, description: "Название ресторана (V-5, П)" }
+        certificate: { type: string, description: "PEM-цепочка сертификата устройства (Д, только при `csr`)" }
+        mtls:
+          type: object
+          description: "Листенер mTLS: сертификат и пароль DynSec (Д, реш. 630)"
+          required: [host, port]
+          properties:
+            host: { type: string, example: 10.0.2.2 }
+            port: { type: integer, example: 8884 }
     AlertState:
       type: string
       enum: [open, acknowledged, resolved]
@@ -1164,14 +1640,15 @@ components:
       required: [v, type, data]
       description: |
         Фрейм WebSocket. Сервер: `ts` обязателен; `data` по типу — `hello` WsHello, `device_status` WsDeviceStatus,
-        `telemetry` WsTelemetry, `alert` Alert, `incident` Incident, `summary_changed` Summary, `resync` WsResync.
+        `telemetry` WsTelemetry, `alert` Alert, `incident` Incident, `summary_changed` Summary, `resync` WsResync,
+        `shadow_changed` WsShadowChanged (Д).
         Клиент: без `ts`; `subscribe_device` и `unsubscribe_device` — WsDeviceRef. Неизвестный `type` или `v` ≠ 1
         получатель пропускает.
       properties:
         v: { type: integer, enum: [1] }
         type:
           type: string
-          enum: [hello, device_status, telemetry, alert, incident, summary_changed, resync, subscribe_device, unsubscribe_device]
+          enum: [hello, device_status, telemetry, alert, incident, summary_changed, resync, shadow_changed, subscribe_device, unsubscribe_device]
         ts: { type: integer, format: int64 }
         data: { type: object, additionalProperties: true }
     WsHello:
@@ -1238,3 +1715,259 @@ components:
         ts: { type: integer, format: int64 }
         result: { type: object, additionalProperties: { type: string } }
         reason: { type: string }
+    # --- Этап Д (ДМ1) ---
+    WorkInterval:
+      type: object
+      required: [from, to]
+      description: "`HH:mm`; `to < from` — через полночь (принадлежит дню начала), `to = 24:00` — до конца дня"
+      properties:
+        from: { type: string, example: "09:00" }
+        to: { type: string, example: "22:00" }
+    WorkHours:
+      type: object
+      description: Рабочие часы (реш. 620, 631); нет дня — выходной; не более 4 интервалов в день, без пересечений
+      properties:
+        days:
+          type: object
+          description: "`mon` … `sun` → интервалы"
+          additionalProperties:
+            type: array
+            items: { $ref: "#/components/schemas/WorkInterval" }
+    Me:
+      type: object
+      required: [userId, login, role]
+      properties:
+        userId: { type: string }
+        login: { type: string }
+        role: { type: string, enum: [admin, support, observer] }
+        restaurantIds: { type: array, items: { type: string }, description: "Рестораны наблюдателя" }
+        permissions: { type: array, items: { type: string }, description: "Коды прав (`PermissionCodes`)" }
+    AuditRecord:
+      type: object
+      required: [id, ts, login, role, action, objectType, summary]
+      properties:
+        id: { type: string }
+        ts: { type: integer, format: int64 }
+        userId: { type: string }
+        login: { type: string }
+        role: { type: string }
+        action: { type: string, example: restaurant.update }
+        objectType: { type: string, example: restaurant }
+        objectId: { type: string }
+        summary: { type: string }
+        details: { type: object, additionalProperties: true, default: {} }
+    CommandConfirmation:
+      type: object
+      required: [confirmToken, expiresAt, summary]
+      properties:
+        confirmToken: { type: string, description: "Значение заголовка `X-RF-Confirm`" }
+        expiresAt: { type: integer, format: int64 }
+        summary: { type: string }
+    GroupCommandRequest:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, example: show_message }
+        params: { type: object, additionalProperties: true, default: {} }
+        roles: { type: array, items: { $ref: "#/components/schemas/DeviceRole" }, description: "Пусто или нет — всем" }
+        ttlSec: { type: integer, minimum: 1, maximum: 86400, default: 300 }
+    GroupCommand:
+      type: object
+      required: [id, restaurantId, type, createdAt, createdBy, total]
+      properties:
+        id: { type: string }
+        restaurantId: { type: string }
+        type: { type: string }
+        roles: { type: array, items: { type: string } }
+        createdAt: { type: integer, format: int64 }
+        createdBy: { type: string }
+        total: { type: integer }
+        counts: { type: object, additionalProperties: { type: integer }, description: "Статус команды → число устройств" }
+    ProfileScope:
+      type: string
+      enum: [global, restaurant, role, device]
+    ParamProfile:
+      type: object
+      required: [scope, document, version, updatedAt, updatedBy]
+      properties:
+        scope: { $ref: "#/components/schemas/ProfileScope" }
+        ref: { type: string }
+        document: { type: object, additionalProperties: true, description: "Частичный desired; `null` удаляет ключ нижнего слоя" }
+        version: { type: integer, format: int64 }
+        updatedAt: { type: integer, format: int64 }
+        updatedBy: { type: string }
+    ParamProfilePut:
+      type: object
+      required: [document, expectedVersion]
+      properties:
+        document: { type: object, additionalProperties: true }
+        expectedVersion: { type: integer, format: int64, description: "0 — новый слой" }
+    PendingDevice:
+      type: object
+      required: [deviceId, reason]
+      properties:
+        deviceId: { type: string }
+        name: { type: string }
+        reason: { type: string, enum: [offline, not_applied, delta, errors] }
+    AppliedReport:
+      type: object
+      required: [applied, total]
+      properties:
+        applied: { type: integer }
+        total: { type: integer }
+        pending: { type: array, items: { $ref: "#/components/schemas/PendingDevice" } }
+        errors: { type: array, items: { type: string } }
+    ResolvedLayer:
+      type: object
+      required: [scope]
+      properties:
+        scope: { $ref: "#/components/schemas/ProfileScope" }
+        ref: { type: string }
+        keys: { type: array, items: { type: string } }
+    ResolvedDesired:
+      type: object
+      required: [document]
+      properties:
+        document: { type: object, additionalProperties: true }
+        layers: { type: array, items: { $ref: "#/components/schemas/ResolvedLayer" } }
+    RuleParamSpec:
+      type: object
+      required: [key, type, default]
+      properties:
+        key: { type: string }
+        type: { type: string, enum: [int, number] }
+        min: { type: number }
+        max: { type: number }
+        default: { type: number }
+    RuleSpec:
+      type: object
+      required: [ruleId, title, supportsDuration, supportsWorkHours]
+      properties:
+        ruleId: { type: string, example: R-04 }
+        title: { type: string }
+        params: { type: array, items: { $ref: "#/components/schemas/RuleParamSpec" } }
+        supportsDuration: { type: boolean }
+        supportsWorkHours: { type: boolean }
+    AlertRule:
+      type: object
+      required: [id, ruleId, scope, enabled, version, updatedAt, updatedBy]
+      properties:
+        id: { type: string }
+        ruleId: { type: string }
+        scope: { type: string, enum: [global, restaurant, role] }
+        ref: { type: string }
+        enabled: { type: boolean }
+        params: { type: object, additionalProperties: { type: number } }
+        durationSec: { type: integer, minimum: 0, default: 0 }
+        workHoursOnly: { type: boolean, default: false }
+        version: { type: integer, format: int64 }
+        updatedAt: { type: integer, format: int64 }
+        updatedBy: { type: string }
+    AlertRuleWrite:
+      type: object
+      required: [ruleId, scope]
+      properties:
+        ruleId: { type: string }
+        scope: { type: string, enum: [global, restaurant, role] }
+        ref: { type: string }
+        enabled: { type: boolean, default: true }
+        params: { type: object, additionalProperties: { type: number } }
+        durationSec: { type: integer, minimum: 0, default: 0 }
+        workHoursOnly: { type: boolean, default: false }
+        expectedVersion: { type: integer, format: int64, description: "Обязателен в PUT" }
+    AvailabilityBucket:
+      type: object
+      required: [ts, samples]
+      properties:
+        ts: { type: integer, format: int64 }
+        upRatio: { type: number, description: "Нет данных — поля нет (не 0)" }
+        p95Ms: { type: integer, format: int64 }
+        samples: { type: integer }
+    AvailabilityIncident:
+      type: object
+      required: [id, kind, from]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        from: { type: integer, format: int64 }
+        to: { type: integer, format: int64 }
+    RestaurantAvailability:
+      type: object
+      required: [restaurant]
+      properties:
+        restaurant: { $ref: "#/components/schemas/RestaurantRef" }
+        buckets: { type: array, items: { $ref: "#/components/schemas/AvailabilityBucket" } }
+        incidents: { type: array, items: { $ref: "#/components/schemas/AvailabilityIncident" } }
+    Availability:
+      type: object
+      required: [target, from, to, bucketSec]
+      properties:
+        target: { type: string }
+        from: { type: integer, format: int64 }
+        to: { type: integer, format: int64 }
+        bucketSec: { type: integer }
+        restaurants: { type: array, items: { $ref: "#/components/schemas/RestaurantAvailability" } }
+    RestaurantAvailabilityRow:
+      type: object
+      required: [restaurant, devices]
+      properties:
+        restaurant: { $ref: "#/components/schemas/RestaurantRef" }
+        devices: { type: integer }
+        deviceOnlineRatio: { type: number }
+        backendUpRatio: { type: number }
+    ProblemDeviceRow:
+      type: object
+      required: [deviceId, restaurant, alerts, offlineMin]
+      properties:
+        deviceId: { type: string }
+        name: { type: string }
+        restaurant: { $ref: "#/components/schemas/RestaurantRef" }
+        alerts: { type: integer }
+        offlineMin: { type: integer, format: int64 }
+    BackendAvailabilityRow:
+      type: object
+      required: [restaurant]
+      properties:
+        restaurant: { $ref: "#/components/schemas/RestaurantRef" }
+        upRatio: { type: number }
+        p95Ms: { type: integer, format: int64 }
+        incidents: { type: object, additionalProperties: { type: integer } }
+    RestaurantsReport:
+      type: object
+      required: [from, to]
+      properties:
+        from: { type: integer, format: int64 }
+        to: { type: integer, format: int64 }
+        rows: { type: array, items: { $ref: "#/components/schemas/RestaurantAvailabilityRow" } }
+    ProblemDevicesReport:
+      type: object
+      required: [from, to]
+      properties:
+        from: { type: integer, format: int64 }
+        to: { type: integer, format: int64 }
+        rows: { type: array, items: { $ref: "#/components/schemas/ProblemDeviceRow" } }
+    BackendReport:
+      type: object
+      required: [from, to]
+      properties:
+        from: { type: integer, format: int64 }
+        to: { type: integer, format: int64 }
+        rows: { type: array, items: { $ref: "#/components/schemas/BackendAvailabilityRow" } }
+    CertificateRenewRequest:
+      type: object
+      required: [csr]
+      properties:
+        csr: { type: string, description: "PEM PKCS#10, EC P-256" }
+    Certificate:
+      type: object
+      required: [certificate, notAfter]
+      properties:
+        certificate: { type: string, description: "PEM-цепочка: сертификат устройства + device-ca" }
+        notAfter: { type: integer, format: int64 }
+    WsShadowChanged:
+      type: object
+      required: [deviceId, restaurantId, version]
+      properties:
+        deviceId: { type: string }
+        restaurantId: { type: string }
+        version: { type: integer, format: int64 }

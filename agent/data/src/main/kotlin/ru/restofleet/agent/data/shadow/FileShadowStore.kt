@@ -9,10 +9,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import ru.restofleet.agent.domain.model.DesiredShadow
+import ru.restofleet.agent.domain.model.KioskSpec
+import ru.restofleet.agent.domain.model.ProbeKind
 import ru.restofleet.agent.domain.model.ProbeTarget
 import ru.restofleet.agent.domain.model.Thresholds
 import ru.restofleet.agent.domain.port.ShadowStore
 import ru.restofleet.shared.protocol.RfJson
+import ru.restofleet.shared.protocol.dto.KioskDto
+import ru.restofleet.shared.protocol.dto.WorkHoursDto
 import java.io.File
 import java.io.IOException
 
@@ -69,6 +73,11 @@ class FileShadowStore(private val file: File) : ShadowStore {
         val batteryLowPct: Int,
         val tempHighC: Double,
         val fgAbsentMin: Int,
+        /** Поля Д (AG-52); файл тени П их не имеет — `null`. */
+        val workHours: WorkHoursDto? = null,
+        val timezone: String? = null,
+        val kiosk: KioskDto? = null,
+        val allowedApps: List<String>? = null,
     ) {
         fun toDomain() = DesiredShadow(
             version = version,
@@ -76,6 +85,10 @@ class FileShadowStore(private val file: File) : ShadowStore {
             watchedApps = watchedApps,
             probes = probes.map { it.toDomain() },
             thresholds = Thresholds(batteryLowPct, tempHighC, fgAbsentMin),
+            workHours = workHours?.toSchedule(),
+            timezone = timezone,
+            kiosk = kiosk?.let { KioskSpec(it.enabled, it.pkg, it.url) },
+            allowedApps = allowedApps,
         )
 
         companion object {
@@ -87,6 +100,10 @@ class FileShadowStore(private val file: File) : ShadowStore {
                 batteryLowPct = s.thresholds.batteryLowPct,
                 tempHighC = s.thresholds.tempHighC,
                 fgAbsentMin = s.thresholds.fgAbsentMin,
+                workHours = s.workHours?.let(WorkHoursDto::from),
+                timezone = s.timezone,
+                kiosk = s.kiosk?.let { KioskDto(it.enabled, it.pkg, it.url) },
+                allowedApps = s.allowedApps,
             )
         }
     }
@@ -101,12 +118,18 @@ class FileShadowStore(private val file: File) : ShadowStore {
         val reference: Boolean,
         /** С КМ3 (реш. 219); файл тени MVP поля не имеет — `null`. */
         val expectedStatus: Int? = null,
+        /** С Д (AG-36): `http` | `gateway`; файл тени П поля не имеет — `http`. */
+        val kind: String = ProbeKind.HTTP.code,
     ) {
-        fun toDomain() = ProbeTarget(id, url, timeoutMs, intervalSec, failThreshold, reference, expectedStatus)
+        fun toDomain() = ProbeTarget(
+            id, url, timeoutMs, intervalSec, failThreshold, reference, expectedStatus,
+            ProbeKind.entries.firstOrNull { it.code == kind } ?: ProbeKind.HTTP,
+        )
 
         companion object {
-            fun from(p: ProbeTarget) =
-                StoredProbe(p.id, p.url, p.timeoutMs, p.intervalSec, p.failThreshold, p.reference, p.expectedStatus)
+            fun from(p: ProbeTarget) = StoredProbe(
+                p.id, p.url, p.timeoutMs, p.intervalSec, p.failThreshold, p.reference, p.expectedStatus, p.kind.code,
+            )
         }
     }
 }

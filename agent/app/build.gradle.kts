@@ -1,3 +1,4 @@
+import java.util.regex.Pattern
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.HasHostTestsBuilder
 import com.android.build.api.variant.HostTestBuilder
@@ -33,7 +34,28 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // API провижининга на VPS — сертификат Let's Encrypt: системное доверие (реш. 617)
+            buildConfigField("boolean", "PIN_PROVISIONING_TO_FLEET_CA", "false")
         }
+        debug {
+            buildConfigField("boolean", "PIN_PROVISIONING_TO_FLEET_CA", "false")
+        }
+        // Сборка для замеров RS1/RS2 в ДМ17 (реш. 617): как release (без отладочной поверхности), но с R8, CA стенда
+        // как CA флота и подписью debug-ключом — ставится на эмулятор рядом с debug не нужно, только вместо него
+        create("staging") {
+            initWith(getByName("release"))
+            isMinifyEnabled = true
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Локальный VPS-подобный стенд: nginx с сертификатом CA стенда — провижининг доверяет CA флота
+            buildConfigField("boolean", "PIN_PROVISIONING_TO_FLEET_CA", "true")
+        }
+    }
+    // staging = release-код (CA флота, граф без привилегированной поверхности) + R8
+    sourceSets.named("staging") {
+        kotlin.directories.add("src/release/kotlin")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -129,6 +151,36 @@ abstract class VerifyNoDebugSurfaceTask : DefaultTask() {
     }
 }
 
+/**
+ * Публичный CA флота для release и staging (реш. 617): `raw/fleet_ca` в `build/generated/`; пустой ресурс — CA нет,
+ * MQTT-сессия не стартует (`ca_missing`, как раньше). Та же проверка, что у CA стенда: только PEM-сертификат, без
+ * ключа. Release берёт файл из `-Prf.fleetCaPath=<pem>`, staging — его же или CA стенда.
+ */
+abstract class GenerateFleetTrustTask : DefaultTask() {
+    @get:InputFile
+    @get:Optional
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val fleetCa: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val root = outputDir.get().asFile
+        root.deleteRecursively()
+        val ca = fleetCa.orNull?.asFile
+        ca?.readText()?.let { pem ->
+            check("-----BEGIN CERTIFICATE-----" in pem) { "fleet CA file must be a PEM certificate" }
+            check("PRIVATE KEY" !in pem) { "fleet CA file must not contain a private key" }
+        }
+        root.resolve("raw").apply { mkdirs() }.resolve("fleet_ca.pem").writeBytes(ca?.readBytes() ?: ByteArray(0))
+    }
+}
+
+val fleetCaFile: Provider<RegularFile> = providers.gradleProperty("rf.fleetCaPath")
+    .map { rootProject.layout.projectDirectory.file(it) }
+
 val standCaFile: Provider<RegularFile> = providers.gradleProperty("standCaPath")
     .map { layout.projectDirectory.file(it) }
     .orElse(rootProject.layout.projectDirectory.file("deploy/certs/out/public/ca.crt"))
@@ -146,7 +198,16 @@ androidComponents {
         }
         variant.sources.res?.addGeneratedSourceDirectory(generate, GenerateStandTrustTask::outputDir)
     }
-    onVariants(selector().withBuildType("release")) { variant ->
+    onVariants(selector().withName(Pattern.compile("release|staging"))) { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val generate = tasks.register<GenerateFleetTrustTask>("generate${name}FleetTrust") {
+            val source = if (variant.buildType == "staging") fleetCaFile.orElse(standCaFile) else fleetCaFile
+            source.orNull?.asFile?.takeIf { it.isFile }?.let { fleetCa.set(it) }
+            outputDir.set(layout.buildDirectory.dir("generated/fleetTrust/${variant.name}/res"))
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(generate, GenerateFleetTrustTask::outputDir)
+    }
+    onVariants(selector().withName(Pattern.compile("release|staging"))) { variant ->
         val verify = tasks.register<VerifyNoDebugSurfaceTask>(
             "verify${variant.name.replaceFirstChar { it.uppercase() }}NoDebugSurface",
         ) {
@@ -154,7 +215,8 @@ androidComponents {
         }
         tasks.named("check") { dependsOn(verify) }
         // и сама сборка release-артефакта: упаковка (APK, bundle), установка и агрегирующие задачи, а не только `check`
-        val releaseOutputs = setOf("assembleRelease", "bundleRelease", "packageRelease", "packageReleaseBundle", "installRelease")
+        val n = variant.name.replaceFirstChar { it.uppercase() }
+        val releaseOutputs = setOf("assemble$n", "bundle$n", "package$n", "package${n}Bundle", "install$n")
         tasks.matching { it.name in releaseOutputs }.configureEach { dependsOn(verify) }
     }
 }

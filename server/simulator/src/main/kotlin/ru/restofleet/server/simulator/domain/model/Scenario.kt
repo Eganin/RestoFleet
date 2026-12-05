@@ -78,6 +78,8 @@ data class Scenario(
     val episodes: EpisodePlan? = null,
     /** Парк ресторанов для `prepare` и отказов по коду (реш. 428): `S8-01…S8-12`. */
     val fleet: FleetSpec? = null,
+    /** Поля телеметрии Д — освещённость и SSID (ДМ13.1, необязательно, по профилю нагрузки). */
+    val extendedTelemetry: Boolean = false,
 ) {
     init {
         require(NAME.matches(name)) { "name must match ${NAME.pattern}" }

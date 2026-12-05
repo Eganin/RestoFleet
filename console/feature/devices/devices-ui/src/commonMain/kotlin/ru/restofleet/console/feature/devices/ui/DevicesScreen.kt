@@ -29,7 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import ru.restofleet.console.core.common.Rights
 import ru.restofleet.console.core.designsystem.RfSpacing
+import ru.restofleet.console.core.ui.can
 import ru.restofleet.console.core.designsystem.RfTheme
 import ru.restofleet.console.core.ui.EmptyState
 import ru.restofleet.console.core.ui.ErrorState
@@ -46,7 +48,13 @@ fun DevicesScreen(state: DevicesUiState, onIntent: (DevicesIntent) -> Unit, modi
     Column(modifier.fillMaxSize().padding(horizontal = RfSpacing.L)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(state.title, color = colors.fg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            TextButton(onClick = { onIntent(DevicesIntent.User.OpenProvisioning) }) { Text("+ Устройство") }
+            Row {
+                // Ручное обновление (V-7): на Desktop нет жеста «потянуть»
+                TextButton(onClick = { onIntent(DevicesIntent.User.Refresh) }) { Text("Обновить") }
+                if (can(Rights.PROVISIONING_ISSUE)) {
+                    TextButton(onClick = { onIntent(DevicesIntent.User.OpenProvisioning) }) { Text("+ Устройство") }
+                }
+            }
         }
         OutlinedTextField(
             value = state.query,

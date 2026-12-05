@@ -1,0 +1,14 @@
+{
+  "version": 31,
+  "telemetry": { "intervalSec": 60 },
+  "thresholds": { "batteryLowPct": 20, "tempHighC": 45.0, "fgAbsentMin": 10 },
+  "watchedApps": [ "com.android.chrome" ],
+  "probes": [
+    { "id": "api", "type": "http", "url": "https://api.company.example/health", "intervalSec": 60, "timeoutMs": 5000, "failThreshold": 3, "reference": false },
+    { "id": "gw", "type": "gateway", "url": "", "intervalSec": 60, "timeoutMs": 2000, "failThreshold": 3, "reference": false }
+  ],
+  "workHours": { "days": { "mon": [ { "from": "09:00", "to": "22:00" } ], "fri": [ { "from": "09:00", "to": "02:00" } ] } },
+  "timezone": "Europe/Moscow",
+  "kiosk": { "enabled": true, "pkg": "com.android.chrome", "url": "https://kitchen.company.example/" },
+  "allowedApps": [ "com.android.chrome", "com.android.settings" ]
+}

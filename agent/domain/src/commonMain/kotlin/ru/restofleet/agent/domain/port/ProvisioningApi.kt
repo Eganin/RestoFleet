@@ -7,8 +7,9 @@ import ru.restofleet.shared.kernel.Outcome
 /**
  * Погашение кода регистрации на бэкенде: `POST {baseUrl}/api/v1/provision` (FR-AG-10). Реализация сама собирает
  * сведения об устройстве и версию агента, не бросает (кроме настоящей отмены и `Error`) и не пишет код в лог.
- * [baseUrl] уже проверен: `https://хост[:порт]` без завершающего `/`.
+ * [baseUrl] уже проверен: `https://хост[:порт]` без завершающего `/`. [csrPem] — CSR клиентского ключа (FR-AG-13):
+ * есть — бэкенд выпускает сертификат для mTLS-листенера.
  */
 fun interface ProvisioningApi {
-    suspend fun provision(baseUrl: String, code: String): Outcome<ProvisionedDevice, ProvisionError>
+    suspend fun provision(baseUrl: String, code: String, csrPem: String?): Outcome<ProvisionedDevice, ProvisionError>
 }

@@ -99,13 +99,16 @@ class ConsoleRestDtoTest {
     @Test
     fun codesAreStable() {
         assertThat(RuleIds.ALL).containsExactly(
-            "R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07", "R-08", "R-09",
+            "R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07", "R-08", "R-09", "R-10", "R-11", "R-12",
         ).inOrder()
-        assertThat(RuleIds.ALERT_RULES).containsExactly("R-01", "R-02", "R-03", "R-04", "R-05", "R-06")
+        // Д: R-11 и R-12 — тревоги устройства, R-10 — инцидент `degradation` (реш. 619)
+        assertThat(RuleIds.ALERT_RULES)
+            .containsExactly("R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-11", "R-12")
         assertThat(IncidentKinds.RULE_BY_KIND).containsExactly(
             IncidentKinds.RESTAURANT_NETWORK, RuleIds.R07,
             IncidentKinds.BACKEND_GLOBAL, RuleIds.R08,
             IncidentKinds.BACKEND_LOCAL, RuleIds.R09,
+            IncidentKinds.DEGRADATION, RuleIds.R10,
         )
         assertThat(AlertStates.ALL).containsExactly("open", "acknowledged", "resolved")
         assertThat(Severities.ALL).containsExactly("critical", "warning")

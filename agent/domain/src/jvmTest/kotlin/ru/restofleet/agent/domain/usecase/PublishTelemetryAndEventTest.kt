@@ -9,6 +9,7 @@ import ru.restofleet.agent.domain.fake.FakeOutbox
 import ru.restofleet.agent.domain.fake.FakePayloadEncoder
 import ru.restofleet.agent.domain.model.AgentEvent
 import ru.restofleet.agent.domain.model.MessageKind
+import ru.restofleet.agent.domain.model.OutgoingMessage
 import ru.restofleet.agent.domain.model.TelemetrySnapshot
 import ru.restofleet.agent.domain.port.SessionState
 import ru.restofleet.shared.kernel.Clock
@@ -47,6 +48,21 @@ class PublishTelemetryAndEventTest {
         assertThat(publisher.calls).isEqualTo(0)
         assertThat(outbox.messages.single().qos).isEqualTo(1)
         assertThat(outbox.messages.single().kind).isEqualTo(MessageKind.TELEMETRY)
+    }
+
+    @Test
+    fun bufferedTelemetryTriggersCompactionOfAFullOutbox() = runTest {
+        session.state.value = SessionState.DISCONNECTED
+        val full = FakeOutboxWithCapacity(2)
+        val buffered = PublishOrBuffer(session, publisher, full)
+        val compactor = TelemetryCompactor(full, { "agg".toByteArray() })
+        listOf(0L, 1L).forEach { at ->
+            full.enqueue(OutgoingMessage(MessageKind.TELEMETRY, ByteArray(0), 1, createdAt = at))
+        }
+
+        PublishTelemetry(buffered, encoder, Clock { 7_200_000 }, compactor)(snapshot(7))
+
+        assertThat(full.peekAllInOrder().map { String(it.payload) }).containsExactly("agg", "telemetry:7").inOrder()
     }
 
     @Test

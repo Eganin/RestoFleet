@@ -68,7 +68,7 @@ class CommandMapperTest {
 
     @Test
     fun everyProtocolCommandTypeIsKnownToTheAgent() {
-        // Ни один тип из CommandTypes не должен отвечать unknown_type
+        // Ни один тип из CommandTypes не должен отвечать unknown_type (исключение до ДМ10 снято, реш. 641)
         CommandTypes.ALL.forEach { type ->
             val c = CommandMapper.fromDto(
                 CommandRequestDto(cmdId = "c", type = type, params = JsonObject(emptyMap()), expiresAt = 1),
@@ -247,5 +247,13 @@ class CommandMapperTest {
         assertThat(result.responseTopic).isEqualTo("rt")
         assertThat(result.correlationData).isEqualTo(byteArrayOf(7))
         assertThat(result.expiresAt).isEqualTo(42)
+    }
+
+    @Test
+    fun unlockTaskFixtureIsTheDeviceOwnerExitFromKiosk() {
+        val c = CommandMapper.fromDto(Fixtures.decode("cmd-req-unlock-task", CommandRequestDto.serializer()))
+
+        assertThat(c.command).isEqualTo(Command.UnlockTask)
+        assertThat(c.parseError).isNull()
     }
 }

@@ -58,6 +58,23 @@ data class CapabilityCheckEventDto(
 ) : EventDto
 
 /**
+ * Перемещение или падение устройства (AG-45, реш. 625): [kind] — [MotionKinds]; агент шлёт не чаще раза в 5 мин
+ * на вид.
+ */
+@Serializable
+@SerialName("motion")
+data class MotionEventDto(
+    override val ts: Long,
+    val kind: String,
+) : EventDto
+
+object MotionKinds {
+    const val SIGNIFICANT = "significant"
+    const val FREE_FALL = "free_fall"
+    val ALL: Set<String> = setOf(SIGNIFICANT, FREE_FALL)
+}
+
+/**
  * Только debug (проверка M7: порядок и полнота досылки outbox): [seq] 1..N в пачке [batchId]. Агент в release такие
  * события не создаёт, сервер их игнорирует.
  */

@@ -41,6 +41,9 @@ sealed interface WsServerMessage {
     data class Incident(override val ts: Long, val data: IncidentDto) : WsServerMessage
     data class SummaryChanged(override val ts: Long, val data: SummaryDto) : WsServerMessage
     data class Resync(override val ts: Long, val data: WsResyncDto) : WsServerMessage
+
+    /** Д (реш. 654): `desired` устройства изменён (профиль или тень) — карточка перечитывает тень без опроса. */
+    data class ShadowChanged(override val ts: Long, val data: WsShadowChangedDto) : WsServerMessage
     data class Unknown(val v: Int, val type: String, override val ts: Long, val data: JsonElement) : WsServerMessage
 }
 
@@ -51,6 +54,10 @@ sealed interface WsClientMessage {
     data class UnsubscribeDevice(val data: WsDeviceRefDto) : WsClientMessage
     data class Unknown(val v: Int, val type: String, val data: JsonElement) : WsClientMessage
 }
+
+/** `shadow_changed`: устройство, его ресторан и новая версия `desired` (наблюдателю — только своих ресторанов). */
+@Serializable
+data class WsShadowChangedDto(val deviceId: String, val restaurantId: String, val version: Long)
 
 /** `hello` — первое сообщение после upgrade: кто подключён и когда сервер закроет соединение кодом 4401. */
 @Serializable
@@ -99,10 +106,14 @@ object WsTypes {
     const val INCIDENT = "incident"
     const val SUMMARY_CHANGED = "summary_changed"
     const val RESYNC = "resync"
+
+    /** Д (реш. 654). */
+    const val SHADOW_CHANGED = "shadow_changed"
     const val SUBSCRIBE_DEVICE = "subscribe_device"
     const val UNSUBSCRIBE_DEVICE = "unsubscribe_device"
 
-    val SERVER: Set<String> = setOf(HELLO, DEVICE_STATUS, TELEMETRY, ALERT, INCIDENT, SUMMARY_CHANGED, RESYNC)
+    val SERVER: Set<String> =
+        setOf(HELLO, DEVICE_STATUS, TELEMETRY, ALERT, INCIDENT, SUMMARY_CHANGED, RESYNC, SHADOW_CHANGED)
     val CLIENT: Set<String> = setOf(SUBSCRIBE_DEVICE, UNSUBSCRIBE_DEVICE)
 }
 
@@ -159,6 +170,8 @@ internal object WsServerMessageSerializer : KSerializer<WsServerMessage> {
                 WsTypes.SUMMARY_CHANGED to json.encodeToJsonElement(SummaryDto.serializer(), value.data)
             is WsServerMessage.Resync ->
                 WsTypes.RESYNC to json.encodeToJsonElement(WsResyncDto.serializer(), value.data)
+            is WsServerMessage.ShadowChanged ->
+                WsTypes.SHADOW_CHANGED to json.encodeToJsonElement(WsShadowChangedDto.serializer(), value.data)
             is WsServerMessage.Unknown -> value.type to value.data
         }
         val v = (value as? WsServerMessage.Unknown)?.v ?: WS_PROTOCOL_VERSION
@@ -182,6 +195,8 @@ internal object WsServerMessageSerializer : KSerializer<WsServerMessage> {
             WsTypes.SUMMARY_CHANGED ->
                 WsServerMessage.SummaryChanged(ts, json.decodeFromJsonElement(SummaryDto.serializer(), e.data))
             WsTypes.RESYNC -> WsServerMessage.Resync(ts, json.decodeFromJsonElement(WsResyncDto.serializer(), e.data))
+            WsTypes.SHADOW_CHANGED ->
+                WsServerMessage.ShadowChanged(ts, json.decodeFromJsonElement(WsShadowChangedDto.serializer(), e.data))
             else -> WsServerMessage.Unknown(e.v, e.type, ts, e.data)
         }
     }

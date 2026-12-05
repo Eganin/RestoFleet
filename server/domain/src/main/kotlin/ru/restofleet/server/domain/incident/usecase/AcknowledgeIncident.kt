@@ -1,5 +1,9 @@
 package ru.restofleet.server.domain.incident.usecase
 
+import ru.restofleet.server.domain.audit.AuditActions
+import ru.restofleet.server.domain.audit.AuditActor
+import ru.restofleet.server.domain.audit.AuditObjects
+import ru.restofleet.server.domain.audit.AuditTrail
 import ru.restofleet.server.domain.alert.usecase.ALERT_COMMENT_MAX
 import ru.restofleet.server.domain.common.ServerError
 import ru.restofleet.server.domain.common.TransactionRunner
@@ -22,8 +26,14 @@ class AcknowledgeIncident(
     private val bus: EventBus,
     private val tx: TransactionRunner,
     private val clock: Clock,
+    private val audit: AuditTrail,
 ) {
-    suspend operator fun invoke(id: String, by: String, comment: String?): Outcome<IncidentView, ServerError> {
+    suspend operator fun invoke(
+        id: String,
+        by: String,
+        comment: String?,
+        actor: AuditActor = AuditActor.ofLogin(by),
+    ): Outcome<IncidentView, ServerError> {
         val text = comment?.trim()?.takeIf { it.isNotEmpty() }
         if (text != null && text.length > ALERT_COMMENT_MAX) {
             return Outcome.Failure(ServerError.Validation("comment", "too_long"))
@@ -37,6 +47,10 @@ class AcknowledgeIncident(
                 else -> {
                     val acked = incident.copy(ackBy = by, ackAt = clock.nowMillis(), comment = text)
                     incidents.update(acked)
+                    audit.record(
+                        actor, AuditActions.INCIDENT_ACKNOWLEDGE, AuditObjects.INCIDENT, id,
+                        "Инцидент ${incident.kind.code} подтверждён", AuditTrail.details("comment" to text),
+                    )
                     val counts = incidents.suppressedCounts(listOf(id))
                     Outcome.Success(views(listOf(acked), restaurants.list(), counts).single())
                 }

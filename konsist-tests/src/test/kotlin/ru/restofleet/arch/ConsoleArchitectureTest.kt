@@ -13,6 +13,7 @@ import java.io.File
  * - `-ui` без `-data`, Decompose, Ktor и Koin;
  * - ViewModel зависит только от use cases (и роутера);
  * - нет импортов чужой фичи, фича не зависит от другой фичи в `build.gradle.kts`;
+ * - раскладка Desktop (`childPanels`) только в `console:root`;
  * - Koin и `KoinComponent` только в composition root: `<f>-component/…/di`, `console:root`, `console:app-*`.
  * Общие правила слоёв (`ArchitectureTest`) продолжают действовать и для консоли.
  */
@@ -37,10 +38,10 @@ class ConsoleArchitectureTest {
 
     @Test
     fun allFeaturesOfStageArePresent() {
-        // FR-CN-01…10 (реш. 401): потеря фичи при слиянии или переименовании ловится здесь
+        // FR-CN-01…12 (реш. 401, 623): потеря фичи при слиянии или переименовании ловится здесь
         assertWithMessage("features").that(features.map { it.name }).containsAtLeast(
             "auth", "dashboard", "restaurants", "devices", "device-details", "shadow", "commands",
-            "alerts", "incidents", "provisioning",
+            "alerts", "incidents", "provisioning", "availability", "profiles", "rules", "reports",
         )
     }
 
@@ -108,6 +109,15 @@ class ConsoleArchitectureTest {
     }
 
     @Test
+    fun panelsLayoutLivesOnlyInRoot() {
+        // «Список + карточка» (Decompose `childPanels`, реш. 623, 670) — раскладка Desktop, её место — `console:root`
+        console.filter { "/console/root/src/" !in it.normalizedPath }
+            .assertFalse(testName = "childPanels outside console:root") { f ->
+                f.imports.any { it.name.startsWith("com.arkivanov.decompose.router.panels") }
+            }
+    }
+
+    @Test
     fun koinOnlyInCompositionRoot() {
         console.filter { !COMPOSITION_ROOT.containsMatchIn(it.normalizedPath) }
             .assertFalse(testName = "koin outside composition root") { f ->
@@ -148,7 +158,7 @@ class ConsoleArchitectureTest {
         )
         val DOMAIN_CONSOLE_ALLOWED = listOf("ru.restofleet.console.core.common")
         val UI_FORBIDDEN = listOf("io.ktor.", "org.koin.", "com.arkivanov.decompose", "ru.restofleet.shared.protocol")
-        val ALLOWED_VM_TYPES = setOf("CoroutineScope", "String", "Int", "Long", "Boolean")
+        val ALLOWED_VM_TYPES = setOf("CoroutineScope", "String", "Int", "Long", "Boolean", "ObservePermissions")
         val COMPOSITION_ROOT = Regex("(/console/root/src/|/console/app-[a-z]+/src/|-component/src/.*/di/)")
         val FEATURE_REF = Regex("""projects\.console\.feature\.([A-Za-z0-9]+)\.""")
         val DOMAIN_BUILD_FORBIDDEN = listOf(

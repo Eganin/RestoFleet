@@ -17,6 +17,9 @@ data class TelemetrySample(
     val availMb: Long,
     val uptimeSec: Long,
     val foregroundApp: String?,
+    /** Д (FR-SM-08, по профилю нагрузки `extendedTelemetry`): освещённость и имя Wi-Fi, как у агента ДМ12. */
+    val lightLux: Double? = null,
+    val ssid: String? = null,
 )
 
 /** События устройства, которые порождает симулятор (FR-AG-34, 40): форматы — фикстуры `shared:protocol`. */

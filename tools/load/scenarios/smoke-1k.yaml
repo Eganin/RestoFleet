@@ -1,0 +1,24 @@
+# Smoke 1 000 устройств за 3 мин (ДМ13.2): тот же профиль, что load-10k, — проверка цепочки перед полным прогоном.
+# Профиль агента ТЗ: телеметрия 30 с, три цели проверок раз в 60 с (synthetic), поля телеметрии Д.
+name: smoke-1k
+mode: mqtt
+devices: 1000
+seed: 42
+rampPerSec: 200
+warmupSec: 20
+durationSec: 180
+telemetryIntervalSec: 30
+jitter: 0.05
+mix: { kitchen: 2, hall: 3, assembly: 1 }
+commands: { perMinute: 40, type: ping, ttlSec: 300 }
+network: baseline
+probeMode: synthetic
+syntheticTargets:
+  - { id: api, intervalSec: 60, failThreshold: 3 }
+  - { id: kds, intervalSec: 60, failThreshold: 3 }
+  - { id: ref, intervalSec: 60, failThreshold: 3, reference: true }
+extendedTelemetry: true
+endpoints:
+  api: http://backend-devices:8080
+  control: http://backend-ctl:8080
+  broker: { host: mosquitto, port: 8883 }

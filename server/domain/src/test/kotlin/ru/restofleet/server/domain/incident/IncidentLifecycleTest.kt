@@ -262,7 +262,7 @@ class IncidentLifecycleTest {
         val id = open().single().id
         val list = ListIncidents(w.incidents, w.restaurants, w.tx)
         val get = GetIncident(w.incidents, w.restaurants, w.tx)
-        val ack = AcknowledgeIncident(w.incidents, w.restaurants, w.bus, w.tx, w.clock)
+        val ack = AcknowledgeIncident(w.incidents, w.restaurants, w.bus, w.tx, w.clock, w.audit)
 
         assertThat(list(IncidentFilter(open = true)).single().incident.id).isEqualTo(id)
         assertThat(list(IncidentFilter(open = false))).isEmpty()
@@ -300,6 +300,6 @@ class IncidentLifecycleTest {
         assertThat(IncidentKind.fromCode("x")).isNull()
         assertThat(ResolveReason.fromCode("superseded")).isEqualTo(ResolveReason.SUPERSEDED)
         assertThat(ResolveReason.fromCode(null)).isNull()
-        assertThat(IncidentKind.entries.map { it.rule.code }).containsExactly("R-07", "R-08", "R-09").inOrder()
+        assertThat(IncidentKind.entries.map { it.rule.code }).containsExactly("R-07", "R-08", "R-09", "R-10").inOrder()
     }
 }

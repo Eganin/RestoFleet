@@ -8,5 +8,6 @@ class RestaurantsReducer : Reducer<RestaurantsAction, RestaurantsSession> {
         is RestaurantsAction.Loaded -> state.copy(all = action.restaurants, loading = false, error = null)
         is RestaurantsAction.LoadFailed -> state.copy(loading = false, error = action.error)
         is RestaurantsAction.QueryChanged -> state.copy(query = action.query)
+        is RestaurantsAction.CanAddChanged -> state.copy(canAdd = action.canAdd)
     }
 }

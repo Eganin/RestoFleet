@@ -1,0 +1,7 @@
+{
+  "from": 1794400000000,
+  "to": 1795000000000,
+  "rows": [
+    { "restaurant": { "id": "6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e601", "code": "MSK-01", "name": "Северная кухня" }, "upRatio": 0.997, "p95Ms": 820, "incidents": { "degradation": 1, "backend_local": 0 } }
+  ]
+}

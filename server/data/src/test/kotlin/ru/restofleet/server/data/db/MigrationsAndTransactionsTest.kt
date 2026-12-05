@@ -16,17 +16,20 @@ internal class MigrationsAndTransactionsTest : PostgresTest() {
     fun `migrations create every table of the model and a second migrate is a no-op`() {
         val tables = TestDatabase.scalar(
             "SELECT string_agg(table_name, ',' ORDER BY table_name) FROM information_schema.tables " +
-                "WHERE table_schema = 'public' AND table_name <> 'flyway_schema_history'",
+                "WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'flyway_schema_history'",
         )!!.split(',')
 
         assertThat(TestDatabase.migrated).isEqualTo(MIGRATIONS)
         assertThat(tables).containsExactly(
-            "alert_conditions", "alerts", "commands", "device_credentials", "device_sessions", "devices", "events",
-            "incidents", "probe_agg_1m", "probe_results", "probe_states", "provisioning_tokens", "refresh_tokens",
-            "restaurants", "shadows", "telemetry", "users",
+            "alert_conditions", "alert_rules", "alerts", "audit_log", "command_confirmations", "commands",
+            "device_apps", "device_certificates",
+            "device_credentials", "device_sessions", "devices", "events", "group_commands", "incidents",
+            "param_profiles", "probe_agg_1m", "probe_results",
+            "probe_states", "provisioning_tokens", "refresh_tokens", "restaurants", "shadows", "telemetry",
+            "user_restaurants", "users",
         )
         assertThat(Migrations.migrate(TestDatabase.dataSource)).isEqualTo(0)
-        assertThat(TestDatabase.scalar("SELECT max(version) FROM flyway_schema_history")).isEqualTo("$MIGRATIONS")
+        assertThat(TestDatabase.scalar("SELECT max(version::int) FROM flyway_schema_history")).isEqualTo("$MIGRATIONS")
     }
 
     @Test
@@ -80,8 +83,8 @@ internal class MigrationsAndTransactionsTest : PostgresTest() {
         assertThat(tx { restaurants.findByCode("NEW") }).isNull()
     }
 
-    private companion object {
-        /** V1 — курсовая, V2 — тревоги (ПМ2), V3 — инциденты и сессии (ПМ3). */
-        const val MIGRATIONS = 4
+    companion object {
+        /** V1 — курсовая, V2 — тревоги (ПМ2), V3 — инциденты и сессии (ПМ3), V5…V10 — диплом (V9, V10 — Timescale). */
+        const val MIGRATIONS = 10
     }
 }

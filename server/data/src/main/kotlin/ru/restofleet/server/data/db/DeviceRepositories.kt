@@ -1,5 +1,6 @@
 package ru.restofleet.server.data.db
 
+import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.LikePattern
 import org.jetbrains.exposed.v1.core.Op
@@ -75,6 +76,8 @@ internal class ExposedDeviceRepository : DeviceRepository {
             filter.agentVersion?.let { DevicesTable.agentVersion eq it },
             filter.query?.let(::matches),
             hasProblems().takeIf { filter.problemsOnly },
+            filter.restaurantIds?.let { ids -> DevicesTable.restaurantId inList ids.uuids() },
+            filter.app?.let { appFilter(it, filter.appVersionLt) },
         )
         return DevicesTable.join(RestaurantsTable, JoinType.INNER, DevicesTable.restaurantId, RestaurantsTable.id)
             .selectAll()
@@ -200,18 +203,20 @@ internal class ExposedFleetQueries : FleetQueries {
         .where { notDecommissioned() and (DevicesTable.lastSeenAt greaterEq seenSince.toTimestamp()) }
         .map { it.toDevice() }
 
-    override suspend fun counts(offlineSince: Long): DeviceCounts {
+    override suspend fun counts(offlineSince: Long, restaurantIds: Set<RestaurantId>?): DeviceCounts {
         val n = DevicesTable.id.count()
+        val scope = restaurantIds?.let { ids -> DevicesTable.restaurantId inList ids.uuids() }
         val rows = DevicesTable.select(DevicesTable.restaurantId, DevicesTable.status, n)
-            .where { notDecommissioned() }
+            .where { scope?.let { notDecommissioned() and it } ?: notDecommissioned() }
             .groupBy(DevicesTable.restaurantId, DevicesTable.status)
             .map { row ->
                 val restaurant = RestaurantId(row[DevicesTable.restaurantId].toString())
                 Triple(restaurant, row[DevicesTable.status], row[n].toInt())
             }
         val recent = DevicesTable.select(n).where {
-            (DevicesTable.status eq DeviceStatus.OFFLINE.code) and
+            val offline = (DevicesTable.status eq DeviceStatus.OFFLINE.code) and
                 (DevicesTable.lastSeenAt greaterEq offlineSince.toTimestamp())
+            scope?.let { offline and it } ?: offline
         }.single()[n].toInt()
         return DeviceCounts(
             total = rows.sumOf { it.third },
@@ -219,6 +224,8 @@ internal class ExposedFleetQueries : FleetQueries {
             offline = rows.filter { it.second == DeviceStatus.OFFLINE.code }.sumOf { it.third },
             offlineRecently = recent,
             byRestaurant = rows.groupBy({ it.first }, { it.third }).mapValues { (_, v) -> v.sum() },
+            onlineByRestaurant = rows.filter { it.second == DeviceStatus.ONLINE.code }
+                .groupBy({ it.first }, { it.third }).mapValues { (_, v) -> v.sum() },
         )
     }
 }
@@ -245,4 +252,13 @@ internal class ExposedCredentialRepository : CredentialRepository {
             it[revokedAt] = at.toTimestamp()
         }
     }
+}
+
+/** FR-CN-04: устройство с пакетом [pkg] (и версией ниже [versionLt]) в `device_apps`. */
+private fun appFilter(pkg: String, versionLt: Long?): Op<Boolean> {
+    val apps = DeviceAppsTable.select(DeviceAppsTable.deviceId).where {
+        val byPkg = DeviceAppsTable.pkg eq pkg
+        versionLt?.let { byPkg and (DeviceAppsTable.versionCode less it) } ?: byPkg
+    }
+    return DevicesTable.id inSubQuery apps
 }

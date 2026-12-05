@@ -34,11 +34,19 @@ object TestBroker {
     private const val RESTART_POLL_MS = 100L
 
     /** Строки TLS-листенера стенда, которых в тестовом конфиге нет. */
-    private val TLS_KEYS = setOf("cafile", "certfile", "keyfile", "tls_version")
+    private val TLS_KEYS = setOf(
+        "cafile", "certfile", "keyfile", "tls_version", "require_certificate", "use_identity_as_username",
+    )
 
     /** Конфиг стенда: листенер 8883 (TLS) заменён на TCP [PORT], строки сертификатов убраны. */
     private val CONF: String by lazy {
-        File(System.getProperty("rf.deployDir"), "mosquitto/mosquitto.conf").readLines()
+        val lines = File(System.getProperty("rf.deployDir"), "mosquitto/mosquitto.conf").readLines()
+        // Только первый листенер (8883 → TCP); mTLS-листенер 8884 (ДМ3) в тестах не поднимается — его проверяет
+        // `deploy/test-security.sh` на стенде
+        val second = lines.indices.filter { lines[it].startsWith("listener ") }.getOrNull(1)
+        lines.filterIndexed { i, line ->
+            second == null || i != second && !(i == second + 1 && line.startsWith("protocol"))
+        }
             .filterNot { it.substringBefore(' ') in TLS_KEYS }
             .map { if (it.startsWith("listener ")) "listener $PORT" else it }
             .joinToString("\n")

@@ -37,6 +37,7 @@ import org.koin.core.component.get
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 import ru.restofleet.agent.data.lifecycle.ServiceStarter
+import ru.restofleet.agent.domain.port.QrCodeReader
 import ru.restofleet.agent.presentation.root.RootContainer
 import ru.restofleet.agent.presentation.root.viewmodel.RootViewModel
 import ru.restofleet.agent.presentation.setup.SetupContainer
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity(), KoinComponent {
         val root = keeper.getOrCreate(RootViewModel::class) { get<RootViewModel>() }
         val router = AgentRouter(root, applicationContext, settingsIntents)
         val lab = getKoin().getOrNull<LabScreen>()?.content(keeper, router::openSettings)
+        val qrReader = get<QrCodeReader>()
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize()) {
@@ -77,7 +79,7 @@ class MainActivity : ComponentActivity(), KoinComponent {
                                         get<SetupViewModel> { parametersOf(router) }
                                     }
                                 }
-                                SetupContainer(setup)
+                                SetupContainer(setup, qrReader)
                             },
                             status = {
                                 val status = remember {

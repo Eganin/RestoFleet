@@ -18,6 +18,8 @@ x-backend: &backend
     # Секретов в окружении нет — только пути к файлам /run/secrets/* (реш. 252); здесь — то, что зависит от стенда
     RF_PROVISIONING_BROKERHOST: ${RF_PROVISIONING_BROKERHOST:-10.0.2.2}
     RF_PROVISIONING_BROKERPORT: ${RF_PROVISIONING_BROKERPORT:-8883}
+    # mTLS-листенер брокера для агентов с сертификатом (ДМ3, реш. 616, 630): сертификат + пароль DynSec
+    RF_PROVISIONING_MTLSPORT: ${RF_PROVISIONING_MTLSPORT:-8884}
     RF_RATELIMIT_LOGINPERMINUTE: ${RF_RATELIMIT_LOGINPERMINUTE:-10}
     RF_RATELIMIT_PROVISIONPERMINUTE: ${RF_RATELIMIT_PROVISIONPERMINUTE:-60}
     RF_POLLING_STALEAFTERMS: ${RF_POLLING_STALEAFTERMS:-90000}
@@ -28,14 +30,16 @@ services:
     restart: unless-stopped
     ports:
       - "8883:8883"
-    # Брокеру монтируется только certs/out/broker (без ключа CA). Ключ сервера копируется внутрь
+      # mTLS (ДМ3): require_certificate, cafile — только CA устройств (реш. 630)
+      - "8884:8884"
+    # Брокеру монтируется только certs/out/broker (без ключей CA). Ключ сервера копируется внутрь
     # с владельцем mosquitto и правами 600, затем запускается штатный entrypoint образа.
     entrypoint:
       - /bin/sh
       - -c
       - >-
         install -d -o mosquitto -g mosquitto -m 700 /mosquitto/certs &&
-        install -o mosquitto -g mosquitto -m 644 /certs-src/ca.crt /certs-src/server.crt /mosquitto/certs/ &&
+        install -o mosquitto -g mosquitto -m 644 /certs-src/ca.crt /certs-src/server.crt /certs-src/device-ca.crt /mosquitto/certs/ &&
         install -o mosquitto -g mosquitto -m 600 /certs-src/server.key /mosquitto/certs/ &&
         exec /docker-entrypoint.sh /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf
     volumes:
@@ -119,9 +123,11 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"
-    secrets: [postgres-password, backend-mqtt-password, jwt-secret]
+    # device-ca-key — ключ CA устройств: подпись CSR при провижининге (ДМ3, реш. 616); есть только у backend
+    secrets: [postgres-password, backend-mqtt-password, jwt-secret, device-ca-key]
     volumes:
       - ./certs/out/public/ca.crt:/certs/ca.crt:ro
+      - ./certs/out/device-ca/device-ca.crt:/certs/device-ca.crt:ro
     # Эксперимент КМ4 (реш. 280): устройства симулятора ходят к бэкенду по сети default (`backend-devices`),
     # измеритель — по отдельной сети control (`backend-ctl`), чтобы его запросы не попадали в трафик устройств
     networks:
@@ -149,7 +155,7 @@ services:
     profiles: ["dev"]
     command: ["seed", "--restaurants", "/seed/restaurants.yaml", "--users", "/seed/users.yaml"]
     restart: "no"
-    secrets: [postgres-password, admin-password, support-password]
+    secrets: [postgres-password, admin-password, support-password, observer-password]
     volumes:
       - ./seed:/seed:ro
     depends_on:
@@ -237,6 +243,10 @@ secrets:
     file: ./out/admin-password
   support-password:
     file: ./out/support-password
+  observer-password:
+    file: ./out/observer-password
+  device-ca-key:
+    file: ./certs/out/device-ca/device-ca.key
 
 networks:
   default: {}

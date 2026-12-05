@@ -2,7 +2,12 @@ package ru.restofleet.shared.protocol.dto
 
 import kotlinx.serialization.Serializable
 
-/** `rf/v1/dev/{id}/shadow/desired`, retained, QoS 1. */
+/**
+ * `rf/v1/dev/{id}/shadow/desired`, retained, QoS 1. Поля Д (AG-52, реш. 618) необязательны — тень П остаётся
+ * валидной: [workHours] и [timezone] — из карточки ресторана; [kiosk] — желаемый киоск (Device Owner);
+ * [allowedApps] — allowlist lock task (`null` — не управляется). Серверные ключи профиля (`minAppVersions`) в `desired`
+ * не публикуются.
+ */
 @Serializable
 data class ShadowDesiredDto(
     val version: Long,
@@ -10,6 +15,10 @@ data class ShadowDesiredDto(
     val thresholds: ThresholdsDto,
     val watchedApps: List<String> = emptyList(),
     val probes: List<ProbeTargetDto> = emptyList(),
+    val workHours: WorkHoursDto? = null,
+    val timezone: String? = null,
+    val kiosk: KioskDto? = null,
+    val allowedApps: List<String>? = null,
 )
 
 /** `rf/v1/dev/{id}/shadow/reported`: та же структура, что desired, плюс отметка применения (ТЗ 7.2). */
@@ -20,6 +29,10 @@ data class ShadowReportedDto(
     val thresholds: ThresholdsDto,
     val watchedApps: List<String> = emptyList(),
     val probes: List<ProbeTargetDto> = emptyList(),
+    val workHours: WorkHoursDto? = null,
+    val timezone: String? = null,
+    val kiosk: KioskDto? = null,
+    val allowedApps: List<String>? = null,
     val appliedVersion: Long,
     val appliedAt: Long,
     val errors: List<String> = emptyList(),
@@ -27,6 +40,17 @@ data class ShadowReportedDto(
 
 @Serializable
 data class TelemetryConfigDto(val intervalSec: Int)
+
+/**
+ * Желаемый киоск (AG-52, реш. 625): `enabled` — агент держит [pkg] в lock task (вне Device Owner —
+ * `requires_device_owner` в `reported.errors`), [url] — страница для браузера-киоска.
+ */
+@Serializable
+data class KioskDto(
+    val enabled: Boolean,
+    val pkg: String,
+    val url: String? = null,
+)
 
 @Serializable
 data class ThresholdsDto(
@@ -38,7 +62,7 @@ data class ThresholdsDto(
 @Serializable
 data class ProbeTargetDto(
     val id: String,
-    /** `http` | `tcp` */
+    /** `http` | `tcp` | `gateway` (`ProbeTypes`; у `gateway` `url` пустой — адрес шлюза определяет агент, AG-36) */
     val type: String,
     val url: String,
     val intervalSec: Int,

@@ -19,7 +19,10 @@ import ru.restofleet.agent.domain.port.BrokerSettings
 import ru.restofleet.agent.domain.port.CredentialStore
 import ru.restofleet.agent.domain.port.ProvisioningApi
 import ru.restofleet.agent.domain.usecase.GetPermissions
+import ru.restofleet.agent.domain.model.QrProvisioning
+import ru.restofleet.agent.domain.port.ProvisioningQrParser
 import ru.restofleet.agent.domain.usecase.Provision
+import ru.restofleet.agent.domain.usecase.ProvisionFromQr
 import ru.restofleet.agent.presentation.R
 import ru.restofleet.agent.presentation.common.Badge
 import ru.restofleet.agent.presentation.common.SettingsTarget
@@ -40,6 +43,7 @@ class SetupViewModelTest {
         labAvailable: Boolean = true,
         var granted: () -> Set<Permission> = { setOf(Permission.POST_NOTIFICATIONS) },
         var answer: suspend () -> Outcome<ProvisionedDevice, ProvisionError> = { Outcome.Success(device) },
+        scanner: Boolean = true,
     ) {
         val navigation = mutableListOf<String>()
         val calls = mutableListOf<Pair<String, String>>()
@@ -65,20 +69,22 @@ class SetupViewModelTest {
                 navigation += "lab"
             }
         }
+        private val provision = Provision(
+            ProvisioningApi { url, code, _ ->
+                calls += url to code
+                answer()
+            },
+            store,
+            reset = {},
+        )
         val vm = SetupViewModel(
             getPermissions = GetPermissions { Capabilities(AgentMode.NORMAL, 36, granted()) },
-            provision = Provision(
-                ProvisioningApi { url, code ->
-                    calls += url to code
-                    answer()
-                },
-                store,
-                reset = {},
-            ),
+            provision = provision,
             router = router,
             labAvailable = labAvailable,
             io = dispatcher,
             scope = CoroutineScope(SupervisorJob() + dispatcher),
+            provisionFromQr = if (scanner) ProvisionFromQr(QR_PARSER, provision) else null,
         )
 
         fun ui() = vm.uiState.value
@@ -253,5 +259,75 @@ class SetupViewModelTest {
         assertThat(debug.navigation).containsExactly("lab")
         assertThat(release.navigation).isEmpty()
         assertThat(release.ui().labAvailable).isFalse()
+    }
+
+    @Test
+    fun scannedQrClosesTheScannerAndProvisionsWithItsAddressAndCode() = runTest {
+        val f = Fixture(this)
+        toRegistration(f)
+
+        f.vm.onIntent(User.StartScan)
+        assertThat(f.ui().scanning).isTrue()
+        f.vm.onIntent(User.QrScanned("qr:https://qr.example:8443|QR-CODE"))
+        f.vm.onIntent(User.QrScanned("qr:https://qr.example:8443|QR-CODE"))
+        runCurrent()
+
+        assertThat(f.ui().scanning).isFalse()
+        assertThat(f.calls).containsExactly("https://qr.example:8443" to "QR-CODE")
+        assertThat(f.ui().step).isEqualTo(SetupStep.DONE)
+    }
+
+    @Test
+    fun unreadableQrIsShownAsAnErrorOfTheWizard() = runTest {
+        val f = Fixture(this)
+        toRegistration(f)
+
+        f.vm.onIntent(User.StartScan)
+        f.vm.onIntent(User.QrScanned("garbage"))
+        runCurrent()
+
+        assertThat(f.ui().error).isEqualTo(StringSpec(R.string.setup_error_qr_not_https))
+        assertThat(f.ui().step).isEqualTo(SetupStep.REGISTRATION)
+        assertThat(f.calls).isEmpty()
+    }
+
+    @Test
+    fun cancelClosesTheScannerAndQrOutsideScanningIsIgnored() = runTest {
+        val f = Fixture(this)
+        toRegistration(f)
+
+        f.vm.onIntent(User.QrScanned("qr:https://qr.example|C"))
+        f.vm.onIntent(User.StartScan)
+        f.vm.onIntent(User.CancelScan)
+        runCurrent()
+
+        assertThat(f.ui().scanning).isFalse()
+        assertThat(f.calls).isEmpty()
+        assertThat(User.QrScanned("secret").toString()).doesNotContain("secret")
+    }
+
+    @Test
+    fun withoutScannerOrOutsideRegistrationTheScanDoesNotStart() = runTest {
+        val noScanner = Fixture(this, scanner = false)
+        toRegistration(noScanner)
+        noScanner.vm.onIntent(User.StartScan)
+        assertThat(noScanner.ui().scanning).isFalse()
+
+        val permissions = Fixture(this)
+        runCurrent()
+        permissions.vm.onIntent(User.StartScan)
+        assertThat(permissions.ui().scanning).isFalse()
+    }
+
+    private companion object {
+        /** `qr:<адрес>|<код>` — успешный разбор, остальное — отказ `api_not_https`. */
+        val QR_PARSER = ProvisioningQrParser { text ->
+            if (text.startsWith("qr:")) {
+                val (api, code) = text.removePrefix("qr:").split("|")
+                Outcome.Success(QrProvisioning(api, code))
+            } else {
+                Outcome.Failure("api_not_https")
+            }
+        }
     }
 }

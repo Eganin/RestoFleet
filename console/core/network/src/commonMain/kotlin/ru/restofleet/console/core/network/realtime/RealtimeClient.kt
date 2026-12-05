@@ -178,7 +178,8 @@ class RealtimeClient(
 
     @Suppress("SwallowedException")
     private fun decode(text: String): WsServerMessage? = try {
-        RfJson.decodeFromString(WsServerMessage.serializer(), text).takeUnless { it is WsServerMessage.Unknown }
+        RfJson.decodeFromString(WsServerMessage.serializer(), text)
+            .takeUnless { it is WsServerMessage.Unknown }
     } catch (e: SerializationException) {
         null
     }

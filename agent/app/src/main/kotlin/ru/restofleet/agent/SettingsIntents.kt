@@ -19,7 +19,12 @@ class SettingsIntents(private val packageName: String) {
         SettingsTarget.NOTIFICATIONS -> notifications()
         SettingsTarget.USAGE_ACCESS -> usageAccess()
         SettingsTarget.BATTERY_OPTIMIZATION -> batteryOptimization()
+        SettingsTarget.APP_DETAILS -> appDetails()
     }
+
+    /** Сведения о приложении: у оболочек Xiaomi, Samsung, Huawei отсюда ведут «Автозапуск» и батарея (AG-04). */
+    fun appDetails(): Intent =
+        newTask(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
 
     private fun newTask(intent: Intent) = intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }

@@ -18,4 +18,7 @@ data class SetupUiState(
     val error: StringSpec?,
     val result: List<InfoRow>,
     val labAvailable: Boolean,
+    val scanning: Boolean,
+    /** Шаги «автозапуск и батарея» для производителя устройства (AG-04). */
+    val vendorSteps: List<StringSpec>,
 )

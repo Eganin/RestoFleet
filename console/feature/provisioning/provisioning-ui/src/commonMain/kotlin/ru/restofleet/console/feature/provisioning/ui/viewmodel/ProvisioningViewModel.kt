@@ -38,6 +38,7 @@ class ProvisioningViewModel(
     override fun onIntent(intent: ProvisioningIntent) {
         when (intent) {
             is ProvisioningIntent.User.SelectRestaurant -> reduce(ProvisioningAction.RestaurantSelected(intent.restaurantId))
+            is ProvisioningIntent.User.SearchRestaurant -> reduce(ProvisioningAction.RestaurantQueryChanged(intent.query))
             is ProvisioningIntent.User.SelectRole -> reduce(ProvisioningAction.RoleSelected(intent.role))
             is ProvisioningIntent.User.NameChanged -> reduce(ProvisioningAction.NameChanged(intent.name))
             ProvisioningIntent.User.Issue -> issue()

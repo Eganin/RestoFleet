@@ -9,6 +9,7 @@ class ProvisioningReducer : Reducer<ProvisioningAction, ProvisioningSession> {
             restaurantId = state.restaurantId ?: action.restaurants.singleOrNull()?.id,
         )
         is ProvisioningAction.RestaurantSelected -> state.copy(restaurantId = action.id, error = null)
+        is ProvisioningAction.RestaurantQueryChanged -> state.copy(restaurantQuery = action.query)
         is ProvisioningAction.RoleSelected -> state.copy(role = action.role, error = null)
         is ProvisioningAction.NameChanged -> state.copy(name = action.name, error = null)
         ProvisioningAction.IssueStarted -> state.copy(issuing = true, error = null)

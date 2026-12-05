@@ -7,13 +7,21 @@ import ru.restofleet.agent.data.mqtt.mapping.CommandMapper
 import ru.restofleet.agent.data.mqtt.mapping.ShadowMapper
 import ru.restofleet.agent.domain.model.DesiredShadow
 import ru.restofleet.agent.domain.model.IncomingCommand
+import kotlinx.serialization.SerializationException
 import ru.restofleet.shared.kernel.Outcome
+import ru.restofleet.shared.protocol.RfJson
+import ru.restofleet.shared.protocol.dto.BroadcastCommandDto
 
 /**
  * Разбор входящих публикаций и выдача их потребителю: холодные потоки для одного потребителя, ack брокеру уходит после
  * возврата потребителя (`emit` не возвращается, пока блок `collect` не завершён). Пока потребитель не подключён,
  * сообщения ждут в очереди без ack. Нечитаемое сообщение, пустой retained `desired` (очистка) и чужие топики
  * подтверждаются и отбрасываются: брокер повторял бы их бесконечно. В лог идёт только код причины.
+ *
+ * Групповая команда ресторана ([TopicRouter.broadcastTopic], ДМ10.4) после фильтра `roles` (у устройства без роли —
+ * только команды «всем») становится обычной командой с `cmdId = <groupId>:<deviceId>` и идёт в тот же поток: тот же
+ * журнал идемпотентности и ответ в свой `cmd/res`. `Response Topic` и `Correlation Data` публикации ресторана общие
+ * для всех устройств и не переносятся.
  */
 internal class IncomingRouter(private val log: (String) -> Unit) {
     private val commandChannel = Channel<Delivery<IncomingCommand>>(Channel.UNLIMITED)
@@ -28,8 +36,27 @@ internal class IncomingRouter(private val log: (String) -> Unit) {
         when (m.topic) {
             topics.cmdReqTopic -> routeCommand(m)
             topics.desiredTopic -> routeDesired(m)
+            topics.broadcastTopic -> routeBroadcast(m, topics)
             else -> drop(m, "unexpected_topic")
         }
+    }
+
+    private fun routeBroadcast(m: IncomingMessage, topics: TopicRouter) {
+        val dto = decodeBroadcast(m.payload)
+        when {
+            dto == null -> drop(m, "invalid_payload")
+            !(topics.role?.let { dto.appliesTo(it.code) } ?: dto.roles.isEmpty()) -> drop(m, "broadcast_not_for_role")
+            else -> commandChannel.trySend(Delivery(CommandMapper.fromDto(dto.toRequest(topics.deviceId)), m.ack))
+        }
+    }
+
+    @Suppress("SwallowedException") // причина в лог — код, текст разбора не нужен
+    private fun decodeBroadcast(payload: ByteArray): BroadcastCommandDto? = try {
+        RfJson.decodeFromString(BroadcastCommandDto.serializer(), payload.decodeToString())
+    } catch (e: SerializationException) {
+        null
+    } catch (e: IllegalArgumentException) {
+        null
     }
 
     private fun routeCommand(m: IncomingMessage) {

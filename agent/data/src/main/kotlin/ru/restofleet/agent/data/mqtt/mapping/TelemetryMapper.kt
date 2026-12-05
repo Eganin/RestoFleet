@@ -7,6 +7,8 @@ import ru.restofleet.agent.domain.model.TelemetrySnapshot
 import ru.restofleet.agent.domain.model.ThermalState
 import ru.restofleet.shared.protocol.dto.AppVersionDto
 import ru.restofleet.shared.protocol.dto.BatteryDto
+import ru.restofleet.shared.protocol.dto.HwTempsDto
+import ru.restofleet.shared.protocol.dto.LightDto
 import ru.restofleet.shared.protocol.dto.MemoryDto
 import ru.restofleet.shared.protocol.dto.NetDto
 import ru.restofleet.shared.protocol.dto.StorageDto
@@ -29,12 +31,17 @@ internal object TelemetryMapper {
         uptimeSec = snapshot.resources?.uptimeSec,
         foregroundApp = snapshot.foregroundApp?.pkg,
         apps = snapshot.apps.map { it.toDto() },
+        light = snapshot.light?.let { LightDto(it.lux.toDouble()) },
+        hwTemps = snapshot.hwTemps?.let { t ->
+            HwTempsDto(t.cpuC.map(Float::toDouble), t.skinC.map(Float::toDouble), t.batteryC.map(Float::toDouble))
+        },
     )
 
     fun netToDto(state: NetworkState): NetDto = NetDto(
         type = state.type.name.lowercase(),
         rssi = state.rssiDbm,
         validated = state.validated,
+        ssid = state.ssid,
     )
 
     private fun BatteryState.toDto() = BatteryDto(

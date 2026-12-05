@@ -1,5 +1,6 @@
 package ru.restofleet.server.data.db
 
+import ru.restofleet.server.domain.audit.AuditTrail
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -50,12 +51,16 @@ internal class IncidentsOnPostgresTest : PostgresTest() {
     private val bus = SharedFlowEventBus()
     private val ingest = IngestBatch(
         devices, ExposedTelemetryRepository(),
-        AlertProcessor(alerts, ExposedAlertConditionRepository(), devices, UuidIdGenerator(), RuleParams()),
-        alerts, probeStates, bus, TestDatabase.tx, clock,
+        AlertProcessor(
+            alerts, ExposedAlertConditionRepository(), devices, UuidIdGenerator(), RuleParams(),
+            ExposedAlertRuleRepository(), restaurants,
+        ),
+        alerts, probeStates, bus, TestDatabase.tx, clock, ExposedDeviceAppRepository(),
     )
     private val tick = EvaluateIncidents(
         ExposedFleetQueries(), probeStates, incidents, alerts, ExposedProbeHistoryRepository(), restaurants,
         PostgresJobLock(), bus, TestDatabase.tx, clock, UuidIdGenerator(), IncidentSettings(),
+        ExposedAlertRuleRepository(),
     )
 
     private lateinit var fleet: Map<Restaurant, List<Device>>
@@ -185,7 +190,8 @@ internal class IncidentsOnPostgresTest : PostgresTest() {
         givenFleet(restaurantCount = 4)
         tickAt(30_000) { fleet.keys.forEach { report(it, apiDown = it == fleet.keys.first()) } }
         val incident = open().single()
-        val acknowledge = AcknowledgeIncident(incidents, restaurants, bus, TestDatabase.tx, clock)
+        val audit = AuditTrail(ExposedAuditRepository(), UuidIdGenerator(), clock)
+        val acknowledge = AcknowledgeIncident(incidents, restaurants, bus, TestDatabase.tx, clock, audit)
         val racing = object : IncidentRepository by incidents {
             override suspend fun open(): List<Incident> = incidents.open().also {
                 // Другой поток — другое соединение: чтение тика блокировок не берёт, подтверждение не ждёт
@@ -198,6 +204,7 @@ internal class IncidentsOnPostgresTest : PostgresTest() {
         val racingTick = EvaluateIncidents(
             ExposedFleetQueries(), probeStates, racing, alerts, ExposedProbeHistoryRepository(), restaurants,
             PostgresJobLock(), bus, TestDatabase.tx, clock, UuidIdGenerator(), IncidentSettings(),
+            ExposedAlertRuleRepository(),
         )
         clock.now += 30_000
         fleet.keys.forEach { report(it, apiDown = false) }

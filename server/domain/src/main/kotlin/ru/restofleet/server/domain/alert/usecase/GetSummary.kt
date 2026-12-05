@@ -1,5 +1,6 @@
 package ru.restofleet.server.domain.alert.usecase
 
+import ru.restofleet.server.domain.access.RestaurantScope
 import ru.restofleet.server.domain.alert.AlertFilter
 import ru.restofleet.server.domain.alert.AlertRepository
 import ru.restofleet.server.domain.alert.Summary
@@ -24,10 +25,21 @@ class GetSummary(
     private val tx: TransactionRunner,
     private val clock: Clock,
 ) {
-    suspend operator fun invoke(): Summary = tx.inTransaction {
-        val deviceCounts = fleet.counts(offlineSince = clock.nowMillis() - HOUR_MS)
-        val active = alerts.list(AlertFilter(activeOnly = true), PageRequest.of(limit = MAX_ALERTS))
-        SummaryBuilder.build(deviceCounts, active, restaurants.list(), incidents.open(), alerts.activeCounts())
+    /**
+     * [scope] наблюдателя (реш. 612): устройства, тревоги, рестораны и инциденты только его ресторанов; счётчики
+     * тревог — по выборке (у наблюдателя их немного).
+     */
+    suspend operator fun invoke(scope: RestaurantScope = RestaurantScope.All): Summary = tx.inTransaction {
+        val only = (scope as? RestaurantScope.Only)?.ids
+        val deviceCounts = fleet.counts(offlineSince = clock.nowMillis() - HOUR_MS, restaurantIds = only)
+        val active = alerts.list(
+            AlertFilter(activeOnly = true, restaurantIds = only), PageRequest.of(limit = MAX_ALERTS),
+        )
+        val visibleIncidents = incidents.open().filter { i -> only == null || i.restaurants.any { it in only } }
+        val counts = if (only == null) alerts.activeCounts() else null
+        SummaryBuilder.build(
+            deviceCounts, active, restaurants.list().filter { scope.allows(it.id) }, visibleIncidents, counts,
+        )
     }
 
     private companion object {

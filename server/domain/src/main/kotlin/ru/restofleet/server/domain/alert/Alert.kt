@@ -15,11 +15,20 @@ enum class RuleId(val code: String, val severity: Severity) {
     R07("R-07", Severity.CRITICAL),
     R08("R-08", Severity.CRITICAL),
     R09("R-09", Severity.CRITICAL),
+
+    /** Деградация: p95 цели `api` ресторана > 2 с (инцидент `degradation`, реш. 619). */
+    R10("R-10", Severity.WARNING),
+
+    /** Устаревшая версия отслеживаемого приложения (`minAppVersions` профиля). */
+    R11("R-11", Severity.WARNING),
+
+    /** `delta` тени не пуста дольше 10 мин. */
+    R12("R-12", Severity.WARNING),
     ;
 
     companion object {
-        /** Правила тревог устройств; R-07…R-09 — сводные инциденты. */
-        val ALERT_RULES: List<RuleId> = listOf(R01, R02, R03, R04, R05, R06)
+        /** Правила тревог устройств; R-07…R-10 — сводные инциденты. */
+        val ALERT_RULES: List<RuleId> = listOf(R01, R02, R03, R04, R05, R06, R11, R12)
 
         fun fromCode(code: String?): RuleId? = entries.firstOrNull { it.code == code }
     }
@@ -83,6 +92,8 @@ data class AlertFilter(
     val rule: RuleId? = null,
     val includeSuppressed: Boolean = false,
     val activeOnly: Boolean = false,
+    /** Область наблюдателя (реш. 612): `null` — все рестораны; пусто — ничего. */
+    val restaurantIds: Set<RestaurantId>? = null,
 )
 
 /**
@@ -112,6 +123,7 @@ data class RuleParams(
 }
 
 /** Порт тревог. Только в транзакции. Незакрытая на субъект — одна (частичный уникальный индекс). */
+@Suppress("TooManyFunctions") // операции жизненного цикла тревоги и выборки для консоли, инцидентов и правил
 interface AlertRepository {
     suspend fun insert(alert: Alert)
 
@@ -146,6 +158,9 @@ interface AlertRepository {
     suspend fun activeSuppressed(): List<Alert>
 
     suspend fun setParent(alertId: String, parentIncidentId: String?)
+
+    /** Время открытия последней тревоги субъекта (любого состояния) — ручное закрытие не открывает её снова. */
+    suspend fun lastOpenedAt(subject: AlertSubject): Long?
 }
 
 data class AlertCounts(val active: Int, val critical: Int)
@@ -157,6 +172,9 @@ interface AlertConditionRepository {
     suspend fun upsert(condition: Condition)
 
     suspend fun delete(key: ConditionKey)
+
+    /** Все действующие факты — для тика созревания (их на порядки меньше устройств). */
+    suspend fun all(): List<Condition>
 }
 
 /** Порядок незакрытых тревог в выдаче: сначала критичные, затем новые. */

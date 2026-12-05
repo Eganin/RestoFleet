@@ -42,8 +42,19 @@ class CollectTelemetry(
             resources = read("resources") { source.resources() },
             foregroundApp = read("foregroundApp") { source.foregroundApp() },
             apps = read("apps") { source.apps(watchedApps) }.orEmpty(),
+            light = optional(read("light") { source.light() }, unavailable, "light"),
+            hwTemps = optional(read("hwTemps") { source.hardwareTemps() }, unavailable, "hwTemps"),
             unavailable = unavailable,
         )
+    }
+
+    /**
+     * Необязательное считывание Д (AG-28, 29): нет датчика, роли или разрешения — поле просто отсутствует и в
+     * `unavailable` не попадает (это не сбой); настоящий сбой остаётся в `unavailable`.
+     */
+    private fun <T> optional(value: T?, unavailable: MutableMap<String, UnavailableReason>, key: String): T? {
+        if (unavailable[key] !is UnavailableReason.Failed) unavailable.remove(key)
+        return value
     }
 
     // Ловим именно Exception: Error (OOM и т.п.) — состояние процесса, не сбой считывания, и пробрасывается.

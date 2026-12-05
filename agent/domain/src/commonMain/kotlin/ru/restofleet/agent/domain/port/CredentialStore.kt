@@ -1,6 +1,7 @@
 package ru.restofleet.agent.domain.port
 
 import ru.restofleet.agent.domain.model.DeviceRole
+import ru.restofleet.agent.domain.model.MtlsCredentials
 import ru.restofleet.shared.kernel.DeviceId
 
 /**
@@ -18,10 +19,15 @@ data class BrokerSettings(
     /** Код и название ресторана для мастера и статуса (V-5). */
     val restaurantCode: String? = null,
     val restaurantName: String? = null,
+    /** Адрес API провижининга (`https://хост[:порт]`) — для продления сертификата (ДМ11). */
+    val apiBaseUrl: String? = null,
+    /** mTLS-листенер, сертификат и слот ключа (FR-AG-13); `null` — только пароль. */
+    val mtls: MtlsCredentials? = null,
 ) {
     override fun toString(): String =
         "BrokerSettings(host=$host, port=$port, deviceId=${deviceId.value}, password=***, role=$role, " +
-            "restaurantId=$restaurantId, restaurantCode=$restaurantCode)"
+            "restaurantId=$restaurantId, restaurantCode=$restaurantCode, apiBaseUrl=$apiBaseUrl, " +
+            "mtls=${mtls?.let { "${it.host}:${it.port}" }})"
 }
 
 /**

@@ -13,6 +13,7 @@ import ru.restofleet.console.feature.provisioning.domain.RestaurantChoice
 /** Состояние «Нового устройства». Выданный код живёт только здесь и стирается по истечении срока или с экраном. */
 data class ProvisioningSession(
     val restaurants: List<RestaurantChoice> = emptyList(),
+    val restaurantQuery: String = "",
     val restaurantId: String? = null,
     val role: DeviceRole? = DeviceRole.Kitchen,
     val name: String = "",
@@ -26,6 +27,7 @@ data class ProvisioningSession(
 sealed interface ProvisioningIntent : MviIntent {
     sealed interface User : ProvisioningIntent {
         data class SelectRestaurant(val restaurantId: String) : User
+        data class SearchRestaurant(val query: String) : User
         data class SelectRole(val role: DeviceRole) : User
         data class NameChanged(val name: String) : User
         data object Issue : User
@@ -38,6 +40,7 @@ sealed interface ProvisioningIntent : MviIntent {
 sealed interface ProvisioningAction : MviAction {
     data class RestaurantsLoaded(val restaurants: List<RestaurantChoice>) : ProvisioningAction
     data class RestaurantSelected(val id: String) : ProvisioningAction
+    data class RestaurantQueryChanged(val query: String) : ProvisioningAction
     data class RoleSelected(val role: DeviceRole) : ProvisioningAction
     data class NameChanged(val name: String) : ProvisioningAction
     data object IssueStarted : ProvisioningAction
@@ -60,6 +63,7 @@ data class ChoiceUi(val value: String, val label: String, val selected: Boolean)
 @Immutable
 data class ProvisioningUiState(
     val restaurants: List<ChoiceUi>,
+    val restaurantQuery: String,
     val roles: List<ChoiceUi>,
     val name: String,
     val issuing: Boolean,
@@ -68,6 +72,10 @@ data class ProvisioningUiState(
     val countdown: String?,
     val expiredText: String?,
     val adbHint: String?,
+    val qr: String?,
     val errorText: String?,
     val nameError: String?,
-)
+) {
+    /** Код, подсказка adb и нагрузка QR — секреты: в журнал не попадают. */
+    override fun toString(): String = "ProvisioningUiState(code=" + (if (code == null) "none" else "***") + ", issuing=$issuing)"
+}

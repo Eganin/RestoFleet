@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Только экран сканирования QR провижининга (FR-AG-11, реш. 624); камера не обязательна: код вводится и вручную -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- PARTIAL_WAKE_LOCK на время работы цикла телеметрии (с таймаутом, продлевается каждым тиком). -->

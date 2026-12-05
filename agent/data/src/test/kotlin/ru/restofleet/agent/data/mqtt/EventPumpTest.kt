@@ -13,9 +13,9 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import ru.restofleet.agent.data.collectors.PackageChange
 import ru.restofleet.agent.domain.model.AgentEvent
+import ru.restofleet.agent.domain.model.MotionKind
 import ru.restofleet.agent.domain.model.NetworkState
 import ru.restofleet.agent.domain.model.NetworkType
-import ru.restofleet.agent.domain.port.WatchedApps
 import ru.restofleet.agent.domain.usecase.PublishEvent
 import ru.restofleet.agent.domain.usecase.PublishPackageChange
 import ru.restofleet.shared.kernel.Clock
@@ -27,6 +27,9 @@ class EventPumpTest {
     private val packages = Channel<PackageChange>(Channel.UNLIMITED)
     private var packageSubscriptions = mutableListOf<Set<String>>()
     private var networkSubscriptions = 0
+    private val watchedFlow = kotlinx.coroutines.flow.MutableStateFlow(setOf("com.android.chrome"))
+    private val motion = Channel<MotionKind>(Channel.UNLIMITED)
+    private val motions = mutableListOf<MotionKind>()
 
     init {
         coEvery { publishEvent(any()) } coAnswers { events += firstArg<AgentEvent>() }
@@ -45,13 +48,44 @@ class EventPumpTest {
             packageSubscriptions += watched
             packages.receiveAsFlow()
         },
-        watched = WatchedApps { setOf("com.android.chrome") },
+        watchedChanges = { watchedFlow },
         publishEvent = publishEvent,
         publishPackageChange = PublishPackageChange(publishEvent, Clock { 500 }),
         clock = Clock { 500 },
         retryDelayMs = 10_000,
         log = { log += it },
+        motionEvents = { motion.receiveAsFlow() },
+        onMotion = { motions += it },
     )
+
+    @Test
+    fun newWatchedAppsFromDesiredResubscribeWithoutRestart() = runTest {
+        // AG-46: пакет из desired.watchedApps отслеживается сразу, перезапуск агента не нужен
+        pump().start()
+        runCurrent()
+
+        watchedFlow.value = setOf("com.android.chrome", "ru.restofleet.dummy.waiter")
+        runCurrent()
+        watchedFlow.value = setOf("com.android.chrome", "ru.restofleet.dummy.waiter")
+        runCurrent()
+
+        assertThat(packageSubscriptions).containsExactly(
+            setOf("com.android.chrome"),
+            setOf("com.android.chrome", "ru.restofleet.dummy.waiter"),
+        ).inOrder()
+    }
+
+    @Test
+    fun motionEventsGoToTheirPublisher() = runTest {
+        pump().start()
+        runCurrent()
+
+        motion.trySend(MotionKind.FREE_FALL)
+        motion.trySend(MotionKind.SIGNIFICANT)
+        runCurrent()
+
+        assertThat(motions).containsExactly(MotionKind.FREE_FALL, MotionKind.SIGNIFICANT).inOrder()
+    }
 
     @Test
     fun networkChangeBecomesNetworkChangedEventStampedByTheClock() = runTest {

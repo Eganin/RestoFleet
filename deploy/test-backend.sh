@@ -260,6 +260,90 @@ done
 [ "$last" = "$after_ms" ] || fail "приём не восстановился: телеметрия после перезапуска брокера не записана (последняя: $last)"
 pass "после перезапуска брокера телеметрия устройства снова доходит до БД"
 
+# --- 8a. роли и доступ (ДМ2, реш. 612, 613): /me трёх ролей, наблюдатель, опасная команда ---
+# as_user <файл заголовка> METHOD PATH [тело] → код; заголовок admin восстанавливается
+as_user() {
+  local header="$1"; shift
+  cp "$tmp/auth-header" "$tmp/auth-header.admin"
+  cp "$header" "$tmp/auth-header"
+  local code; code="$(api "$1" "$2" "${3:-}" auth)"
+  cp "$tmp/auth-header.admin" "$tmp/auth-header"
+  echo "$code"
+}
+user_header() { # user_header <login> <файл пароля> <файл заголовка>
+  printf '{"login":"%s","password":"%s"}' "$1" "$(cat "$2")" >"$tmp/login-$1.json"
+  [ "$(api POST /api/v1/auth/login "$tmp/login-$1.json")" = 200 ] || fail "вход $1: $(jget "$tmp/resp" code)"
+  printf 'Authorization: Bearer %s\n' "$(jget "$tmp/resp" accessToken)" >"$3"
+  jget "$tmp/resp" accessToken >>"$tmp/role-tokens"
+}
+if [ -s out/observer-password ] && [ -s out/support-password ]; then
+  user_header support out/support-password "$tmp/auth-support"
+  user_header observer out/observer-password "$tmp/auth-observer"
+  [ "$(api GET /api/v1/me "" auth)" = 200 ] && [ "$(jget "$tmp/resp" role)" = admin ] || fail "/me admin: $(cat "$tmp/resp")"
+  [ "$(as_user "$tmp/auth-support" GET /api/v1/me)" = 200 ] && [ "$(jget "$tmp/resp" role)" = support ] \
+    || fail "/me support: $(cat "$tmp/resp")"
+  [ "$(as_user "$tmp/auth-observer" GET /api/v1/me)" = 200 ] && [ "$(jget "$tmp/resp" role)" = observer ] \
+    || fail "/me observer: $(cat "$tmp/resp")"
+  pass "GET /me: admin, support, observer"
+  printf '{"name":"x"}' >"$tmp/patch-name.json"
+  [ "$(as_user "$tmp/auth-observer" PATCH "/api/v1/restaurants/$restaurant_id" "$tmp/patch-name.json")" = 403 ] \
+    || fail "observer PATCH ресторана не 403"
+  [ "$(as_user "$tmp/auth-observer" GET "/api/v1/devices/$device_id")" = 404 ] \
+    || fail "observer видит устройство чужого ресторана (SMOKE)"
+  pass "observer: правка → 403, устройство чужого ресторана → 404"
+  printf '{"type":"reboot","ttlSec":60}' >"$tmp/reboot.json"
+  [ "$(as_user "$tmp/auth-support" POST "/api/v1/devices/$device_id/commands" "$tmp/reboot.json")" = 403 ] \
+    || fail "support reboot не 403"
+  [ "$(api POST "/api/v1/devices/$device_id/commands" "$tmp/reboot.json" auth)" = 428 ] || fail "reboot без подтверждения не 428"
+  jget "$tmp/resp" confirmToken >"$tmp/confirm-token"
+  printf 'X-RF-Confirm: %s\n' "$(cat "$tmp/confirm-token")" >>"$tmp/auth-header"
+  [ "$(api POST "/api/v1/devices/$device_id/commands" "$tmp/reboot.json" auth)" = 201 ] || fail "reboot с подтверждением: $(cat "$tmp/resp")"
+  [ "$(api POST "/api/v1/devices/$device_id/commands" "$tmp/reboot.json" auth)" = 412 ] || fail "повтор токена не 412"
+  sed -i.bak '/^X-RF-Confirm/d' "$tmp/auth-header"
+  pass "опасная команда: support → 403, admin → 428 → 201, повтор токена → 412"
+  [ "$(api GET "/api/v1/audit?objectType=command&limit=5" "" auth)" = 200 ] || fail "GET /audit: $(cat "$tmp/resp")"
+  [ "$(as_user "$tmp/auth-observer" GET /api/v1/audit)" = 403 ] || fail "observer /audit не 403"
+  pass "аудит: admin читает, observer → 403"
+else
+  say "SKIP роли: нет out/support-password или out/observer-password (./prepare-stand.sh)"
+fi
+
+# --- 8b. рестораны, профили, правила (ДМ4, реш. 618–620, 653): часы → правка → аудит; профиль → «X из Y» ---
+printf '{"workHours":{"days":{"mon":[{"from":"09:00","to":"18:00"}],"fri":[{"from":"22:00","to":"02:00"}]}}}' >"$tmp/hours.json"
+[ "$(api PATCH "/api/v1/restaurants/$restaurant_id" "$tmp/hours.json" auth)" = 200 ] || fail "рабочие часы: $(cat "$tmp/resp")"
+[ "$(api GET "/api/v1/audit?objectType=restaurant&objectId=$restaurant_id&limit=1" "" auth)" = 200 ] \
+  && grep -q 'restaurant.update' "$tmp/resp" || fail "правка ресторана не в аудите"
+printf '{"document":{"telemetry":{"intervalSec":45}},"expectedVersion":%s}' \
+  "$( [ "$(api GET "/api/v1/param-profiles/restaurant/$restaurant_id" "" auth)" = 200 ] && jget "$tmp/resp" version || echo 0)" \
+  >"$tmp/profile.json"
+[ "$(api PUT "/api/v1/param-profiles/restaurant/$restaurant_id" "$tmp/profile.json" auth)" = 200 ] \
+  || fail "профиль ресторана: $(cat "$tmp/resp")"
+[ "$(api GET "/api/v1/param-profiles/restaurant/$restaurant_id/applied" "" auth)" = 200 ] || fail "applied"
+applied="$(jget "$tmp/resp" applied) из $(jget "$tmp/resp" total)"
+[ -n "$(jget "$tmp/resp" total)" ] || fail "applied без total: $(cat "$tmp/resp")"
+[ "$(api GET /api/v1/alert-rules/specs "" auth)" = 200 ] || fail "каталог правил"
+pass "часы ресторана → аудит; профиль ресторана → применено $applied; каталог правил"
+
+# --- 8c. TimescaleDB, доступность, отчёты (ДМ5, реш. 621, 622, 657): гипертаблицы и агрегаты созданы миграцией;
+# GET /availability за 30 сут — время ответа (цель плана 5.4: ≤ 1 с при 40 ресторанах и 5 000 устройств); CSV — BOM ---
+ts_objects="$(docker compose exec -T postgres psql -U restofleet -d restofleet -tAc \
+  "SELECT (SELECT count(*) FROM timescaledb_information.hypertables) || '/' ||
+          (SELECT count(*) FROM timescaledb_information.continuous_aggregates)" | tr -d '[:space:]')"
+[ "$ts_objects" = "4/2" ] || fail "TimescaleDB: гипертаблиц/агрегатов $ts_objects (ожидалось 4/2)"
+month_ago=$(( $(date +%s) * 1000 - 30 * 86400000 ))
+started=$(python3 -I -c 'import time; print(time.monotonic())')
+[ "$(api GET "/api/v1/availability?target=api&from=$month_ago" "" auth)" = 200 ] || fail "availability: $(cat "$tmp/resp")"
+elapsed_ms=$(python3 -I -c 'import sys,time; print(int((time.monotonic()-float(sys.argv[1]))*1000))' "$started")
+[ "$(jget "$tmp/resp" bucketSec)" = 3600 ] || fail "availability за 30 сут: корзина не 1 ч"
+restaurants_n="$(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["restaurants"]))' "$tmp/resp")"
+csv_code="$(curl -sS --max-time 15 --cacert "$CA" -H "@$tmp/auth-header" -D "$tmp/csv-headers" -o "$tmp/report.csv" \
+  -w '%{http_code}' "$BASE/api/v1/reports/restaurants?format=csv" || echo 000)"
+[ "$csv_code" = 200 ] || fail "CSV отчёта: $csv_code"
+[ "$(head -c 3 "$tmp/report.csv" | od -An -tx1 | tr -d ' \n')" = efbbbf ] || fail "CSV без BOM"
+grep -qi '^content-disposition: attachment; filename="restaurants-' "$tmp/csv-headers" || fail "CSV не вложение"
+[ "$(api GET /api/v1/reports/backend "" auth)" = 200 ] || fail "отчёт backend"
+pass "Timescale 4/2; availability 30 сут: $restaurants_n ресторанов за $elapsed_ms мс; CSV с BOM; отчёт backend"
+
 # --- 9. вывод из эксплуатации → учётка не подключается ---
 [ "$(api DELETE "/api/v1/devices/$device_id" "" auth)" = 200 ] || fail "DELETE device: $(cat "$tmp/resp")"
 [ "$(jget "$tmp/resp" device.status)" = decommissioned ] || fail "статус после вывода: $(cat "$tmp/resp")"
@@ -276,6 +360,7 @@ patterns="$tmp/patterns"
   cat "$tmp/device-password" "$tmp/provisioning-code" "$tmp/access-token" "$tmp/refresh-token" \
     "$tmp/refresh-token-2" "$tmp/refresh-token-3" "$tmp/refresh-token-4"
   if [ -s "$tmp/refresh-token-support" ]; then cat "$tmp/refresh-token-support" out/support-password; fi
+  if [ -s "$tmp/role-tokens" ]; then cat "$tmp/role-tokens" "$tmp/confirm-token" out/observer-password; fi
 } | grep -v '^$' >"$patterns"
 leaks="$(docker compose logs --no-color backend migrate 2>/dev/null | grep -cFf "$patterns" || true)"
 own="$(grep -cFf "$patterns" "$log" || true)"

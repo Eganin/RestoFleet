@@ -36,12 +36,18 @@ internal class ExposedCommandRepository : CommandRepository {
             it[params] = ShadowJson.encode(command.params)
             it[createdAt] = command.createdAt.toTimestamp()
             it[expiresAt] = command.expiresAt.toTimestamp()
+            it[groupId] = command.groupId
             it.state(command)
         }
     }
 
     override suspend fun find(cmdId: String): Command? =
         CommandsTable.selectAll().where { CommandsTable.cmdId eq cmdId }.singleOrNull()?.toCommand()
+
+    override suspend fun listByGroup(groupId: String): List<Command> = CommandsTable.selectAll()
+        .where { CommandsTable.groupId eq groupId }
+        .orderBy(CommandsTable.cmdId to SortOrder.ASC)
+        .map { it.toCommand() }
 
     override suspend fun listByDevice(deviceId: DeviceId, page: PageRequest): List<Command> = CommandsTable.selectAll()
         .where { CommandsTable.deviceId eq deviceId.value }
@@ -111,5 +117,6 @@ internal class ExposedCommandRepository : CommandRepository {
         finishedAt = this[CommandsTable.finishedAt]?.toMillis(),
         result = this[CommandsTable.result]?.let { RfJson.decodeFromString(resultSerializer, it) },
         reason = this[CommandsTable.reason],
+        groupId = this[CommandsTable.groupId],
     )
 }

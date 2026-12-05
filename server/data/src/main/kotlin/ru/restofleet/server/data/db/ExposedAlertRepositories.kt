@@ -118,6 +118,7 @@ internal class ExposedAlertRepository : AlertRepository {
             filter.deviceId?.let { AlertsTable.deviceId eq it.value },
             filter.rule?.let { AlertsTable.ruleId eq it.code },
             AlertsTable.parentIncidentId.isNull().takeUnless { filter.includeSuppressed },
+            filter.restaurantIds?.let { ids -> AlertsTable.restaurantId inList ids.uuids() },
         )
         return joined().selectAll()
             .where(conditions.fold(Op.TRUE as Op<Boolean>) { acc, op -> acc and op })
@@ -166,6 +167,15 @@ internal class ExposedAlertRepository : AlertRepository {
         .join(DevicesTable, JoinType.INNER, AlertsTable.deviceId, DevicesTable.id)
         .join(RestaurantsTable, JoinType.INNER, AlertsTable.restaurantId, RestaurantsTable.id)
 
+    override suspend fun lastOpenedAt(subject: AlertSubject): Long? = AlertsTable.select(AlertsTable.openedAt)
+        .where {
+            val target = subject.target?.let { AlertsTable.target eq it } ?: AlertsTable.target.isNull()
+            (AlertsTable.ruleId eq subject.rule.code) and (AlertsTable.deviceId eq subject.deviceId.value) and target
+        }
+        .orderBy(AlertsTable.openedAt to SortOrder.DESC)
+        .limit(1)
+        .singleOrNull()?.get(AlertsTable.openedAt)?.toMillis()
+
     private fun ResultRow.toView() = AlertView(
         alert = toAlert(),
         deviceName = this[DevicesTable.name],
@@ -202,17 +212,21 @@ internal class ExposedAlertConditionRepository : AlertConditionRepository {
         if (deviceIds.isEmpty()) return emptyList()
         return AlertConditionsTable.selectAll()
             .where { AlertConditionsTable.deviceId inList deviceIds.map { it.value } }
-            .mapNotNull { row ->
-                val rule = RuleId.fromCode(row[AlertConditionsTable.ruleId]) ?: return@mapNotNull null
-                val key = ConditionKey(
-                    rule = rule,
-                    deviceId = DeviceId.parse(row[AlertConditionsTable.deviceId]) ?: error("invalid device id"),
-                    target = row[AlertConditionsTable.target].ifEmpty { null },
-                    facet = row[AlertConditionsTable.facet],
-                )
-                val details = row[AlertConditionsTable.details].toDetails()
-                Condition(key, row[AlertConditionsTable.since].toMillis(), details)
-            }
+            .mapNotNull { it.toCondition() }
+    }
+
+    override suspend fun all(): List<Condition> = AlertConditionsTable.selectAll().mapNotNull { it.toCondition() }
+
+    private fun ResultRow.toCondition(): Condition? {
+        val rule = RuleId.fromCode(this[AlertConditionsTable.ruleId]) ?: return null
+        val key = ConditionKey(
+            rule = rule,
+            deviceId = DeviceId.parse(this[AlertConditionsTable.deviceId]) ?: error("invalid device id"),
+            target = this[AlertConditionsTable.target].ifEmpty { null },
+            facet = this[AlertConditionsTable.facet],
+        )
+        val details = this[AlertConditionsTable.details].toDetails()
+        return Condition(key, this[AlertConditionsTable.since].toMillis(), details)
     }
 
     override suspend fun upsert(condition: Condition) {

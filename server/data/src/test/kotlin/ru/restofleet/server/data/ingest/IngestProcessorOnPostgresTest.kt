@@ -1,5 +1,8 @@
 package ru.restofleet.server.data.ingest
 
+import ru.restofleet.server.data.db.ExposedAlertRuleRepository
+import ru.restofleet.server.data.db.ExposedDeviceAppRepository
+import ru.restofleet.server.data.db.ExposedRestaurantRepository
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -56,7 +59,10 @@ internal class IngestProcessorOnPostgresTest : PostgresTest() {
             bus.publish(event)
         }
     }
-    private fun alertProcessor() = AlertProcessor(alerts, conditions, devices, UuidIdGenerator(), RuleParams())
+    private fun alertProcessor() = AlertProcessor(
+        alerts, conditions, devices, UuidIdGenerator(), RuleParams(), ExposedAlertRuleRepository(),
+        ExposedRestaurantRepository(),
+    )
     private val processor = IngestProcessor(
         DeviceMessageDecoder(64 * 1024),
         HandleStatus(
@@ -64,7 +70,7 @@ internal class IngestProcessorOnPostgresTest : PostgresTest() {
         ),
         IngestBatch(
             devices, telemetry, alertProcessor(), alerts, ExposedProbeStateRepository(), recordingBus, TestDatabase.tx,
-            clock,
+            clock, ExposedDeviceAppRepository(),
         ),
         HandleReported(devices, shadows, TestDatabase.tx, clock),
         HandleCommandResult(commands, TestDatabase.tx, clock),

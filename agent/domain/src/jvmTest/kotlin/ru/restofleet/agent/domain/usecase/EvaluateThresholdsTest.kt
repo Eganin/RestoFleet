@@ -17,7 +17,13 @@ import ru.restofleet.agent.domain.model.PowerSource
 import ru.restofleet.agent.domain.model.TelemetrySnapshot
 import ru.restofleet.agent.domain.model.ThresholdMetric
 import ru.restofleet.agent.domain.model.Thresholds
+import ru.restofleet.agent.domain.port.LocalMoment
+import ru.restofleet.agent.domain.port.LocalTimeSource
 import ru.restofleet.agent.domain.port.SessionState
+import ru.restofleet.agent.domain.schedule.WorkingHours
+import ru.restofleet.shared.shadow.WeekDay
+import ru.restofleet.shared.shadow.WorkInterval
+import ru.restofleet.shared.shadow.WorkSchedule
 import ru.restofleet.shared.kernel.Clock
 
 /** Пороги и передний план берутся из применённой тени, события уходят через [PublishEvent] (QoS 1, outbox). */
@@ -81,6 +87,36 @@ class EvaluateThresholdsTest {
         sut(snapshot(level = 80, fg = "c.d"))
 
         assertThat(encoder.events).containsExactly(AgentEvent.ForegroundChanged(1_000, "a.b", "c.d"))
+    }
+
+    @Test
+    fun outsideWorkingHoursForegroundAbsenceDoesNotRipen() = runTest {
+        var open = false
+        val gated = EvaluateThresholds(
+            shadow,
+            PublishEvent(PublishOrBuffer(session, publisher, outbox), encoder, Clock { 5 }),
+            WorkingHours(LocalTimeSource { LocalMoment(WeekDay.MON, if (open) 600 else 60) }),
+        )
+        shadow.save(
+            DesiredShadow(
+                version = 3,
+                telemetryIntervalSec = 30,
+                watchedApps = listOf("com.android.chrome"),
+                probes = emptyList(),
+                thresholds = Thresholds(fgAbsentMin = 1),
+                workHours = WorkSchedule(mapOf("mon" to listOf(WorkInterval("09:00", "22:00")))),
+                timezone = "Europe/Moscow",
+            ),
+        )
+
+        gated(snapshot(level = 80, fg = "com.android.settings", ts = 120_000))
+        assertThat(encoder.events).isEmpty()
+
+        open = true
+        gated(snapshot(level = 80, fg = "com.android.settings", ts = 180_000))
+        gated(snapshot(level = 80, fg = "com.android.settings", ts = 240_000))
+        assertThat(encoder.events.single()).isInstanceOf(AgentEvent.ForegroundAbsent::class.java)
+        assertThat((encoder.events.single() as AgentEvent.ForegroundAbsent).sinceTs).isEqualTo(180_000)
     }
 
     @Test

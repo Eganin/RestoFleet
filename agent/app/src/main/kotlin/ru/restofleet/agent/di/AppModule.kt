@@ -1,6 +1,7 @@
 package ru.restofleet.agent.di
 
 import android.content.ComponentName
+import android.os.Build
 import androidx.work.WorkManager
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,7 @@ import ru.restofleet.agent.domain.port.CapabilityReportWriter
 import ru.restofleet.agent.domain.port.CheckResultJournal
 import ru.restofleet.agent.domain.port.CheckResultPublisher
 import ru.restofleet.agent.domain.port.DeviceInfoSource
+import ru.restofleet.agent.domain.model.Vendor
 import ru.restofleet.agent.domain.usecase.ConfigureBrokerCredentials
 import ru.restofleet.agent.domain.usecase.ExecuteCommand
 import ru.restofleet.agent.domain.usecase.ExportCapabilityReport
@@ -77,7 +79,12 @@ val appModule: Module = module {
     single<CaSource> { StandCaSource(androidContext()) }
     // Провижининг по коду (план 3.5): debug доверяет только CA стенда (как MQTT), release — системному хранилищу
     single<ProvisioningTrust> {
-        if (BuildConfig.DEBUG) ProvisioningTrust.PinnedStandCa(get()) else ProvisioningTrust.System
+        // staging (замеры на локальном стенде) доверяет CA флота = CA стенда, как debug (реш. 706)
+        if (BuildConfig.DEBUG || BuildConfig.PIN_PROVISIONING_TO_FLEET_CA) {
+            ProvisioningTrust.PinnedStandCa(get())
+        } else {
+            ProvisioningTrust.System
+        }
     }
     single<CoroutineDispatcher>(AGENT_DISPATCHER) { Dispatchers.IO }
     single { WorkManager.getInstance(androidContext()) }
@@ -126,6 +133,8 @@ val appModule: Module = module {
             router = params.get<ISetupRouter>(),
             labAvailable = getOrNull<LabScreen>() != null,
             io = get(AGENT_DISPATCHER),
+            provisionFromQr = get(),
+            vendor = Vendor.of(Build.MANUFACTURER),
         )
     }
     factory { params ->

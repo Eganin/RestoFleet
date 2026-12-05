@@ -1,0 +1,16 @@
+{
+  "target": "api",
+  "from": 1795000000000,
+  "to": 1795007200000,
+  "bucketSec": 3600,
+  "restaurants": [
+    {
+      "restaurant": { "id": "6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e601", "code": "MSK-01", "name": "Северная кухня" },
+      "buckets": [
+        { "ts": 1795000000000, "upRatio": 0.98, "p95Ms": 640, "samples": 120 },
+        { "ts": 1795003600000, "samples": 0 }
+      ],
+      "incidents": [ { "id": "i-01J9ZL", "kind": "degradation", "from": 1795001000000 } ]
+    }
+  ]
+}

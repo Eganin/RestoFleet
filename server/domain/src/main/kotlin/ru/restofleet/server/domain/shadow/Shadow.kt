@@ -59,5 +59,8 @@ interface ShadowRepository {
 
     suspend fun updateDesired(deviceId: DeviceId, desired: ShadowDocument, version: Long, at: Long)
 
+    /** Тени не выведенных устройств — тик R-12. */
+    suspend fun listActive(): List<Shadow>
+
     suspend fun updateReported(report: ReportedShadow, at: Long)
 }

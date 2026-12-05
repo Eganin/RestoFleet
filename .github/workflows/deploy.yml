@@ -1,0 +1,86 @@
+# Релиз и деплой на VPS по тегу v* (ДМ13.3, разд. 4.6, реш. 601):
+#   1. образ бэкенда (он же migrate) — сборка и публикация в GHCR с тегом релиза;
+#   2. деплой по SSH: на сервере `git checkout <тег> && deploy/vps/deploy.sh <тег>` (deploy/vps/README.md).
+# Деплой выключен, пока не настроен: переменная репозитория RF_VPS_ENABLED=true, окружение `vps` (обязательное
+# подтверждение — required reviewers) с секретами VPS_HOST, VPS_USER, VPS_SSH_KEY, VPS_KNOWN_HOSTS и необязательной
+# переменной VPS_PATH (каталог клона на сервере, по умолчанию ~/restofleet).
+name: Deploy
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Backend distribution
+        run: ./gradlew :server:app:installDist
+
+      - id: meta
+        name: Image name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/restofleet-backend" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push to GHCR
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          TAG: ${{ github.ref_name }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build -t "$IMAGE:$TAG" server/app
+          docker push "$IMAGE:$TAG"
+
+  deploy:
+    needs: image
+    if: vars.RF_VPS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: vps
+    steps:
+      - name: SSH key and known hosts
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+
+      - name: Deploy over SSH
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+          USER: ${{ secrets.VPS_USER }}
+          TAG: ${{ github.ref_name }}
+          DIR: ${{ vars.VPS_PATH || '~/restofleet' }}
+        run: |
+          # Тег проверен шаблоном: в удалённую команду попадает только [A-Za-z0-9._-]
+          [[ "$TAG" =~ ^v[A-Za-z0-9._-]{1,64}$ ]] || { echo "недопустимый тег: $TAG"; exit 1; }
+          ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes "$USER@$HOST" \
+            "cd $DIR && git fetch --tags --quiet && git checkout --quiet $TAG && deploy/vps/deploy.sh $TAG"
+
+      - name: Clean up the key
+        if: always()
+        run: rm -f ~/.ssh/id_deploy

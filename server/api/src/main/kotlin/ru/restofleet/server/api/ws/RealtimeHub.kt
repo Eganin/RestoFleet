@@ -1,5 +1,6 @@
 package ru.restofleet.server.api.ws
 
+import ru.restofleet.shared.protocol.rest.console.ws.WsShadowChangedDto
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -12,7 +13,10 @@ import ru.restofleet.server.api.alert.toDto
 import ru.restofleet.server.api.device.TelemetryMetrics
 import ru.restofleet.server.api.device.toDto
 import ru.restofleet.server.api.incident.toDto
+import ru.restofleet.server.api.incident.within
+import ru.restofleet.server.domain.access.RestaurantScope
 import ru.restofleet.server.domain.alert.usecase.GetSummary
+import ru.restofleet.server.domain.restaurant.RestaurantId
 import ru.restofleet.server.domain.realtime.EventBus
 import ru.restofleet.server.domain.realtime.RealtimeEvent
 import ru.restofleet.shared.kernel.Clock
@@ -59,14 +63,22 @@ class RealtimeHub(
         }
     }
 
-    /** Новое соединение пользователя; `null` — у него уже [RealtimeSettings.maxConnectionsPerUser] соединений. */
-    fun register(login: String): RealtimeConnection? {
+    /**
+     * Новое соединение пользователя; `null` — у него уже [RealtimeSettings.maxConnectionsPerUser] соединений.
+     * [scope] — рестораны наблюдателя: ему уходят только события своих ресторанов (реш. 612).
+     */
+    fun register(
+        login: String,
+        userId: String = login,
+        scope: RestaurantScope = RestaurantScope.All,
+    ): RealtimeConnection? {
         val counter = perUser.computeIfAbsent(login) { AtomicInteger() }
         if (counter.incrementAndGet() > settings.maxConnectionsPerUser) {
             counter.decrementAndGet()
             return null
         }
-        val connection = RealtimeConnection("ws-${sequence.incrementAndGet()}", login, settings.queueCapacity)
+        val connection =
+            RealtimeConnection("ws-${sequence.incrementAndGet()}", login, settings.queueCapacity, userId, scope)
         connections += connection
         return connection
     }
@@ -89,23 +101,37 @@ class RealtimeHub(
                 )
                 connections.filter { id in it.subscriptions }.forEach { it.offer(message) }
             }
-            is RealtimeEvent.DeviceStatusChanged -> broadcast(
-                WsServerMessage.DeviceStatus(
+            is RealtimeEvent.DeviceStatusChanged -> {
+                val message = WsServerMessage.DeviceStatus(
                     ts,
                     WsDeviceStatusDto(
                         event.deviceId.value, event.restaurantId.value, event.status.code, event.lastSeenAt,
                         event.reason,
                     ),
-                ),
-            )
-            is RealtimeEvent.AlertChanged -> broadcast(WsServerMessage.Alert(ts, event.view.toDto()))
-            is RealtimeEvent.IncidentChanged -> broadcast(WsServerMessage.Incident(ts, event.view.toDto()))
+                )
+                broadcast { if (it.allows(event.restaurantId)) message else null }
+            }
+            is RealtimeEvent.AlertChanged -> {
+                val message = WsServerMessage.Alert(ts, event.view.toDto())
+                broadcast { if (it.allows(event.view.alert.restaurantId)) message else null }
+            }
+            is RealtimeEvent.IncidentChanged ->
+                broadcast { scope -> event.view.within(scope)?.let { WsServerMessage.Incident(ts, it.toDto()) } }
+            is RealtimeEvent.ShadowChanged -> {
+                val message = WsServerMessage.ShadowChanged(
+                    ts, WsShadowChangedDto(event.deviceId.value, event.restaurantId.value, event.version),
+                )
+                connections.filter { it.allows(event.restaurantId) }.forEach { it.offer(message) }
+            }
+            is RealtimeEvent.SessionsRevoked -> connections.filter { it.userId == event.userId }.forEach { it.revoke() }
         }
     }
 
-    private fun broadcast(message: WsServerMessage) {
+    /** Сообщение для области соединения (`null` — не отправлять); сообщение строится один раз на область. */
+    private fun broadcast(messageFor: (RestaurantScope) -> WsServerMessage?) {
         summaryDirty.set(true)
-        connections.forEach { it.offer(message) }
+        val byScope = mutableMapOf<RestaurantScope, WsServerMessage?>()
+        connections.forEach { c -> byScope.getOrPut(c.scope) { messageFor(c.scope) }?.let(c::offer) }
     }
 
     /** Потери шины → `resync`; изменения → `summary_changed` (сбой сводки не останавливает таймер). */
@@ -117,8 +143,11 @@ class RealtimeHub(
         }
         if (connections.isEmpty() || !summaryDirty.getAndSet(false)) return
         try {
-            val message = WsServerMessage.SummaryChanged(clock.nowMillis(), summary().toDto())
-            connections.forEach { it.offer(message) }
+            // Сводка — на область: наблюдатель видит счётчики только своих ресторанов
+            connections.groupBy { it.scope }.forEach { (scope, group) ->
+                val message = WsServerMessage.SummaryChanged(clock.nowMillis(), summary(scope).toDto())
+                group.forEach { it.offer(message) }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -128,14 +157,35 @@ class RealtimeHub(
     }
 }
 
-/** Соединение: очередь исходящих, подписки на телеметрию; переполнение очереди — признак для закрытия 1013. */
-class RealtimeConnection(val id: String, val login: String, capacity: Int) {
+/**
+ * Соединение: очередь исходящих, подписки на телеметрию; переполнение очереди — признак для закрытия 1013, отзыв
+ * сессий пользователя — для закрытия 4401 (RV-15).
+ */
+class RealtimeConnection(
+    val id: String,
+    val login: String,
+    capacity: Int,
+    val userId: String = login,
+    val scope: RestaurantScope = RestaurantScope.All,
+) {
     val queue = Channel<WsServerMessage>(capacity)
     val subscriptions: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     @Volatile
     var overflowed: Boolean = false
         private set
+
+    @Volatile
+    var revoked: Boolean = false
+        private set
+
+    fun allows(restaurantId: RestaurantId): Boolean = scope.allows(restaurantId)
+
+    /** Сессии пользователя отозваны: очередь закрывается, соединение — кодом 4401 `session_revoked`. */
+    fun revoke() {
+        revoked = true
+        queue.close()
+    }
 
     fun offer(message: WsServerMessage) {
         if (!queue.trySend(message).isSuccess && !queue.isClosedForSend) overflow()

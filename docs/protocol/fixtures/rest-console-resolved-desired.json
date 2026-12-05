@@ -1,0 +1,9 @@
+{
+  "document": { "version": 31, "telemetry": { "intervalSec": 60 }, "watchedApps": [ "com.android.chrome" ] },
+  "layers": [
+    { "scope": "global", "keys": [ "telemetry", "watchedApps" ] },
+    { "scope": "role", "ref": "kitchen", "keys": [] },
+    { "scope": "restaurant", "ref": "6f1d2c3b-4a5e-4f60-8a71-92b3c4d5e601", "keys": [ "telemetry" ] },
+    { "scope": "device", "ref": "d-01J9ZK2M4Q", "keys": [] }
+  ]
+}

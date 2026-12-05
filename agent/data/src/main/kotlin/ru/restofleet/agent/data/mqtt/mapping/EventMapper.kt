@@ -7,6 +7,7 @@ import ru.restofleet.shared.protocol.dto.DebugSeqEventDto
 import ru.restofleet.shared.protocol.dto.EventDto
 import ru.restofleet.shared.protocol.dto.FgAbsentEventDto
 import ru.restofleet.shared.protocol.dto.FgChangedEventDto
+import ru.restofleet.shared.protocol.dto.MotionEventDto
 import ru.restofleet.shared.protocol.dto.NetChangedEventDto
 import ru.restofleet.shared.protocol.dto.PackageChangedEventDto
 import ru.restofleet.shared.protocol.dto.ProbeStateEventDto
@@ -46,6 +47,7 @@ internal object EventMapper {
             limit = event.limit,
         )
         is AgentEvent.ForegroundChanged -> FgChangedEventDto(event.ts, event.from, event.to)
+        is AgentEvent.Motion -> MotionEventDto(event.ts, event.kind.code)
         is AgentEvent.ForegroundAbsent -> FgAbsentEventDto(
             ts = event.ts,
             pkg = event.pkg,

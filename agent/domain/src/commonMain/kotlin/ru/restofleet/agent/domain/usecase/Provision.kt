@@ -6,9 +6,12 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import ru.restofleet.agent.domain.capability.Capabilities
 import ru.restofleet.agent.domain.error.ProvisionError
+import ru.restofleet.agent.domain.model.ClientKeyRequest
+import ru.restofleet.agent.domain.model.MtlsCredentials
 import ru.restofleet.agent.domain.model.ProvisionedDevice
 import ru.restofleet.agent.domain.model.Registration
 import ru.restofleet.agent.domain.port.BrokerSettings
+import ru.restofleet.agent.domain.port.ClientKeySource
 import ru.restofleet.agent.domain.port.CredentialStore
 import ru.restofleet.agent.domain.port.DeviceDataReset
 import ru.restofleet.agent.domain.port.ProvisioningApi
@@ -25,11 +28,16 @@ import kotlin.coroutines.cancellation.CancellationException
  * классом (канон 78), сбой сброса или записи — `storage_failed` (код уже погашен). Запись учётки после ответа
  * бэкенда идёт под `NonCancellable` (R-12): отмена мастера в этот момент её не обрывает. Настоящая отмена и `Error`
  * пробрасываются.
+ *
+ * mTLS (FR-AG-13, ДМ11.2): при наличии [keys] до запроса создаётся ключ в свободном слоте и CSR уходит вместе с кодом;
+ * ответ с сертификатом и mTLS-листенером сохраняется в учётке вместе со слотом ключа и адресом API (для продления).
+ * Сбой ключа не мешает регистрации — она идёт по паролю, как в П (реш. 705).
  */
 class Provision(
     private val api: ProvisioningApi,
     private val store: CredentialStore,
     private val reset: DeviceDataReset,
+    private val keys: ClientKeySource? = null,
 ) {
     suspend operator fun invoke(baseUrl: String, code: String): Outcome<Registration, ProvisionError> {
         val url = normalizeBaseUrl(baseUrl)
@@ -37,15 +45,48 @@ class Provision(
         return when {
             url == null -> Outcome.Failure(ProvisionError.InvalidBaseUrl)
             trimmed.isEmpty() -> Outcome.Failure(ProvisionError.EmptyCode)
-            else -> when (val answer = isolated { api.provision(url, trimmed) }) {
-                is Outcome.Failure -> answer
-                // R-12: код уже погашен — уход с мастера не должен оставить на сервере устройство-сироту
-                is Outcome.Success -> withContext(NonCancellable) { persist(answer.value) }
+            else -> {
+                val key = newKey()
+                when (val answer = isolated { api.provision(url, trimmed, key?.csrPem) }) {
+                    is Outcome.Failure -> answer
+                    // R-12: код уже погашен — уход с мастера не должен оставить на сервере устройство-сироту
+                    is Outcome.Success -> withContext(NonCancellable) { persist(answer.value, url, key) }
+                }
             }
         }
     }
 
-    private suspend fun persist(device: ProvisionedDevice): Outcome<Registration, ProvisionError> {
+    /** Ключ и CSR для mTLS; без источника или при его сбое — `null` (регистрация по паролю). */
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private suspend fun newKey(): ClientKeyRequest? {
+        val source = keys ?: return null
+        return try {
+            val active = try {
+                store.load()?.mtls?.keyAlias
+            } catch (e: Exception) {
+                null
+            }
+            source.newKey(CSR_COMMON_NAME, active)
+        } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private suspend fun persist(
+        device: ProvisionedDevice,
+        apiBaseUrl: String,
+        key: ClientKeyRequest?,
+    ): Outcome<Registration, ProvisionError> {
+        val certificate = device.certificate
+        val endpoint = device.mtlsEndpoint
+        val mtls = if (key != null && certificate != null && endpoint != null) {
+            MtlsCredentials(endpoint.host, endpoint.port, certificate, key.alias)
+        } else {
+            null
+        }
         val settings = BrokerSettings(
             host = device.brokerHost,
             port = device.brokerPort,
@@ -55,6 +96,8 @@ class Provision(
             restaurantId = device.restaurantId,
             restaurantCode = device.restaurantCode,
             restaurantName = device.restaurantName,
+            apiBaseUrl = apiBaseUrl,
+            mtls = mtls,
         )
         val stored = isolated(onFailure = { ProvisionError.StorageFailed }) {
             if (belongsToAnotherDevice(device)) reset.clear()
@@ -100,6 +143,9 @@ class Provision(
 
     private companion object {
         const val HTTPS = "https://"
+
+        /** `CN` в CSR — заглушка: сервер принудительно ставит `CN` = deviceId (реш. 616). */
+        const val CSR_COMMON_NAME = "restofleet-device"
 
         /** `https://хост[:порт]` без пути, запроса и фрагмента; `null` — адрес не годится. */
         fun normalizeBaseUrl(raw: String): String? {

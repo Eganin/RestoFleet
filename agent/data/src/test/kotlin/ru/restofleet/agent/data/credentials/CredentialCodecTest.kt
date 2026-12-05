@@ -3,6 +3,8 @@ package ru.restofleet.agent.data.credentials
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import ru.restofleet.agent.domain.model.DeviceRole
+import ru.restofleet.agent.domain.model.IssuedCertificate
+import ru.restofleet.agent.domain.model.MtlsCredentials
 import ru.restofleet.agent.domain.port.BrokerSettings
 import ru.restofleet.shared.kernel.DeviceId
 import java.io.ByteArrayOutputStream
@@ -34,7 +36,7 @@ class CredentialCodecTest {
 
     @Test
     fun unknownVersionIsMalformed() {
-        assertThat(CredentialCodec.decode(record(version = 4))).isNull()
+        assertThat(CredentialCodec.decode(record(version = 5))).isNull()
         assertThat(CredentialCodec.decode(record(version = 0))).isNull()
     }
 
@@ -85,6 +87,27 @@ class CredentialCodecTest {
         assertThat(CredentialCodec.decode(record(port = 0))).isNull()
     }
 
+    @Test
+    fun apiAddressAndMtlsSurviveTheRoundTripAndVersionThreeIsStillRead() {
+        val mtls = MtlsCredentials("broker", 8884, IssuedCertificate("PEM\n".repeat(500), 1, 2), "rf_mtls_b")
+        val full = settings().copy(apiBaseUrl = "https://stand.example", mtls = mtls)
+
+        assertThat(CredentialCodec.decode(CredentialCodec.encode(full))).isEqualTo(full)
+        assertThat(CredentialCodec.decode(CredentialCodec.encode(full.copy(mtls = null)))!!.mtls).isNull()
+        val practice = CredentialCodec.decode(record(version = 3, role = "kitchen", restaurantId = "r-1"))
+        assertThat(practice!!.apiBaseUrl).isNull()
+        assertThat(practice.mtls).isNull()
+    }
+
+    @Test
+    fun brokenMtlsBlockIsMalformed() {
+        val bytes = CredentialCodec.encode(
+            settings().copy(mtls = MtlsCredentials("b", 8884, IssuedCertificate("P", 1, 2), "a")),
+        )
+
+        assertThat(CredentialCodec.decode(bytes.copyOf(bytes.size - 3))).isNull()
+    }
+
     private fun record(
         version: Int = 1,
         port: Int = 8883,
@@ -102,6 +125,10 @@ class CredentialCodecTest {
             if (version >= 2) {
                 it.writeUTF(role)
                 it.writeUTF(restaurantId)
+            }
+            if (version >= 3) {
+                it.writeUTF("")
+                it.writeUTF("")
             }
         }
         return out.toByteArray()

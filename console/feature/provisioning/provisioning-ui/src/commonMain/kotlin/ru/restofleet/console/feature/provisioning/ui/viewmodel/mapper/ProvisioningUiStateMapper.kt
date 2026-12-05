@@ -3,16 +3,18 @@ package ru.restofleet.console.feature.provisioning.ui.viewmodel.mapper
 import ru.restofleet.console.core.common.ConsoleError
 import ru.restofleet.console.core.common.RelativeTime
 import ru.restofleet.console.feature.provisioning.domain.DeviceRole
+import ru.restofleet.console.feature.provisioning.domain.FilterRestaurantChoices
 import ru.restofleet.console.feature.provisioning.domain.IssueCode
 import ru.restofleet.console.feature.provisioning.ui.viewmodel.ChoiceUi
 import ru.restofleet.console.feature.provisioning.ui.viewmodel.ProvisioningSession
 import ru.restofleet.console.feature.provisioning.ui.viewmodel.ProvisioningUiState
 
-class ProvisioningUiStateMapper {
+class ProvisioningUiStateMapper(private val filter: FilterRestaurantChoices = FilterRestaurantChoices()) {
     fun map(s: ProvisioningSession): ProvisioningUiState {
         val issued = s.issued
         return ProvisioningUiState(
-            restaurants = s.restaurants.map { ChoiceUi(it.id, it.label, it.id == s.restaurantId) },
+            restaurants = filter(s.restaurants, s.restaurantQuery).map { ChoiceUi(it.id, it.label, it.id == s.restaurantId) },
+            restaurantQuery = s.restaurantQuery,
             roles = DeviceRole.entries.map { ChoiceUi(it.wire, roleTitle(it), it == s.role) },
             name = s.name,
             issuing = s.issuing,
@@ -21,6 +23,7 @@ class ProvisioningUiStateMapper {
             countdown = issued?.let { "действует ${RelativeTime.countdown(s.remainingMs)} · одноразовый" },
             expiredText = if (s.expired) "Код истёк. Выпустите новый." else null,
             adbHint = issued?.let { "$ADB_PREFIX ${it.code}" },
+            qr = issued?.qrPayload,
             errorText = s.error?.takeIf { it !is ConsoleError.InvalidInput || it.field != IssueCode.FIELD_NAME }?.let(::errorText),
             nameError = (s.error as? ConsoleError.InvalidInput)?.takeIf { it.field == IssueCode.FIELD_NAME }
                 ?.let { "Имя длиннее ${IssueCode.NAME_MAX} символов" },

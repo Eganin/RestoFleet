@@ -10,8 +10,12 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.updateReturning
+import org.jetbrains.exposed.v1.jdbc.batchInsert
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import ru.restofleet.server.domain.access.UserRestaurantRepository
 import ru.restofleet.server.domain.auth.RefreshToken
 import ru.restofleet.server.domain.auth.RefreshTokenRepository
+import ru.restofleet.server.domain.restaurant.RestaurantId
 import ru.restofleet.server.domain.auth.User
 import ru.restofleet.server.domain.auth.UserRepository
 
@@ -37,6 +41,10 @@ internal class ExposedUserRepository : UserRepository {
 
     override suspend fun updatePassword(id: String, passwordHash: String) {
         UsersTable.update({ UsersTable.id eq id.toUuid() }) { it[UsersTable.passwordHash] = passwordHash }
+    }
+
+    override suspend fun updateRole(id: String, role: String) {
+        UsersTable.update({ UsersTable.id eq id.toUuid() }) { it[UsersTable.role] = role }
     }
 
     private fun ResultRow.toUser() = User(
@@ -126,4 +134,24 @@ internal class ExposedRefreshTokenRepository : RefreshTokenRepository {
         sessionExpiresAt = this[RefreshTokensTable.sessionExpiresAt].toMillis(),
         rotatedFrom = this[RefreshTokensTable.rotatedFrom]?.toString(),
     )
+}
+
+/** `user_restaurants` (реш. 612): рестораны наблюдателя. */
+internal class ExposedUserRestaurantRepository : UserRestaurantRepository {
+    override suspend fun restaurantsOf(userId: String): Set<RestaurantId> {
+        val uuid = userId.toUuidOrNull() ?: return emptySet()
+        return UserRestaurantsTable.select(UserRestaurantsTable.restaurantId)
+            .where { UserRestaurantsTable.userId eq uuid }
+            .map { RestaurantId(it[UserRestaurantsTable.restaurantId].toString()) }
+            .toSet()
+    }
+
+    override suspend fun replace(userId: String, restaurantIds: Set<RestaurantId>) {
+        val uuid = userId.toUuid()
+        UserRestaurantsTable.deleteWhere { UserRestaurantsTable.userId eq uuid }
+        UserRestaurantsTable.batchInsert(restaurantIds.map { it.value.toUuid() }) { restaurant ->
+            this[UserRestaurantsTable.userId] = uuid
+            this[UserRestaurantsTable.restaurantId] = restaurant
+        }
+    }
 }

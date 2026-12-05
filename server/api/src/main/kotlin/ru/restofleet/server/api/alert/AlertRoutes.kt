@@ -1,5 +1,6 @@
 package ru.restofleet.server.api.alert
 
+import ru.restofleet.server.api.access.actor
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.auth.principal
@@ -17,6 +18,10 @@ import ru.restofleet.server.api.http.booleanParam
 import ru.restofleet.server.api.http.page
 import ru.restofleet.server.api.http.pathParam
 import ru.restofleet.server.api.http.queryParam
+import ru.restofleet.server.api.access.permitted
+import ru.restofleet.server.api.access.restaurantIdsOrNull
+import ru.restofleet.server.api.access.scope
+import ru.restofleet.server.domain.access.Permission
 import ru.restofleet.server.domain.alert.AlertFilter
 import ru.restofleet.server.domain.alert.AlertState
 import ru.restofleet.server.domain.alert.RuleId
@@ -32,23 +37,28 @@ import ru.restofleet.shared.protocol.rest.console.ItemsDto
  */
 fun Route.alertRoutes(useCases: AlertUseCases) {
     route("/alerts") {
-        get {
-            call.respond(ItemsDto(useCases.list(call.alertFilter(), call.page()).map { it.toDto() }))
+        permitted(Permission.ALERT_READ) {
+            get {
+                val filter = call.alertFilter().copy(restaurantIds = call.scope().restaurantIdsOrNull())
+                call.respond(ItemsDto(useCases.list(filter, call.page()).map { it.toDto() }))
+            }
         }
-        patch("/{id}") {
+        permitted(Permission.ALERT_MANAGE) { patch("/{id}") {
             val id = call.pathParam("id")
             val action = call.receive<AlertActionDto>()
             val by = call.userLogin()
             val view = when (action.action) {
-                AlertActions.ACKNOWLEDGE -> useCases.acknowledge(id, by, action.comment)
-                AlertActions.RESOLVE -> useCases.resolve(id, by, action.comment)
+                AlertActions.ACKNOWLEDGE -> useCases.acknowledge(id, by, action.comment, call.actor())
+                AlertActions.RESOLVE -> useCases.resolve(id, by, action.comment, call.actor())
                 else -> throw ApiException.validation("action", "unknown")
             }.orThrow()
             call.respond(view.toDto())
-        }
+        } }
     }
-    get("/summary") {
-        call.respond(useCases.summary().toDto())
+    permitted(Permission.SUMMARY_READ) {
+        get("/summary") {
+            call.respond(useCases.summary(call.scope()).toDto())
+        }
     }
 }
 

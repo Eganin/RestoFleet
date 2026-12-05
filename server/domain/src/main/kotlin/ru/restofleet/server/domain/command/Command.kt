@@ -35,6 +35,8 @@ data class Command(
     val finishedAt: Long?,
     val result: Map<String, String>?,
     val reason: String?,
+    /** Часть групповой команды (`cmdId = <groupId>:<deviceId>`, реш. 614). */
+    val groupId: String? = null,
 ) {
     /** Оставшийся срок жизни для `Message Expiry Interval`, секунды (не меньше 1). */
     fun expirySecondsAt(now: Long): Long = ((expiresAt - now + MS_PER_SEC - 1) / MS_PER_SEC).coerceAtLeast(1)
@@ -59,6 +61,9 @@ data class CommandRequest(
         val TTL_SEC: IntRange = 1..86_400
 
         val TYPE = Regex("^[a-z][a-z0-9_]{0,63}$")
+
+        /** Опасные команды (FR-BE-43, реш. 613) — как `CommandTypes.DANGEROUS` протокола. */
+        val DANGEROUS: Set<String> = setOf("reboot", "install_update", "lock_task", "unlock_task")
     }
 }
 
@@ -149,5 +154,8 @@ interface CommandRepository {
     suspend fun deliverQueued(deviceId: DeviceId, now: Long): List<Command>
 
     /** Незавершённые (`queued`/`delivered`) команды устройства → `failed` с [reason]; число изменённых. */
+    /** Команды участников группы (реш. 614). */
+    suspend fun listByGroup(groupId: String): List<Command>
+
     suspend fun failUnfinished(deviceId: DeviceId, reason: String, now: Long): Int
 }

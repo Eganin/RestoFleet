@@ -84,6 +84,10 @@ tasks.withType<Test>().configureEach {
     val scenarios = rootProject.layout.projectDirectory.dir("tools/experiments/scenarios")
     inputs.dir(scenarios).withPropertyName("experimentScenarios")
     systemProperty("scenariosDir", scenarios.asFile.absolutePath)
+    // Сценарии нагрузки 10 000 (ДМ13.2): тот же строгий загрузчик
+    val loadScenarios = rootProject.layout.projectDirectory.dir("tools/load/scenarios")
+    inputs.dir(loadScenarios).withPropertyName("loadScenarios")
+    systemProperty("loadScenariosDir", loadScenarios.asFile.absolutePath)
     val incidentScenarios = rootProject.layout.projectDirectory.dir("tools/incidents/scenarios")
     inputs.dir(incidentScenarios).withPropertyName("incidentScenarios")
     systemProperty("incidentScenariosDir", incidentScenarios.asFile.absolutePath)

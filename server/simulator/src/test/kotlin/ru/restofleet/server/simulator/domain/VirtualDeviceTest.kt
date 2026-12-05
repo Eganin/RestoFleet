@@ -26,6 +26,20 @@ class VirtualDeviceTest {
     private fun device(config: DeviceConfig = DeviceConfig()) =
         VirtualDevice(HallProfile, clock, Random(1), start, config)
 
+    @Test
+    fun extendedTelemetryAddsLightByTimeOfDayAndSsid() {
+        val extended = VirtualDevice(HallProfile, clock, Random(1), start, extendedTelemetry = true)
+        // start — 08:00 UTC: день; +18 ч — 02:00, ночь
+        val day = extended.tick(start + 60_000).sample
+        val night = extended.tick(start + 18 * 3_600_000L).sample
+
+        assertThat(night.lightLux!!).isLessThan(11.0)
+        assertThat(day.lightLux!!).isAtLeast(250.0)
+        assertThat(day.ssid).isEqualTo("RestoFleet-Kitchen")
+        assertThat(device().tick(start + 60_000).sample.lightLux).isNull()
+        assertThat(device().tick(start + 60_000).sample.ssid).isNull()
+    }
+
     private fun cmd(
         type: String,
         params: Map<String, String> = emptyMap(),

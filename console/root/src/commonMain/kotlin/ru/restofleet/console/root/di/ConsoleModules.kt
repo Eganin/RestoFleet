@@ -12,6 +12,8 @@ import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import ru.restofleet.console.core.common.AppDispatchers
+import ru.restofleet.console.core.common.ObservePermissions
+import ru.restofleet.console.core.common.UserPermissions
 import ru.restofleet.console.core.network.HttpClientFactory
 import ru.restofleet.console.core.network.HttpQualifiers
 import ru.restofleet.console.core.network.KtorRefreshApi
@@ -24,16 +26,22 @@ import ru.restofleet.console.feature.auth.component.LoginComponentFactory
 import ru.restofleet.console.feature.auth.component.di.authModule
 import ru.restofleet.console.feature.auth.domain.Logout
 import ru.restofleet.console.feature.alerts.component.di.alertsModule
+import ru.restofleet.console.feature.availability.component.di.availabilityModule
 import ru.restofleet.console.feature.commands.component.di.commandsModule
 import ru.restofleet.console.feature.dashboard.component.di.dashboardModule
 import ru.restofleet.console.feature.devicedetails.component.di.deviceDetailsModule
 import ru.restofleet.console.feature.devices.component.di.devicesModule
 import ru.restofleet.console.feature.incidents.component.di.incidentsModule
+import ru.restofleet.console.feature.profiles.component.di.profilesModule
 import ru.restofleet.console.feature.provisioning.component.di.provisioningModule
+import ru.restofleet.console.feature.reports.component.di.reportsModule
 import ru.restofleet.console.feature.restaurants.component.di.restaurantsModule
+import ru.restofleet.console.feature.rules.component.di.rulesModule
 import ru.restofleet.console.feature.shadow.component.di.shadowModule
 import ru.restofleet.console.feature.auth.domain.ObserveSession
 import ru.restofleet.console.feature.auth.domain.RestoreSession
+import ru.restofleet.console.feature.auth.domain.SyncCurrentUser
+import ru.restofleet.console.root.DesktopMainComponent
 import ru.restofleet.console.root.MainComponent
 import ru.restofleet.console.root.RootComponent
 import ru.restofleet.console.root.ScreenFactory
@@ -45,7 +53,9 @@ import kotlin.coroutines.CoroutineContext
 fun coreModule(platform: PlatformDependencies): Module = module {
     single { platform.dispatchers }
     single<Clock> { SystemClock }
-    single { ServerEndpoint() }
+    single { ServerEndpoint(suggested = platform.defaultServer) }
+    single { UserPermissions() }
+    factory { ObservePermissions(get()) }
     single(named(HttpQualifiers.BARE)) {
         HttpClientFactory.bare(platform.engineFactory(), get(), platform.debugLogger)
     }
@@ -91,20 +101,36 @@ fun consoleModules(platform: PlatformDependencies): List<Module> = listOf(
     alertsModule,
     incidentsModule,
     provisioningModule,
+    availabilityModule,
+    profilesModule,
+    rulesModule,
+    reportsModule,
     screensModule,
 )
 
 /** Собирает корневой компонент из графа Koin. Единственное место, где компоненты получают зависимости из DI. */
-fun Koin.createRootComponent(context: ComponentContext, uiContext: CoroutineContext): RootComponent {
+fun Koin.createRootComponent(
+    context: ComponentContext,
+    uiContext: CoroutineContext,
+    desktop: Boolean = false,
+): RootComponent {
     val realtime = get<RealtimeClient>()
     val screens = get<ScreenFactory>()
+    val permissions = get<UserPermissions>()
     return RootComponent(
         componentContext = context,
         loginFactory = get<LoginComponentFactory>(),
-        mainFactory = { ctx, onLogout -> MainComponent(ctx, screens, onLogout, realtime::start, realtime::stop) },
+        mainFactory = { ctx, onLogout ->
+            if (desktop) {
+                DesktopMainComponent(ctx, screens, permissions.current, onLogout, uiContext, realtime::start, realtime::stop)
+            } else {
+                MainComponent(ctx, screens, onLogout, realtime::start, realtime::stop, permissions.current)
+            }
+        },
         restoreSession = get<RestoreSession>(),
         observeSession = get<ObserveSession>(),
         logout = get<Logout>(),
         uiContext = uiContext,
+        syncCurrentUser = get<SyncCurrentUser>(),
     )
 }

@@ -1,5 +1,24 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.domain.availability.usecase.GetAvailability
+import ru.restofleet.server.domain.report.usecase.BuildRestaurantsReport
+import ru.restofleet.server.domain.report.usecase.BuildProblemDevicesReport
+import ru.restofleet.server.domain.report.usecase.BuildBackendReport
+import ru.restofleet.server.domain.rule.usecase.ListAlertRules
+import ru.restofleet.server.domain.rule.usecase.SaveAlertRule
+import ru.restofleet.server.domain.rule.usecase.DeleteAlertRule
+import ru.restofleet.server.domain.profile.usecase.ListProfiles
+import ru.restofleet.server.domain.profile.usecase.GetProfile
+import ru.restofleet.server.domain.profile.usecase.UpdateProfile
+import ru.restofleet.server.domain.profile.usecase.GetAppliedReport
+import ru.restofleet.server.domain.profile.usecase.GetResolvedDesired
+import ru.restofleet.server.domain.restaurant.usecase.GetRestaurantDeviceCounts
+import ru.restofleet.server.domain.provisioning.usecase.RenewCertificate
+import ru.restofleet.server.domain.command.usecase.GetGroupCommand
+import ru.restofleet.server.domain.command.usecase.SendGroupCommand
+import ru.restofleet.server.domain.audit.usecase.ListAudit
+import ru.restofleet.server.domain.access.usecase.CheckDeviceAccess
+import ru.restofleet.server.domain.access.usecase.ResolvePrincipal
 import ru.restofleet.server.domain.alert.usecase.AcknowledgeAlert
 import ru.restofleet.server.domain.alert.usecase.GetSummary
 import ru.restofleet.server.domain.alert.usecase.ListAlerts
@@ -44,6 +63,7 @@ import ru.restofleet.shared.kernel.Outcome
  * (`server:app`, Koin). Группы — по фичам, чтобы у функции маршрутов было немного параметров.
  */
 class ApiUseCases(
+    val access: AccessUseCases,
     val auth: AuthUseCases,
     val restaurants: RestaurantUseCases,
     val devices: DeviceUseCases,
@@ -55,10 +75,40 @@ class ApiUseCases(
     val alerts: AlertUseCases,
     val incidents: IncidentUseCases,
     val realtime: RealtimeUseCases,
+    val audit: AuditUseCases,
+    val profiles: ProfileUseCases,
+    val rules: RuleUseCases,
+    val reports: ReportUseCases,
 )
+
+/** Доступность и отчёты (ДМ5, реш. 657). */
+class ReportUseCases(
+    val availability: GetAvailability,
+    val restaurants: BuildRestaurantsReport,
+    val problemDevices: BuildProblemDevicesReport,
+    val backend: BuildBackendReport,
+)
+
+/** Переопределения правил (реш. 619). */
+class RuleUseCases(val list: ListAlertRules, val save: SaveAlertRule, val delete: DeleteAlertRule)
+
+/** Профили параметров (реш. 618). */
+class ProfileUseCases(
+    val list: ListProfiles,
+    val get: GetProfile,
+    val update: UpdateProfile,
+    val applied: GetAppliedReport,
+    val resolved: GetResolvedDesired,
+)
+
+/** Журнал аудита (FR-BE-53). */
+class AuditUseCases(val list: ListAudit)
 
 /** WebSocket консоли: хаб рассылки (создаёт composition root вместе с шиной) и часы для `exp`. */
 class RealtimeUseCases(val hub: RealtimeHub, val clock: Clock)
+
+/** Доступ (реш. 612): пользователь запроса и проверка устройства в его области. */
+class AccessUseCases(val resolve: ResolvePrincipal, val device: CheckDeviceAccess)
 
 class AuthUseCases(val login: Login, val refresh: RefreshSession, val logout: Logout)
 
@@ -67,6 +117,7 @@ class RestaurantUseCases(
     val update: UpdateRestaurant,
     val get: GetRestaurant,
     val list: ListRestaurants,
+    val counts: GetRestaurantDeviceCounts,
 )
 
 class DeviceUseCases(
@@ -80,7 +131,13 @@ class DeviceUseCases(
 
 class ShadowUseCases(val get: GetShadow, val update: UpdateDesired)
 
-class CommandUseCases(val send: SendCommand, val get: GetCommand, val history: ListDeviceCommands)
+class CommandUseCases(
+    val send: SendCommand,
+    val get: GetCommand,
+    val history: ListDeviceCommands,
+    val sendGroup: SendGroupCommand,
+    val getGroup: GetGroupCommand,
+)
 
 class IncidentUseCases(val list: ListIncidents, val get: GetIncident, val acknowledge: AcknowledgeIncident)
 
@@ -91,7 +148,11 @@ class AlertUseCases(
     val summary: GetSummary,
 )
 
-class ProvisioningUseCases(val issue: IssueProvisioningTokens, val provision: ProvisionDevice)
+class ProvisioningUseCases(
+    val issue: IssueProvisioningTokens,
+    val provision: ProvisionDevice,
+    val renewCertificate: RenewCertificate,
+)
 
 class PollUseCases(
     val authenticate: AuthenticateDevice,

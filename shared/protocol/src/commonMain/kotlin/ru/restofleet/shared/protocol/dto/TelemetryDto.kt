@@ -15,6 +15,21 @@ data class TelemetryDto(
     val uptimeSec: Long? = null,
     val foregroundApp: String? = null,
     val apps: List<AppVersionDto> = emptyList(),
+    /** Освещённость (AG-28), если у устройства есть датчик. */
+    val light: LightDto? = null,
+    /** Температуры `HardwarePropertiesManager` (AG-29), только под Device Owner. */
+    val hwTemps: HwTempsDto? = null,
+)
+
+@Serializable
+data class LightDto(val lux: Double)
+
+/** Температуры, °C, по датчикам каждого вида; пустой список — датчика нет. */
+@Serializable
+data class HwTempsDto(
+    val cpuC: List<Double> = emptyList(),
+    val skinC: List<Double> = emptyList(),
+    val batteryC: List<Double> = emptyList(),
 )
 
 @Serializable
@@ -39,6 +54,7 @@ data class NetDto(
     val type: String,
     val rssi: Int? = null,
     val validated: Boolean,
+    /** Имя сети Wi-Fi (AG-24): только при выданной геолокации; без кавычек Android. */
     val ssid: String? = null,
 )
 
