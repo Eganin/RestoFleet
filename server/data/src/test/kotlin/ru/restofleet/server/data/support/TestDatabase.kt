@@ -33,7 +33,24 @@ object TestDatabase {
     }
 
     val dataSource: HikariDataSource by lazy {
-        DataSources.hikari(config).also { migrated = Migrations.migrate(it) }
+        DataSources.hikari(config).also {
+            migrated = Migrations.migrate(it)
+            pauseTimescaleJobs(it)
+        }
+    }
+
+    /**
+     * Фоновые задания TimescaleDB (хранение 30 сут, обновление агрегатов) в тестах выключены: данные тестов
+     * датированы ноябрём 2026 и иначе пропадали бы по времени запуска (реш. 657); политики проверяет
+     * `TimescaleOnPostgresTest`.
+     */
+    private fun pauseTimescaleJobs(dataSource: HikariDataSource) = dataSource.connection.use { c ->
+        c.createStatement().use {
+            it.execute(
+                "SELECT alter_job(job_id, scheduled => false) FROM timescaledb_information.jobs WHERE job_id >= 1000",
+            )
+        }
+        c.commit()
     }
 
     /** Сколько миграций применил первый запуск (проверка в `MigrationsTest`). */

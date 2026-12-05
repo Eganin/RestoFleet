@@ -1,5 +1,13 @@
 package ru.restofleet.server.data.di
 
+import ru.restofleet.server.domain.availability.usecase.GetAvailability
+import ru.restofleet.server.domain.report.usecase.BuildRestaurantsReport
+import ru.restofleet.server.domain.report.usecase.BuildProblemDevicesReport
+import ru.restofleet.server.domain.report.usecase.BuildBackendReport
+import ru.restofleet.server.data.db.ExposedAvailabilityRepository
+import ru.restofleet.server.data.db.ExposedReportRepository
+import ru.restofleet.server.domain.availability.AvailabilityRepository
+import ru.restofleet.server.domain.report.ReportRepository
 import ru.restofleet.server.data.db.ExposedAlertRuleRepository
 import ru.restofleet.server.data.db.ExposedDeviceAppRepository
 import ru.restofleet.server.domain.rule.AlertRuleRepository
@@ -228,6 +236,11 @@ val domainModule = module {
     factoryOf(::DeleteAlertRule)
     factoryOf(::MatureConditions)
     factoryOf(::EvaluateServerRules)
+    // Доступность и отчёты (ДМ5, реш. 657)
+    factoryOf(::GetAvailability)
+    factoryOf(::BuildRestaurantsReport)
+    factoryOf(::BuildProblemDevicesReport)
+    factoryOf(::BuildBackendReport)
     singleOf(::SessionIssuer)
     factoryOf(::AlertProcessor)
     factoryOf(::ListAlerts)
@@ -273,6 +286,8 @@ val dataModule = module {
     singleOf(::ExposedParamProfileRepository) { bind<ParamProfileRepository>() }
     singleOf(::ExposedAlertRuleRepository) { bind<AlertRuleRepository>() }
     singleOf(::ExposedDeviceAppRepository) { bind<DeviceAppRepository>() }
+    singleOf(::ExposedAvailabilityRepository) { bind<AvailabilityRepository>() }
+    singleOf(::ExposedReportRepository) { bind<ReportRepository>() }
     singleOf(::ExposedRefreshTokenRepository) { bind<RefreshTokenRepository>() }
     singleOf(::ExposedAlertRepository) { bind<AlertRepository>() }
     singleOf(::ExposedAlertConditionRepository) { bind<AlertConditionRepository>() }

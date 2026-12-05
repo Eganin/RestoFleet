@@ -57,6 +57,7 @@ data class DbState(
     val profiles: Map<ProfileKey, ParamProfile> = emptyMap(),
     val alertRules: Map<String, AlertRuleOverride> = emptyMap(),
     val apps: Map<Pair<DeviceId, String>, DeviceApp> = emptyMap(),
+    val probeSamples: List<FakeProbe> = emptyList(),
 )
 
 /**

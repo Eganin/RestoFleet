@@ -21,6 +21,7 @@
 
 - 05.12 — ДМ4 4.1 закоммичена (`59ab0d5`). 4.2 профили: `profile/` (`ProfileScope`, `ParamProfile`, `DesiredResolver` — порядок `global ⊕ role ⊕ restaurant ⊕ device`, реш. 653; `ProfileArea`, `UpdateProfile` — пересчёт пачками по 500, публикация и `shadow_changed` после commit; «X из Y», итоговый `desired`, `EnsureDefaultProfiles` при старте), слой устройства из `PUT /shadow`, `DesiredRules` с ключами Д, V7 `param_profiles`, маршруты профилей. Заявки B: `devicesTotal`/`devicesOnline`, `clearWorkHours`, `shadow_changed` в контракте (реш. 654, 655). Гейт rc=0 → коммиты: контракт `dad706c`, профили — следующий.
 - 05.12 — 4.2 закоммичена (`10d7f29`, контракт — `dad706c`). 4.3–4.5: `rule/` (каталог, переопределения, резолвер, CRUD с аудитом), длительность и часы (`mature_conditions`), R-10 (деградация в тике инцидентов), R-11 (`device_apps`, `server_rules`), R-12, V8, маршруты `/alert-rules*`, `GET /devices?app=&appVersionLt=`, `test-backend.sh` (часы → аудит, профиль → «X из Y», каталог). Реш. 656. Гейт rc=0 → коммит; ДМ4 закрыта.
+- 05.12 — ДМ5: V9 (гипертаблицы, хранение 30 сут) и V10 (`probe_1h`, `telemetry_1h`, вне транзакции), `availability/` (`BucketPlanner`, `LatencyHistogram`, `GetAvailability`), `report/` (три отчёта, `CsvWriter`, `ReportTables`), `ExposedAvailabilityRepository`/`ExposedReportRepository`, `GET /availability`, `GET /reports/*`, последние `x-planned` сняты, шаг 8c `test-backend.sh`. Реш. 657. Гейт rc=0 (первый прогон) → коммит; ДМ5 закрыта.
 - **ДМ3 закоммичена: `be419ac`** (DynSec-роли ресторанов, CA устройств, mTLS 8884, сертификаты) — поток C может начинать ДМ13 после `git merge stage/3-diploma`.
 
 - 05.12 — ДМ4 4.1: рабочие часы ресторана (domain, `RestaurantRules` + `WorkSchedule.validate`, код неизменяем), `RestaurantRulesTest` по общей фикстуре (32 случая), V7 (`work_hours`, `param_profiles`, `alert_rules`, `device_apps`, `shadows.delta_since`), API `workHours`. Гейт №1 rc=1 (длина строки), №2 rc=0 → коммит.
@@ -35,6 +36,26 @@
 - 05.12 · WebSocket `shadow_changed`: `WsTypes.SHADOW_CHANGED`, `WsServerMessage.ShadowChanged(ts, WsShadowChangedDto{deviceId, restaurantId, version})`, фикстура `ws-shadow-changed.json`, схема `WsShadowChanged`; наблюдателю — только своих ресторанов · реш. 654 · B (заменить разбор из `Unknown` на типизированное сообщение; формат `{"deviceId": …}` совместим — добавлены `restaurantId` и `version`).
 - 05.12 · `RestaurantDto.devicesTotal`, `RestaurantDto.devicesOnline` (необязательные; заполняются в `GET /restaurants` и `GET /restaurants/{id}`) · реш. 655 · B (убрать подсчёт по `GET /devices`).
 - 05.12 · `UpdateRestaurantRequestDto.clearWorkHours: Boolean?` — `true` сбрасывает рабочие часы (ресторан открыт всегда); вместе с `workHours` — 400 `clearWorkHours:with_work_hours`; фикстура `rest-console-update-restaurant-request-clear-hours.json` · реш. 655 · B (вместо недели `00:00–24:00`).
+- 05.12 · ДМ5: DTO не менялись. В `openapi.yaml` сняты последние `x-planned` (`GET /availability`, `GET /reports/{restaurants,problem-devices,backend}`) и описана семантика: окна по умолчанию (24 ч / 7 сут, ≤ 366 сут), выбор корзины и `bucket:too_fine|unsupported`, `null` у пустой корзины, p95 по гистограмме для корзин ≥ 1 ч, топ-20 «проблемных», формат CSV (BOM, `;`, десятичная запятая, CRLF, `'` перед формулой, ISO 8601 в зоне ресторана, `Content-Disposition`) · реш. 657 · B (ДМ8 «Доступность», ДМ9 «Отчёты»).
+
+## ДМ5. TimescaleDB, доступность, отчёты
+
+Коммит: `<ДМ5>`.
+
+| Что | Где |
+|---|---|
+| V9: гипертаблицы `telemetry`, `probe_results`, `events` (ключ `(id, ts)`), `probe_agg_1m`; суточные чанки, `migrate_data`, хранение 30 сут | `V9__timescale.sql` |
+| V10 (вне транзакции, `.sql.conf`): `probe_1h` (ресторан × цель × час, гистограмма `le_100…le_5000`), `telemetry_1h` (устройство × час); реальное время, обновление 30 мин / 7 сут, хранение 1 год | `V10__timescale_caggs.sql` |
+| Доступность: окно и выбор корзины (5 мин сырые / 1 ч / 1 сут из `probe_1h`), p95 точный или по гистограмме, пустая корзина — `null`, инциденты цели в окне, область наблюдателя | `availability/` (`BucketPlanner`, `LatencyHistogram`, `GetAvailability`), `ExposedAvailabilityRepository` |
+| Отчёты: доступность ресторанов (online по сессиям + `api`), проблемные устройства (топ-20), бэкенд (`api`, p95, инциденты по видам); CSV — `CsvWriter`, `ReportTables` | `report/`, `ExposedReportRepository` |
+| API: `GET /availability`, `GET /reports/{restaurants,problem-devices,backend}?format=json\|csv` (вложение), права `availability.read` / `report.read`, строки матрицы доступа; `x-planned` в спецификации не осталось | `ReportRoutes`, `EndpointAccessMatrixTest`, `OpenApiSpecTest` |
+| Стенд: шаг 8c `test-backend.sh` — гипертаблицы/агрегаты 4/2, время `GET /availability` за 30 сут, CSV с BOM и вложением (`bash -n`; прогон — ДМ17) | `deploy/test-backend.sh` |
+
+**Тесты:** `BucketPlannerTest` (13 строк выбора корзины и источника, выравнивание, окно), `LatencyHistogramTest` (6 строк p95), `GetAvailabilityTest` (5 мин и час на синтетике, `null` пустых корзин, инциденты, область, ошибки), `CsvWriterTest` (22 ячейки: кавычки, формулы, доли, зоны; документ с BOM и CRLF), `ReportTablesTest`, `ReportsTest` (доли online с устройством, созданным в окне, и выведенным; ранжирование и топ-20; бэкенд с инцидентами по видам; область и окно), `ReportRoutesTest`; Testcontainers: `TimescaleOnPostgresTest` (гипертаблицы, чанки, политики, агрегаты в `timescaledb_information.*`, гистограмма `probe_1h`, `telemetry_1h`, перенос данных П миграцией V9 в отдельной БД), `AvailabilityOnPostgresTest` (известные up/down → доли и p95 сырых, часовых и суточных корзин; итоги окна; `GetAvailability` целиком; время online и тревоги окна). Весь набор `server:data` проходит на гипертаблицах.
+
+**Метрики:** гейт rc=0 с первого прогона; 2 476 тестов, 0 упавших; покрытие проекта 96,54 %, `server:domain` 98,30 % (`availability`, `report` — 100 %).
+
+**Отклонения:** миграции V9/V10 вместо V8/V9 плана (V8 занята ДМ4, реш. 656); `upRatio` — доля успешных проб, сутки — по UTC, p95 за ≥ 1 ч — ± корзина (реш. 657); фоновые задания Timescale в тестах выключены; производительность `GET /availability` (≤ 1 с, 40 ресторанов × 30 сут, 5 000 устройств) не измерена — шаг 8c на стенде в ДМ17 (реш. 646).
 
 ## ДМ4. Рестораны, профили, правила, R-10…R-12
 

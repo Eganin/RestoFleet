@@ -79,6 +79,8 @@ class World {
     val fleet = FakeFleetQueries(db)
     val incidents = FakeIncidentRepository(db)
     val history = FakeProbeHistory(db)
+    val availability = FakeAvailabilityRepository(db)
+    val reports = FakeReportRepository(db)
     val lock = FakeJobLock()
     var incidentSettings = IncidentSettings()
 

@@ -176,6 +176,7 @@ class FakeIncidentRepository(private val db: InMemoryDb) : IncidentRepository {
     override suspend fun list(filter: IncidentFilter, page: PageRequest): List<Incident> = db.read { s ->
         s.incidents.values
             .filter { filter.open == null || it.isOpen == filter.open }
+            .filter { filter.target == null || it.target == filter.target }
             .filter { filter.range.to == null || it.startedAt < filter.range.to!! }
             .filter { filter.range.from == null || (it.resolvedAt ?: Long.MAX_VALUE) >= filter.range.from!! }
             .sortedWith(compareByDescending<Incident> { it.startedAt }.thenByDescending { it.id })

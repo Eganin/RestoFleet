@@ -1,5 +1,6 @@
 package ru.restofleet.server.app.di
 
+import ru.restofleet.server.api.ReportUseCases
 import ru.restofleet.server.api.RuleUseCases
 import ru.restofleet.server.domain.alert.usecase.MatureConditions
 import ru.restofleet.server.domain.alert.usecase.EvaluateServerRules
@@ -114,6 +115,7 @@ fun apiUseCases(koin: Koin): ApiUseCases = with(koin) {
         audit = AuditUseCases(get()),
         profiles = ProfileUseCases(get(), get(), get(), get(), get()),
         rules = RuleUseCases(get(), get(), get()),
+        reports = ReportUseCases(get(), get(), get(), get()),
         auth = AuthUseCases(get(), get(), get()),
         restaurants = RestaurantUseCases(get(), get(), get(), get(), get()),
         devices = DeviceUseCases(get(), get(), get(), get(), get(), get()),

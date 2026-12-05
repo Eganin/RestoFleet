@@ -6,8 +6,8 @@ info:
     REST API бэкенда RestoFleet (этапы «курсовая», «практика» и «диплом», ТЗ 8.2). Рукописная спецификация (реш. 212): тест
     `OpenApiSpecTest` сверяет, что каждый маршрут Ktor описан здесь, а `docs/openapi.yaml` — копия этого файла.
     Контракт консоли зафиксирован в ПМ1 практики (реш. 408): DTO — `shared:protocol`, пакет `rest.console`,
-    `ConsoleContractTest` сверяет схемы с ними. Операции с `x-planned: true` ещё не реализованы — пометку снимает
-    задача, которая добавляет маршрут. Контракт диплома — ДМ1 (реш. 611): роли и права (`GET /me`), аудит,
+    `ConsoleContractTest` сверяет схемы с ними. Пометка `x-planned: true` означала ещё не реализованную операцию; с ДМ5
+    диплома пометок нет — все операции реализованы. Контракт диплома — ДМ1 (реш. 611): роли и права (`GET /me`), аудит,
     подтверждение опасных команд (`428` + `X-RF-Confirm`), групповые команды, профили параметров, правила,
     доступность и отчёты, сертификаты устройств для mTLS.
 
@@ -704,7 +704,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
 
   # ---------------------------------------------------------------------------------------------------------------
-  # Этап Д (ДМ1, реш. 611): контракт; `x-planned: true` снимает веха, которая добавляет маршрут (ДМ2–ДМ5).
+  # Этап Д (ДМ1, реш. 611): контракт; пометки `x-planned: true` сняты вехами ДМ2–ДМ5 (с ДМ5 их нет).
   # Общие коды Д: 401 — нет токена; 403 — роли не хватает права; 404 — нет объекта или он в чужом ресторане
   # наблюдателя (реш. 612, существование не раскрывается); 409 — конфликт версии или уникальности; 412/428 —
   # подтверждение опасной команды (реш. 613); 422 — документ профиля или параметры правила не прошли проверку.
@@ -972,7 +972,13 @@ paths:
     get:
       tags: [reports]
       summary: Доступность ресторанов по цели проверки, корзины времени и инциденты (FR-BE-38, CN-11)
-      x-planned: true
+      description: |
+        Окно по умолчанию — последние 24 ч, не длиннее 366 сут (`from:range_too_long`), `from < to`
+        (`to:before_from`). Корзины выровнены по UTC: 5 мин — сырые пробы и точный p95 (окно ≤ 24 ч в пределах
+        хранения сырых 30 сут), 1 ч — `probe_1h` (≤ 30 сут), 1 сут — суммы `probe_1h`; p95 агрегатов — по гистограмме
+        (точность ± корзина, реш. 621, 657). `upRatio` — доля успешных проб; пустая корзина — `null`, а не 0.
+        `bucket` может быть только крупнее выбранного (`bucket:too_fine`, `bucket:unsupported`). Наблюдатель видит
+        свои рестораны; чужой или неизвестный `restaurant` — 404.
       parameters:
         - { name: target, in: query, required: true, schema: { type: string, example: api } }
         - $ref: "#/components/parameters/From"
@@ -995,7 +1001,11 @@ paths:
     get:
       tags: [reports]
       summary: Отчёт «Доступность ресторанов» (FR-BE-55)
-      x-planned: true
+      description: |
+        Доля времени online активных устройств (по `device_sessions`) и доля успешных проб `api` (`probe_1h`).
+        Окно по умолчанию — последние 7 сут (≤ 366 сут). CSV (`format=csv`): `text/csv; charset=UTF-8`, BOM,
+        разделитель `;`, десятичная запятая, CRLF, защита от формул (`'` перед `= + - @ \t \r`), время — ISO 8601 в зоне
+        ресторана, `Content-Disposition: attachment; filename="<отчёт>-<from>-<to>.csv"` (UTC, `yyyyMMdd'T'HHmm'Z'`).
       parameters:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
@@ -1016,7 +1026,12 @@ paths:
     get:
       tags: [reports]
       summary: Отчёт «Проблемные устройства» (FR-BE-55)
-      x-planned: true
+      description: |
+        Топ-20 активных устройств по числу тревог, открытых в окне, затем по минутам offline; без тревог
+        и offline — не входят.
+        Окно по умолчанию — последние 7 сут (≤ 366 сут). CSV (`format=csv`): `text/csv; charset=UTF-8`, BOM,
+        разделитель `;`, десятичная запятая, CRLF, защита от формул (`'` перед `= + - @ \t \r`), время — ISO 8601 в зоне
+        ресторана, `Content-Disposition: attachment; filename="<отчёт>-<from>-<to>.csv"` (UTC, `yyyyMMdd'T'HHmm'Z'`).
       parameters:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
@@ -1037,7 +1052,12 @@ paths:
     get:
       tags: [reports]
       summary: Отчёт «Бэкенд» по ресторанам (FR-BE-55)
-      x-planned: true
+      description: |
+        Доля успешных проб `api`, p95 по гистограмме `probe_1h` и число инцидентов любых целей, пересекающих
+        окно, по видам.
+        Окно по умолчанию — последние 7 сут (≤ 366 сут). CSV (`format=csv`): `text/csv; charset=UTF-8`, BOM,
+        разделитель `;`, десятичная запятая, CRLF, защита от формул (`'` перед `= + - @ \t \r`), время — ISO 8601 в зоне
+        ресторана, `Content-Disposition: attachment; filename="<отчёт>-<from>-<to>.csv"` (UTC, `yyyyMMdd'T'HHmm'Z'`).
       parameters:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"

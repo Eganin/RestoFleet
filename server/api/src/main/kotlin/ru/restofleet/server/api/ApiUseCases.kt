@@ -1,5 +1,9 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.domain.availability.usecase.GetAvailability
+import ru.restofleet.server.domain.report.usecase.BuildRestaurantsReport
+import ru.restofleet.server.domain.report.usecase.BuildProblemDevicesReport
+import ru.restofleet.server.domain.report.usecase.BuildBackendReport
 import ru.restofleet.server.domain.rule.usecase.ListAlertRules
 import ru.restofleet.server.domain.rule.usecase.SaveAlertRule
 import ru.restofleet.server.domain.rule.usecase.DeleteAlertRule
@@ -74,6 +78,15 @@ class ApiUseCases(
     val audit: AuditUseCases,
     val profiles: ProfileUseCases,
     val rules: RuleUseCases,
+    val reports: ReportUseCases,
+)
+
+/** Доступность и отчёты (ДМ5, реш. 657). */
+class ReportUseCases(
+    val availability: GetAvailability,
+    val restaurants: BuildRestaurantsReport,
+    val problemDevices: BuildProblemDevicesReport,
+    val backend: BuildBackendReport,
 )
 
 /** Переопределения правил (реш. 619). */

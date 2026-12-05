@@ -88,8 +88,11 @@ data class IncidentView(
     val suppressedAlerts: Int,
 )
 
-/** Фильтр `GET /incidents`: [open] — открытые/закрытые; интервал инцидента пересекается с [range] (реш. 441). */
-data class IncidentFilter(val open: Boolean? = null, val range: TimeRange = TimeRange())
+/**
+ * Фильтр `GET /incidents`: [open] — открытые/закрытые; интервал инцидента пересекается с [range] (реш. 441);
+ * [target] — цель (доступность, ДМ5).
+ */
+data class IncidentFilter(val open: Boolean? = null, val range: TimeRange = TimeRange(), val target: String? = null)
 
 /** Порт инцидентов. Только в транзакции. */
 interface IncidentRepository {

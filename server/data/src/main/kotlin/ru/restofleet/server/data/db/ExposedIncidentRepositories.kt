@@ -80,6 +80,7 @@ internal class ExposedIncidentRepository : IncidentRepository {
     override suspend fun list(filter: IncidentFilter, page: PageRequest): List<Incident> {
         val conditions = listOfNotNull(
             filter.open?.let { if (it) IncidentsTable.resolvedAt.isNull() else IncidentsTable.resolvedAt.isNotNull() },
+            filter.target?.let { IncidentsTable.target eq it },
             filter.range.to?.let { IncidentsTable.startedAt less it.toTimestamp() },
             filter.range.from?.let { from ->
                 IncidentsTable.resolvedAt.isNull() or (IncidentsTable.resolvedAt greaterEq from.toTimestamp())
