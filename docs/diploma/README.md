@@ -1,6 +1,6 @@
 # Пояснительная записка ВКР — исходники
 
-Структура — по образцу кафедры информационных технологий НТИ (филиал) УрФУ и ГОСТ 7.32-2017 (реш. 730–734 в `docs/reports/3-diploma/decisions.md`). Тема — `docs/stages/3-diploma.md`. Разметка — как у курсовой (`docs/coursework/README.md`, «Соглашения») и практики (`docs/practice/README.md`): заголовки `#`/`##`/`###` с номерами, подпись «Таблица N.M — …» над таблицей, рисунок `[[FIG: id | Подпись | описание]]`, ссылки на источники `[n]`, заглушки `[[ДАННЫЕ ПРЕДПРИЯТИЯ: …]]`, `[[TODO …]]`, `[[TODO ДМ19: …]]`.
+Структура — по образцу кафедры информационных технологий НТИ (филиал) УрФУ и ГОСТ 7.32-2017 (реш. 730–734 в `docs/reports/3-diploma/decisions.md`). Тема — `docs/stages/3-diploma.md`. Разметка — как у курсовой (`docs/coursework/README.md`, «Соглашения») и практики (`docs/practice/README.md`): заголовки `#`/`##`/`###` с номерами, подпись «Таблица N.M — …» над таблицей, рисунок `[[FIG: id | Подпись | описание]]`, ссылки на источники `[n]`, заглушки `[[ДАННЫЕ ПРЕДПРИЯТИЯ: …]]` и `[[TODO …]]` (метки этапа `[[TODO ДМ19: …]]` закрыты в ДМ19b).
 
 ## Файлы (порядок в документе)
 
@@ -25,7 +25,22 @@
 
 ## Рисунки
 
-Свои схемы — `tools/diploma/figures.py` → `img/<id>.png`. Общие с курсовой и практикой (`it-landscape`, `bpmn-as-is`, `topic-tree`, `incident-pipeline` и др.) берутся из `docs/coursework/img`, `docs/practice/img` без копий. Снимки Desktop-консоли — из валидации ДМ17 (`--snapshot-tour`) в `img/`.
+Свои схемы — `tools/diploma/figures.py` → `img/<id>.png`. Общие с курсовой и практикой (`it-landscape`, `bpmn-as-is`, `topic-tree`, `incident-pipeline` и др.) берутся из `docs/coursework/img`, `docs/practice/img` без копий. Снимки экранов — копии PNG валидации ДМ17 (`docs/reports/3-diploma/img/`, уменьшены до 1440 px) под id рамок (реш. 746):
+
+| Рисунок | id | Снимок ДМ17 |
+|---|---|---|
+| 3.3 | `desktop-observer` | `d-observer-04-restaurants-card` |
+| 3.4 | `desktop-restaurant-edit` | склейка (PIL): правая панель `d-rest-04-edit-hours` (x 661–1440) + список `d-rest-06-audit` (x 96–660) |
+| Г.1 | `guide-login` | `c-01-login` (общий экран входа консоли, пароль скрыт) |
+| Г.2 | `guide-overview` | `d-support-01-overview` |
+| Г.3 | `guide-incident` | `d-support-02-incidents-card` |
+| Г.4 | `guide-availability` | `d-admin-03-availability` |
+| Г.5 | `guide-restaurant` | `d-rest-04-edit-hours` |
+| Г.6 | `guide-device` | `d-admin-05-devices-card` |
+| Г.7 | `guide-provisioning` | `d-prov-01-form` (до выпуска кода) |
+| Г.8 | `guide-profiles` | `d-admin-07-profiles-card` |
+| Г.9 | `guide-agent-status` | `a-do-01-status` |
+
 
 ## Как собрать
 
