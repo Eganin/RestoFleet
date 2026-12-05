@@ -188,8 +188,8 @@ def access_model():
 
 def profile_layers():
     c = Canvas(7.6)
-    layers = [("Глобальный", "умолчания для всех"), ("Ресторан", "рабочие часы, пояс"),
-              ("Роль", "кухня, зал, сборка"), ("Устройство", "индивидуальный diff")]
+    layers = [("Глобальный", "умолчания для всех"), ("Роль", "кухня, зал, сборка"),
+              ("Ресторан", "уточнения ресторана"), ("Устройство", "индивидуальный diff")]
     x, w, h = 0.1, 3.6, 1.2
     boxes = []
     for k, (t, s) in enumerate(layers):
@@ -198,9 +198,10 @@ def profile_layers():
     for a, b in zip(boxes, boxes[1:]):
         c.text(b.cx + 0.2, (a.y + b.top) / 2, "⊕", size=10, weight="bold")
     rd = c.box(5.0, 3.2, 4.4, 2.6, "", fill=NOTE)
-    c.text(rd.cx, rd.top - 0.3, "ResolveDesired", size=7.6, weight="bold")
+    c.text(rd.cx, rd.top - 0.3, "DesiredResolver", size=7.6, weight="bold")
     lines(c, rd.x + 0.2, rd.top - 0.65, ["объекты сливаются рекурсивно;", "скаляры и списки заменяются",
-                                         "целиком; явный null удаляет", "ключ; серверные ключи", "не публикуются"],
+                                         "целиком; явный null удаляет", "ключ; + часы и пояс ресторана;",
+                                         "серверные ключи не публикуются"],
           size=6.2, step=0.36)
     for b in boxes:
         c.arrow([b.r(), (4.7, b.cy)], head="-", lw=0.7)
@@ -219,7 +220,7 @@ def profile_layers():
     c.arrow([(ag.cx, ag.y), (rp.cx, rp.top)], hs=6, color=OUT_L)
     c.arrow([rp.l(), dl.r()], hs=6)
     xy = c.box(9.4, 0.2, 6.5, 1.5, "Отчёт «применено X из Y»",
-               sub="X — устройства с appliedVersion = version\nи пустой delta; R-12 — delta не пуста > 10 мин",
+               sub="X — устройства с appliedVersion = version\nи пустой delta; R-12 — не применено > 10 мин",
                fill=F2, weight="bold", size=7.3, sub_size=6.3, sub_color=INK)
     c.arrow([(dl.cx, dl.y), (dl.cx, xy.top)], hs=6)
     return c.save("profile-layers")
@@ -314,7 +315,7 @@ def er_model_d():
     dev = table(col[1], 13.4, W, "devices", [("id, restaurant_id", False), ("role, name, status", False),
                                              ("mode: normal | DO", False), ("agent_version", False)])
     shad = table(col[1], 10.85, W, "shadows", [("desired, reported", False), ("desired_version", False),
-                                               ("delta_since (R-12)", True)])
+                                               ("delta_since", True)])
     apps = table(col[1], 8.55, W, "device_apps", [("device_id, pkg", False), ("version_code (R-11)", False)],
                  new=True)
     cert = table(col[1], 6.85, W, "device_certificates", [("serial, device_id", False),
@@ -424,17 +425,18 @@ def desktop_layout():
 def mtls_trust():
     c = Canvas(8.2)
     c.frame(0.1, 0.2, 5.4, 7.8, "Цепочка доверия", size=7.6)
-    root = c.box(0.45, 5.6, 4.7, 1.35, "Корневой УЦ системы", sub="собственный, выпускается\nскриптом make-ca.sh",
+    root = c.box(0.45, 5.6, 2.2, 1.35, "Корневой УЦ", sub="серверов;\nmake-ca.sh",
                  fill=NOTE, weight="bold", size=7.2, sub_size=6.3, sub_color=INK)
     srv = c.box(0.45, 3.1, 2.2, 1.7, "Серверные", sub="nginx, брокер;\nимя домена\nв SAN", fill=F1,
                 weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
-    dca = c.box(2.95, 3.1, 2.2, 1.7, "device-ca", sub="промежуточный;\nключ — только\nу backend", fill=F1,
-                weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
-    dev = c.box(2.95, 0.55, 2.2, 1.85, "Устройство", sub="CN = deviceId,\nclientAuth,\n90 сут", fill=OUT_F,
+    dca = c.box(2.95, 5.6, 2.2, 1.35, "device-ca", sub="свой корень;\nключ у backend", fill=NOTE,
+                weight="bold", size=7.2, sub_size=6.3, sub_color=INK)
+    dev = c.box(2.95, 3.1, 2.2, 1.7, "Устройство", sub="CN = deviceId,\nclientAuth,\n90 сут", fill=OUT_F,
                 edge=OUT_L, weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
     c.arrow([(srv.cx, root.y), (srv.cx, srv.top)], hs=6)
-    c.arrow([(dca.cx, root.y), (dca.cx, dca.top)], hs=6)
     c.arrow([(dca.cx, dca.y), (dca.cx, dev.top)], hs=6)
+    lines(c, 0.45, 2.3, ["листенер mTLS брокера доверяет", "только device-ca: сертификат", "серверного корня не подходит"],
+          size=6.2, step=0.36)
     c.frame(5.9, 0.2, 10.0, 7.8, "Выпуск, проверка и отзыв сертификата устройства", size=7.6)
     ag = c.box(6.2, 5.3, 2.9, 1.75, "Агент", sub="ключ EC P-256\nв AndroidKeyStore,\nне извлекается", fill=OUT_F,
                edge=OUT_L, weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
@@ -442,7 +444,7 @@ def mtls_trust():
                fill="white", weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
     be = c.box(13.0, 5.3, 2.7, 1.75, "Backend", sub="проверка CSR,\nCN := deviceId,\nучёт серийных №", fill=F1,
                weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
-    br = c.box(6.2, 1.9, 2.9, 1.9, "Брокер :8884", sub="mTLS: цепочка\ndevice-ca, имя\nклиента = CN", fill=F1,
+    br = c.box(6.2, 1.9, 2.9, 1.9, "Брокер :8884", sub="mTLS: device-ca\n+ логин и пароль\nустройства", fill=F1,
                weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
     ds = c.box(9.6, 1.9, 2.9, 1.9, "DynSec", sub="ACL роли device\nи роли ресторана\nrest-<id>", fill=F1,
                weight="bold", size=7.0, sub_size=6.2, sub_color=INK)
@@ -450,9 +452,9 @@ def mtls_trust():
                size=7.0, sub_size=6.2, sub_color=INK)
     c.arrow([ag.r(), pr.l()], head="<|-|>", hs=6)
     c.arrow([pr.r(), be.l()], head="<|-|>", hs=6)
-    c.arrow([(ag.cx, ag.y), (br.cx, br.top)], hs=6, label="TLS с сертификатом", size=6.2, lha="left",
+    c.arrow([(ag.cx, ag.y), (br.cx, br.top)], hs=6, label="сертификат + пароль", size=6.2, lha="left",
             off=(0.1, 0))
-    c.arrow([br.r(), ds.l()], hs=6, label="CN", size=6.2)
+    c.arrow([br.r(), ds.l()], hs=6, label="пароль", size=6.2)
     c.arrow([(be.cx, be.y), (rv.cx, rv.top)], hs=6, label="вывод\nустройства", size=6.2, lha="right", off=(-0.1, 0))
     c.arrow([rv.l(), ds.r()], hs=6)
     c.text(6.2, 0.75, "на VPS листенер с паролем (8883 брокера) — только внутри сети compose", size=6.2,
