@@ -25,5 +25,8 @@ data class ClientKeyRequest(val alias: String, val csrPem: String) {
     override fun toString(): String = "ClientKeyRequest(alias=$alias, csr=<pem>)"
 }
 
+/** Ответ продления (реш. 776): сертификат и адрес mTLS-листенера (`null` — сервер его не сообщил). */
+data class CertificateGrant(val certificate: IssuedCertificate, val mtls: BrokerEndpoint?)
+
 /** Адрес листенера брокера из ответа провижининга. */
 data class BrokerEndpoint(val host: String, val port: Int)

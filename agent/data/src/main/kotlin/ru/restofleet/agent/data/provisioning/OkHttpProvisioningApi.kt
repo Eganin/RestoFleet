@@ -7,6 +7,7 @@ import okhttp3.OkHttpClient
 import ru.restofleet.agent.data.mtls.CertificateChain
 import ru.restofleet.agent.domain.error.ProvisionError
 import ru.restofleet.agent.domain.model.BrokerEndpoint
+import ru.restofleet.agent.domain.model.CertificateGrant
 import ru.restofleet.agent.domain.model.DeviceRole
 import ru.restofleet.agent.domain.model.IssuedCertificate
 import ru.restofleet.agent.domain.model.ProvisionedDevice
@@ -61,14 +62,15 @@ class OkHttpProvisioningApi(
         deviceId: DeviceId,
         password: String,
         csrPem: String,
-    ): Outcome<IssuedCertificate, ProvisionError> {
+    ): Outcome<CertificateGrant, ProvisionError> {
         val body = RfJson.encodeToString(CertificateRenewRequestDto.serializer(), CertificateRenewRequestDto(csrPem))
         val authorization = Credentials.basic(deviceId.value, password, Charsets.UTF_8)
         return http.call(baseUrl, RestPaths.SELF_CERTIFICATE, body, authorization, ::parseCertificate)
     }
 
-    @Suppress("SwallowedException") // битый ответ — `invalid_response`
-    private fun parseCertificate(body: String): Outcome<IssuedCertificate, ProvisionError> {
+    /** Битый ответ — `invalid_response`; неверный адрес листенера отбрасывается (как у провижининга, реш. 776). */
+    @Suppress("SwallowedException")
+    private fun parseCertificate(body: String): Outcome<CertificateGrant, ProvisionError> {
         val dto = try {
             RfJson.decodeFromString(CertificateDto.serializer(), body)
         } catch (e: SerializationException) {
@@ -77,7 +79,7 @@ class OkHttpProvisioningApi(
             null
         }
         val issued = dto?.let { CertificateChain.issued(it.certificate) }
-        return issued?.let { Outcome.Success(it.copy(notAfter = dto.notAfter)) }
+        return issued?.let { Outcome.Success(CertificateGrant(it.copy(notAfter = dto.notAfter), dto.mtls?.endpoint())) }
             ?: Outcome.Failure(ProvisionError.InvalidResponse)
     }
 

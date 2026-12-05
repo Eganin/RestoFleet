@@ -53,10 +53,13 @@ data class CertificateRenewRequestDto(val csr: String) {
     override fun toString(): String = "CertificateRenewRequestDto(csr=$PEM_MARK)"
 }
 
-/** Выпущенный сертификат: [certificate] — PEM-цепочка, [notAfter] — epoch ms. */
+/**
+ * Выпущенный сертификат: [certificate] — PEM-цепочка, [notAfter] — epoch ms; [mtls] — адрес mTLS-листенера (RV-9,
+ * реш. 776): по нему агент, зарегистрированный без сертификата, дозаписывается на mTLS. Нет поля — сервер старше.
+ */
 @Serializable
-data class CertificateDto(val certificate: String, val notAfter: Long) {
-    override fun toString(): String = "CertificateDto(certificate=$PEM_MARK, notAfter=$notAfter)"
+data class CertificateDto(val certificate: String, val notAfter: Long, val mtls: MqttEndpointDto? = null) {
+    override fun toString(): String = "CertificateDto(certificate=$PEM_MARK, notAfter=$notAfter, mtls=$mtls)"
 }
 
 private const val PEM_MARK = "<pem>"

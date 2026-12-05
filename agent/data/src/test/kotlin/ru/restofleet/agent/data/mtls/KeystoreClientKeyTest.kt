@@ -100,6 +100,19 @@ class KeystoreClientKeyTest {
     }
 
     @Test
+    fun keyProblemNamesWhatBreaksTheSessionSoTheAgentRenewsAtOnce() = runBlocking {
+        // RV-9 (реш. 776): те же коды, что у keyManagerFactory, — по ним RenewCertificate ремонтирует mTLS
+        val alias = key.newKey("d-1", null).alias
+        val own = issue(entries.pairs.getValue(alias))
+
+        assertThat(key.keyProblem(alias, own)).isNull()
+        assertThat(key.keyProblem(alias, issue(HeldCertificate.Builder().ecdsa256().build().keyPair)))
+            .isEqualTo(KeystoreClientKey.KEY_MISMATCH)
+        assertThat(key.keyProblem(alias, "not a pem")).isEqualTo(KeystoreClientKey.CHAIN_INVALID)
+        assertThat(key.keyProblem(KeystoreClientKey.SLOT_B, own)).isEqualTo(KeystoreClientKey.KEY_MISSING)
+    }
+
+    @Test
     fun chainParsingGivesTheLeafValidity() = runBlocking {
         val alias = key.newKey("d-1", null).alias
         val pem = issue(entries.pairs.getValue(alias))

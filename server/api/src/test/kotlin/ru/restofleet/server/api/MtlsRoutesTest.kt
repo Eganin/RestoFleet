@@ -66,6 +66,8 @@ class MtlsRoutesTest {
         assertThat(renewed.status).isEqualTo(HttpStatusCode.Created)
         assertThat(renewed.json()["certificate"]!!.jsonPrimitive.content).isEqualTo("PEM-CHAIN")
         assertThat(renewed.json()["notAfter"]!!.jsonPrimitive.content).isEqualTo("2")
+        // RV-9 (реш. 776): адрес mTLS-листенера — для дозаписи агента, зарегистрированного без сертификата
+        assertThat(renewed.json()["mtls"]!!.jsonObject["port"]!!.jsonPrimitive.content).isEqualTo("8884")
         assertThat(soon.status).isEqualTo(HttpStatusCode.Conflict)
         assertThat(soon.json()["reason"]!!.jsonPrimitive.content).isEqualTo("renew_too_soon")
     }

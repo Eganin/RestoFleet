@@ -13,6 +13,7 @@ import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.Signature
+import java.security.cert.X509Certificate
 import java.security.spec.ECGenParameterSpec
 import javax.net.ssl.KeyManagerFactory
 
@@ -25,29 +26,32 @@ interface KeyEntries {
 }
 
 /**
- * AndroidKeyStore: EC P-256 только для подписи SHA-256, ключ неэкспортируемый (FR-AG-13). Robolectric хранилище не
- * эмулирует — класс тонкий, проверяется живым путём в ДМ17.
+ * AndroidKeyStore: EC P-256 только для подписи, ключ неэкспортируемый (FR-AG-13). Дайджесты — `NONE` и `SHA-256`
+ * (RV-8, реш. 775): CSR подписывается `SHA256withECDSA`, а TLS-клиент подписывает `CertificateVerify` готовым хэшем
+ * (`NONEwithECDSA`) — без `DIGEST_NONE` хранилище отклонило бы подпись и рукопожатие с mTLS-листенером. Robolectric
+ * хранилище не эмулирует — тестируется [spec], живой путь — в ДМ17.
  */
 class AndroidKeyEntries : KeyEntries {
     private val store: KeyStore get() = KeyStore.getInstance(PROVIDER).apply { load(null) }
 
-    override fun generate(alias: String): PublicKey {
-        val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
-            .setAlgorithmParameterSpec(ECGenParameterSpec(CURVE))
-            .setDigests(KeyProperties.DIGEST_SHA256)
-            .build()
-        return KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, PROVIDER)
-            .apply { initialize(spec) }
+    override fun generate(alias: String): PublicKey =
+        KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, PROVIDER)
+            .apply { initialize(spec(alias)) }
             .generateKeyPair().public
-    }
 
     override fun privateKey(alias: String): PrivateKey? = store.getKey(alias, null) as? PrivateKey
 
     override fun publicKey(alias: String): PublicKey? = store.getCertificate(alias)?.publicKey
 
-    private companion object {
-        const val PROVIDER = "AndroidKeyStore"
-        const val CURVE = "secp256r1"
+    companion object {
+        private const val PROVIDER = "AndroidKeyStore"
+        private const val CURVE = "secp256r1"
+
+        /** Спецификация ключа слота mTLS. */
+        fun spec(alias: String): KeyGenParameterSpec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+            .setAlgorithmParameterSpec(ECGenParameterSpec(CURVE))
+            .setDigests(KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA256)
+            .build()
     }
 }
 
@@ -78,12 +82,26 @@ class KeystoreClientKey(
     fun keyManagerFactory(alias: String, chainPem: String): Outcome<KeyManagerFactory, MqttError> {
         val key = entries.privateKey(alias)
         val chain = key?.let { CertificateChain.parse(chainPem) }
-        return when {
-            key == null -> Outcome.Failure(MqttError.Failed(KEY_MISSING))
-            chain == null -> Outcome.Failure(MqttError.Failed(CHAIN_INVALID))
-            chain.first().publicKey != entries.publicKey(alias) -> Outcome.Failure(MqttError.Failed(KEY_MISMATCH))
-            else -> Outcome.Success(ClientKeyManagers.factory(alias, key, chain))
+        val problem = problemOf(alias, key, chain)
+        return if (key == null || chain == null || problem != null) {
+            Outcome.Failure(MqttError.Failed(problem ?: KEY_MISSING))
+        } else {
+            Outcome.Success(ClientKeyManagers.factory(alias, key, chain))
         }
+    }
+
+    /** RV-9 (реш. 776): та же проверка, что у [keyManagerFactory], — по коду агент сразу запрашивает сертификат. */
+    override fun keyProblem(alias: String, chainPem: String): String? {
+        val key = entries.privateKey(alias)
+        return problemOf(alias, key, key?.let { CertificateChain.parse(chainPem) })
+    }
+
+    private fun problemOf(alias: String, key: PrivateKey?, chain: List<X509Certificate>?): String? = when {
+        key == null -> KEY_MISSING
+        chain == null -> CHAIN_INVALID
+        // Сравнение по кодировке: ключ хранилища и ключ сертификата — разные реализации (RV-8)
+        !chain.first().publicKey.encoded.contentEquals(entries.publicKey(alias)?.encoded) -> KEY_MISMATCH
+        else -> null
     }
 
     companion object {

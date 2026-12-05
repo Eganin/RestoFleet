@@ -1967,6 +1967,15 @@ components:
       properties:
         certificate: { type: string, description: "PEM-цепочка: сертификат устройства + device-ca" }
         notAfter: { type: integer, format: int64 }
+        mtls:
+          description: >-
+            Адрес mTLS-листенера (реш. 776): агент, зарегистрированный без сертификата (сбой ключа), дозаписывается на
+            mTLS по CSR этим же запросом. Нет поля — mTLS выключен
+          type: object
+          required: [host, port]
+          properties:
+            host: { type: string, example: fleet.example.org }
+            port: { type: integer, example: 8883 }
     WsShadowChanged:
       type: object
       required: [deviceId, restaurantId, version]
