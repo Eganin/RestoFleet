@@ -47,6 +47,13 @@ object HeatmapGeometry {
     /** Какие подписи колонок показывать, чтобы они не слипались: каждая `step`-я, начиная с первой. */
     fun labelStep(columns: Int, maxLabels: Int): Int =
         if (columns <= maxLabels || maxLabels <= 0) 1 else (columns + maxLabels - 1) / maxLabels
+
+    /**
+     * Показываемые подписи и их ширина в колонках: `(индекс подписи, сколько колонок она занимает)`. Подпись занимает
+     * весь свой шаг, а не одну ячейку — иначе на 24 колонках «06» обрезалось до «0» (V-5 ДМ17).
+     */
+    fun labelSpans(columns: Int, step: Int): List<Pair<Int, Int>> =
+        (0 until columns step step.coerceAtLeast(1)).map { it to minOf(step.coerceAtLeast(1), columns - it) }
 }
 
 private val ROW_HEIGHT = 28.dp
@@ -74,9 +81,12 @@ fun Heatmap(
         Row(Modifier.fillMaxWidth()) {
             Box(Modifier.width(LABEL_WIDTH))
             Row(Modifier.weight(1f)) {
-                columnLabels.forEachIndexed { i, label ->
-                    Box(Modifier.weight(1f)) {
-                        if (i % step == 0) Text(label, color = colors.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Clip)
+                HeatmapGeometry.labelSpans(columnLabels.size, step).forEach { (i, span) ->
+                    Box(Modifier.weight(span.toFloat())) {
+                        Text(
+                            columnLabels[i], color = colors.muted, fontSize = 11.sp, maxLines = 1,
+                            overflow = TextOverflow.Clip,
+                        )
                     }
                 }
             }

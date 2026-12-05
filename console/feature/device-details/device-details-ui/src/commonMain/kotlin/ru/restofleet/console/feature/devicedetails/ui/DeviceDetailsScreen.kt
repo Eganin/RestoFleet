@@ -1,5 +1,7 @@
 package ru.restofleet.console.feature.devicedetails.ui
 
+import ru.restofleet.console.core.ui.can
+import ru.restofleet.console.core.common.Rights
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,6 +89,7 @@ fun DeviceDetailsScreen(
 @Composable
 private fun StateTab(state: DetailsUiState, onIntent: (DetailsIntent) -> Unit) {
     val colors = RfTheme.colors
+    val canSendCommands = can(Rights.COMMAND_SEND)
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = RfSpacing.L),
         verticalArrangement = Arrangement.spacedBy(RfSpacing.S),
@@ -103,12 +106,15 @@ private fun StateTab(state: DetailsUiState, onIntent: (DetailsIntent) -> Unit) {
             }
         }
         item { Text(state.footer, color = colors.muted, fontSize = 12.sp) }
-        item {
-            Button(
-                onClick = { onIntent(DetailsIntent.User.OpenCommands) },
-                enabled = state.commandsEnabled,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Команда") }
+        // V-4 ДМ17: без права отправки команд (наблюдатель) кнопки нет — сервер ответил бы 403 (реш. 671)
+        if (canSendCommands) {
+            item {
+                Button(
+                    onClick = { onIntent(DetailsIntent.User.OpenCommands) },
+                    enabled = state.commandsEnabled,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Команда") }
+            }
         }
     }
 }

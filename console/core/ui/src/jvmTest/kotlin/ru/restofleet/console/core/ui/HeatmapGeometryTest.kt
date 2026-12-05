@@ -20,6 +20,15 @@ class HeatmapGeometryTest {
     }
 
     @Test
+    fun `a shown column label spans its whole step so it is not clipped to one narrow cell`() {
+        // V-5 ДМ17 (реш. 800): 24 часа, каждая 3-я подпись — в ячейке шириной 1/24 «06» обрезалось до «0»
+        assertThat(HeatmapGeometry.labelSpans(24, 3)).isEqualTo(List(8) { (it * 3) to 3 })
+        assertThat(HeatmapGeometry.labelSpans(25, 4).last()).isEqualTo(24 to 1)
+        assertThat(HeatmapGeometry.labelSpans(5, 1)).isEqualTo(List(5) { it to 1 })
+        assertThat(HeatmapGeometry.labelSpans(0, 1)).isEmpty()
+    }
+
+    @Test
     fun `an empty or degenerate grid has no cells`() {
         assertThat(HeatmapGeometry.cellAt(1f, 1f, 100f, 20f, 0, 5)).isNull()
         assertThat(HeatmapGeometry.cellAt(1f, 1f, 100f, 20f, 3, 0)).isNull()
