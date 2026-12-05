@@ -14,4 +14,6 @@ class PlatformDependencies(
     val tokenStore: TokenStore,
     val dispatchers: AppDispatchers,
     val debugLogger: Logger? = null,
+    /** Адрес сервера, подставляемый на экране входа (Desktop: `-Drf.server`). */
+    val defaultServer: String = "",
 )

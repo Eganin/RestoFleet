@@ -10,6 +10,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +20,7 @@ import com.arkivanov.decompose.extensions.compose.stack.animation.fade
 import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import ru.restofleet.console.core.designsystem.RfTheme
+import ru.restofleet.console.core.ui.LocalPermissions
 
 /** Общий корень интерфейса для Android и Desktop. */
 @Composable
@@ -30,7 +33,15 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier, dark: B
                         CircularProgressIndicator()
                     }
                     is RootComponent.Child.Login -> child.component.Content()
-                    is RootComponent.Child.Main -> MainContent(child.component)
+                    is RootComponent.Child.Main -> {
+                        val gate by child.component.permissions.collectAsState()
+                        CompositionLocalProvider(LocalPermissions provides gate) {
+                            when (val host = child.component) {
+                                is MainComponent -> MainContent(host)
+                                is DesktopMainComponent -> DesktopMainContent(host)
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -15,47 +15,71 @@ import kotlinx.coroutines.Dispatchers
 import org.koin.dsl.koinApplication
 import ru.restofleet.console.core.common.AppDispatchers
 import ru.restofleet.console.core.storage.InMemoryTokenStore
-
 import ru.restofleet.console.root.RootContent
 import ru.restofleet.console.root.di.PlatformDependencies
 import ru.restofleet.console.root.di.consoleModules
 import ru.restofleet.console.root.di.createRootComponent
+import java.awt.Dimension
 import java.io.File
 import javax.swing.SwingUtilities
+import kotlin.system.exitProcess
 
-
-private const val WINDOW_WIDTH = 420
-private const val WINDOW_HEIGHT = 860
+private const val WINDOW_WIDTH = 1440
+private const val WINDOW_HEIGHT = 900
+private const val MIN_WIDTH = 1100
+private const val MIN_HEIGHT = 700
+private const val SHOT_WIDTH = 420
+private const val SHOT_HEIGHT = 860
 private const val STAND_CA_PROPERTY = "rf.standCa"
+private const val SERVER_PROPERTY = "rf.server"
+private const val DEV_TOOLS_PROPERTY = "rf.devTools"
 private const val SCREENSHOT_FLAG = "--screenshot"
 
 /**
- * Заглушка Desktop (реш. 422): то же дерево, что на Android, в окне 420×860. Токены только в памяти.
- * CA стенда — `-Drf.standCa=<pem>`. `--screenshot <png>` рисует корень вне экрана и завершается.
+ * Desktop-консоль (реш. 623): окно 1440×900 (не меньше 1100×700), боковая навигация и «список + карточка».
+ * Токены только в памяти. `-Drf.standCa=<pem>` — CA стенда, `-Drf.server=<https://…>` — адрес на экране входа.
+ * Режимы без окна: `--screenshot <png>` (экран входа 420×860) и `--snapshot-tour <dir>` (обход секций, только при
+ * `-Drf.devTools=true`; логин — `RF_CONSOLE_LOGIN`, пароль — из файла `RF_CONSOLE_PASSWORD_FILE`).
  */
 fun main(args: Array<String>) {
     val screenshot = args.indexOf(SCREENSHOT_FLAG).takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
-    val platform = desktopPlatform(System.getProperty(STAND_CA_PROPERTY)?.let(::File))
+    val server = System.getProperty(SERVER_PROPERTY).orEmpty()
+    val tour = TourArgs.parse(args, System.getProperty(DEV_TOOLS_PROPERTY) == "true", System.getenv())
+    val platform = desktopPlatform(System.getProperty(STAND_CA_PROPERTY)?.let(::File), server)
     val koin = koinApplication { modules(consoleModules(platform)) }.koin
     val lifecycle = LifecycleRegistry()
-    if (screenshot != null) {
-        DecomposeSettings.update { it.copy(mainThreadCheckEnabled = false) }
-        val root = koin.createRootComponent(DefaultComponentContext(lifecycle), Dispatchers.Unconfined)
-        lifecycle.resume()
-        renderScreenshot(root, File(screenshot), WINDOW_WIDTH, WINDOW_HEIGHT)
-        return
-    }
-    val root = onUiThread { koin.createRootComponent(DefaultComponentContext(lifecycle), Dispatchers.Main) }
-    application {
-        val state = WindowState(size = DpSize(WINDOW_WIDTH.dp, WINDOW_HEIGHT.dp))
-        LifecycleController(lifecycle, state)
-        Window(onCloseRequest = ::exitApplication, state = state, title = "RestoFleet") {
-            RootContent(root)
+    when {
+        tour is TourParse.Rejected -> {
+            System.err.println("snapshot-tour: ${tour.reason}")
+            exitProcess(1)
+        }
+        tour is TourParse.Ready -> {
+            System.setProperty("java.awt.headless", "true")
+            exitProcess(runSnapshotTour(koin, tour.config, server, WINDOW_WIDTH, WINDOW_HEIGHT))
+        }
+        screenshot != null -> {
+            DecomposeSettings.update { it.copy(mainThreadCheckEnabled = false) }
+            val root = koin.createRootComponent(DefaultComponentContext(lifecycle), Dispatchers.Unconfined)
+            lifecycle.resume()
+            renderScreenshot(root, File(screenshot), SHOT_WIDTH, SHOT_HEIGHT)
+        }
+        else -> {
+            val root = onUiThread {
+                koin.createRootComponent(DefaultComponentContext(lifecycle), Dispatchers.Main, desktop = true)
+            }
+            application {
+                val state = WindowState(size = DpSize(WINDOW_WIDTH.dp, WINDOW_HEIGHT.dp))
+                LifecycleController(lifecycle, state)
+                Window(onCloseRequest = ::exitApplication, state = state, title = "RestoFleet — консоль") {
+                    window.minimumSize = Dimension(MIN_WIDTH, MIN_HEIGHT)
+                    RootContent(root)
+                }
+            }
         }
     }
 }
 
-internal fun desktopPlatform(standCa: File?): PlatformDependencies {
+internal fun desktopPlatform(standCa: File?, defaultServer: String = ""): PlatformDependencies {
     val trust = StandTrust.trustManager(standCa)
     return PlatformDependencies(
         engineFactory = {
@@ -65,6 +89,7 @@ internal fun desktopPlatform(standCa: File?): PlatformDependencies {
         },
         tokenStore = InMemoryTokenStore(),
         dispatchers = AppDispatchers(Dispatchers.Main, Dispatchers.IO, Dispatchers.Default),
+        defaultServer = defaultServer,
     )
 }
 
@@ -73,4 +98,3 @@ private fun <T> onUiThread(block: () -> T): T {
     SwingUtilities.invokeAndWait { result = runCatching(block) }
     return checkNotNull(result).getOrThrow()
 }
-

@@ -80,6 +80,22 @@ dependencies {
     kover(projects.console.feature.provisioning.provisioningData)
     kover(projects.console.feature.provisioning.provisioningUi)
     kover(projects.console.feature.provisioning.provisioningComponent)
+    kover(projects.console.feature.reports.reportsDomain)
+    kover(projects.console.feature.reports.reportsData)
+    kover(projects.console.feature.reports.reportsUi)
+    kover(projects.console.feature.reports.reportsComponent)
+    kover(projects.console.feature.rules.rulesDomain)
+    kover(projects.console.feature.rules.rulesData)
+    kover(projects.console.feature.rules.rulesUi)
+    kover(projects.console.feature.rules.rulesComponent)
+    kover(projects.console.feature.profiles.profilesDomain)
+    kover(projects.console.feature.profiles.profilesData)
+    kover(projects.console.feature.profiles.profilesUi)
+    kover(projects.console.feature.profiles.profilesComponent)
+    kover(projects.console.feature.availability.availabilityDomain)
+    kover(projects.console.feature.availability.availabilityData)
+    kover(projects.console.feature.availability.availabilityUi)
+    kover(projects.console.feature.availability.availabilityComponent)
     // end console
 }
 

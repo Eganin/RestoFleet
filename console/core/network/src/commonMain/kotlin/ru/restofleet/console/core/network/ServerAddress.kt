@@ -29,7 +29,7 @@ object ServerAddress {
 }
 
 /** Адрес сервера текущей сессии. Читается на каждый запрос, поэтому смена сервера не требует нового клиента. */
-class ServerEndpoint(initial: String? = null) {
+class ServerEndpoint(initial: String? = null, val suggested: String = "") {
     @Volatile
     var baseUrl: String? = initial
 

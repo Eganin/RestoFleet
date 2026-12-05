@@ -7,12 +7,18 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import ru.restofleet.console.core.common.ConsoleError
+import ru.restofleet.console.core.common.ObservePermissions
+import ru.restofleet.console.core.common.Rights
+import ru.restofleet.console.core.common.UserPermissions
 import ru.restofleet.console.core.designsystem.StatusTone
 import ru.restofleet.console.feature.commands.domain.AvailableCommands
 import ru.restofleet.console.feature.commands.domain.CommandRecord
 import ru.restofleet.console.feature.commands.domain.CommandState
 import ru.restofleet.console.feature.commands.domain.CommandType
 import ru.restofleet.console.feature.commands.domain.CommandsRepository
+import ru.restofleet.console.feature.commands.domain.Confirmation
+import ru.restofleet.console.feature.commands.domain.DeviceInfo
+import ru.restofleet.console.feature.commands.domain.Dispatch
 import ru.restofleet.console.feature.commands.domain.LoadCommandsOverview
 import ru.restofleet.console.feature.commands.domain.RefreshHistory
 import ru.restofleet.console.feature.commands.domain.SendCommand
@@ -28,12 +34,14 @@ class CommandsTest {
     ) = CommandRecord(id, type, state, 1_000L, delivered, finished, reason, emptyMap())
 
     private val specs = AvailableCommands()("normal")
+    private val device = DeviceInfo("normal", "Кухня 3")
+    private val granted = CommandsSession(canSend = true, canSendDangerous = true, loading = false)
     private val reducer = CommandsReducer()
     private val mapper = CommandsUiStateMapper()
 
     @Test
     fun `reducer table`() {
-        val loaded = reducer.reduce(CommandsAction.Loaded(specs, listOf(rec("a"))), CommandsSession())
+        val loaded = reducer.reduce(CommandsAction.Loaded(device, specs, listOf(rec("a"))), CommandsSession())
         assertThat(loaded.loading).isFalse()
         assertThat(reducer.reduce(CommandsAction.LoadStarted, loaded).loading).isFalse()
         assertThat(reducer.reduce(CommandsAction.LoadStarted, CommandsSession()).loading).isTrue()
@@ -79,14 +87,15 @@ class CommandsTest {
 
     @Test
     fun `mapper specs explain disabled commands`() {
-        val ui = mapper.map(CommandsSession(specs = AvailableCommands()("normal"), loading = false))
+        val ui = mapper.map(granted.copy(specs = AvailableCommands()("normal")))
         assertThat(ui.specs.map { it.title }).containsExactly(
-            "Ping", "Показать сообщение", "Собрать диагностику", "Открыть приложение", "Перезагрузить", "Киоск", "Установить обновление",
+            "Ping", "Показать сообщение", "Собрать диагностику", "Открыть приложение", "Перезагрузить", "Киоск", "Выйти из киоска",
+            "Установить обновление",
         ).inOrder()
         assertThat(ui.specs.first { it.type == CommandType.Reboot }.enabled).isFalse()
         assertThat(ui.specs.first { it.type == CommandType.Reboot }.reason).isEqualTo("Нужен режим Device Owner")
         assertThat(ui.specs.first { it.type == CommandType.Ping }.reason).isNull()
-        val owner = mapper.map(CommandsSession(specs = AvailableCommands()("device_owner"), loading = false)).specs
+        val owner = mapper.map(granted.copy(specs = AvailableCommands()("device_owner"))).specs
         assertThat(owner.first { it.type == CommandType.Reboot }.enabled).isTrue()
         assertThat(owner.first { it.type == CommandType.LockTask }.reason).contains("диплом")
         assertThat(ui.specs.all { it.subtitle.isNotBlank() }).isTrue()
@@ -109,6 +118,7 @@ class CommandsTest {
         fun err(e: ConsoleError) = mapper.map(CommandsSession(sendError = e)).sendErrorText
         assertThat(err(ConsoleError.Conflict("device_offline"))).isEqualTo("Устройство не принимает команду: device_offline")
         assertThat(err(ConsoleError.Conflict(null))).contains("конфликт")
+        assertThat(err(ConsoleError.Conflict("confirmation_invalid"))).contains("Подтверждение недействительно")
         assertThat(err(ConsoleError.Validation("p", "bad"))).contains("bad")
         assertThat(err(ConsoleError.Network)).isEqualTo("Нет связи с сервером")
         assertThat(err(ConsoleError.Forbidden)).isEqualTo("Недостаточно прав")
@@ -119,25 +129,37 @@ class CommandsTest {
     }
 
     private class FakeRepo : CommandsRepository {
-        var mode: Outcome<String?, ConsoleError> = Outcome.Success("normal")
-        var sendResult: Outcome<CommandRecord, ConsoleError>? = null
+        var mode: Outcome<DeviceInfo, ConsoleError> = Outcome.Success(DeviceInfo("normal", "Кухня 3"))
+        var sendResult: Outcome<Dispatch<CommandRecord>, ConsoleError>? = null
         val sent = mutableListOf<Pair<CommandType, Map<String, String>>>()
+        val tokens = mutableListOf<String?>()
         val statuses = ArrayDeque<CommandRecord>()
-        override suspend fun mode(deviceId: String) = mode
-        override suspend fun send(deviceId: String, type: CommandType, params: Map<String, String>): Outcome<CommandRecord, ConsoleError> {
+        override suspend fun device(deviceId: String) = mode
+        override suspend fun send(
+            deviceId: String,
+            type: CommandType,
+            params: Map<String, String>,
+            confirmToken: String?,
+        ): Outcome<Dispatch<CommandRecord>, ConsoleError> {
             sent += type to params
-            return sendResult ?: Outcome.Success(CommandRecord("c9", type.wire, CommandState.Queued, 1_000L, null, null, null, emptyMap()))
+            tokens += confirmToken
+            return sendResult ?: Outcome.Success(
+                Dispatch.Accepted(CommandRecord("c9", type.wire, CommandState.Queued, 1_000L, null, null, null, emptyMap())),
+            )
         }
         override suspend fun history(deviceId: String, limit: Int) = Outcome.Success(emptyList<CommandRecord>())
         override suspend fun status(cmdId: String): Outcome<CommandRecord, ConsoleError> =
             statuses.removeFirstOrNull()?.let { Outcome.Success(it) } ?: Outcome.Failure(ConsoleError.Network)
     }
 
-    private fun vm(repo: FakeRepo): CommandsViewModel {
+    private val permissions = UserPermissions()
+
+    private fun vm(repo: FakeRepo, rights: List<String> = listOf(Rights.COMMAND_SEND, Rights.COMMAND_SEND_DANGEROUS)): CommandsViewModel {
+        permissions.set(rights)
         val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher())
         return CommandsViewModel(
             "d1", LoadCommandsOverview(repo, AvailableCommands()), RefreshHistory(repo), SendCommand(repo),
-            TrackCommand(repo, Clock { 0L }), scope,
+            TrackCommand(repo, Clock { 0L }), ObservePermissions(permissions), scope,
         )
     }
 
@@ -201,11 +223,110 @@ class CommandsTest {
         val vm = vm(repo)
         assertThat(vm.uiState.value.errorText).isEqualTo("Нет связи с сервером")
 
-        repo.mode = Outcome.Success("device_owner")
+        repo.mode = Outcome.Success(DeviceInfo("device_owner", "Кухня 3"))
         vm.onIntent(CommandsIntent.User.Refresh)
 
         assertThat(vm.uiState.value.errorText).isNull()
         assertThat(vm.uiState.value.specs.first { it.type == CommandType.Reboot }.enabled).isTrue()
         vm.onDestroy()
+    }
+
+    private val confirmation = Confirmation("tk-9f2", "Перезагрузить устройство Кухня 3", 120_000L)
+
+    private fun ownerRepo() = FakeRepo().apply {
+        mode = Outcome.Success(DeviceInfo("device_owner", "Кухня 3"))
+        sendResult = Outcome.Success(Dispatch.NeedsConfirmation(confirmation))
+    }
+
+    @Test
+    fun `a dangerous command asks for confirmation, the name unlocks the button, the retry carries the token`() = runTest {
+        val repo = ownerRepo()
+        val vm = vm(repo)
+
+        vm.onIntent(CommandsIntent.User.Select(CommandType.Reboot))
+        val dialog = vm.uiState.value.confirm!!
+        assertThat(dialog.title).isEqualTo("Подтвердить: Перезагрузить устройство Кухня 3")
+        assertThat(dialog.expectedName).isEqualTo("Кухня 3")
+        assertThat(dialog.canConfirm).isFalse()
+        assertThat(repo.tokens).containsExactly(null)
+
+        vm.onIntent(CommandsIntent.User.ConfirmSend)
+        assertThat(repo.sent).hasSize(1)
+        vm.onIntent(CommandsIntent.User.ConfirmInputChanged("Кухня"))
+        assertThat(vm.uiState.value.confirm!!.canConfirm).isFalse()
+
+        repo.sendResult = null
+        vm.onIntent(CommandsIntent.User.ConfirmInputChanged("кухня 3"))
+        assertThat(vm.uiState.value.confirm!!.canConfirm).isTrue()
+        vm.onIntent(CommandsIntent.User.ConfirmSend)
+
+        assertThat(repo.tokens).containsExactly(null, "tk-9f2").inOrder()
+        assertThat(vm.uiState.value.confirm).isNull()
+        assertThat(vm.uiState.value.history.single().title).isEqualTo("reboot")
+        assertThat(vm.uiState.value.toString()).doesNotContain("tk-9f2")
+        vm.onDestroy()
+    }
+
+    @Test
+    fun `cancel drops the token, a failed retry closes the dialog with the error`() = runTest {
+        val repo = ownerRepo()
+        val vm = vm(repo)
+
+        vm.onIntent(CommandsIntent.User.Select(CommandType.Reboot))
+        vm.onIntent(CommandsIntent.User.CancelConfirm)
+        assertThat(vm.uiState.value.confirm).isNull()
+        vm.onIntent(CommandsIntent.User.ConfirmSend)
+        assertThat(repo.sent).hasSize(1)
+
+        vm.onIntent(CommandsIntent.User.Select(CommandType.Reboot))
+        vm.onIntent(CommandsIntent.User.ConfirmInputChanged("Кухня 3"))
+        repo.sendResult = Outcome.Failure(ConsoleError.Conflict("confirmation_expired"))
+        vm.onIntent(CommandsIntent.User.ConfirmSend)
+
+        assertThat(vm.uiState.value.confirm).isNull()
+        assertThat(vm.uiState.value.sendErrorText).contains("confirmation_expired")
+        vm.onDestroy()
+    }
+
+    @Test
+    fun `support sees dangerous commands disabled with an explanation and cannot send them`() = runTest {
+        val repo = ownerRepo()
+        val vm = vm(repo, rights = listOf(Rights.COMMAND_SEND))
+
+        val reboot = vm.uiState.value.specs.first { it.type == CommandType.Reboot }
+        assertThat(reboot.enabled).isFalse()
+        assertThat(reboot.reason).isEqualTo("Опасная команда: только администратор")
+        assertThat(vm.uiState.value.specs.first { it.type == CommandType.UnlockTask }.enabled).isFalse()
+        assertThat(vm.uiState.value.specs.first { it.type == CommandType.Ping }.enabled).isTrue()
+
+        vm.onIntent(CommandsIntent.User.Select(CommandType.Reboot))
+
+        assertThat(repo.sent).isEmpty()
+        assertThat(vm.uiState.value.confirm).isNull()
+        vm.onDestroy()
+    }
+
+    @Test
+    fun `observer cannot send anything`() = runTest {
+        val repo = FakeRepo()
+        val vm = vm(repo, rights = emptyList())
+
+        assertThat(vm.uiState.value.specs.none { it.enabled }).isTrue()
+        assertThat(vm.uiState.value.specs.first().reason).isEqualTo("Нет права отправлять команды")
+        vm.onIntent(CommandsIntent.User.Select(CommandType.Ping))
+        assertThat(repo.sent).isEmpty()
+        vm.onDestroy()
+    }
+
+    @Test
+    fun `reducer keeps rights and confirmation apart from the form`() {
+        val pending = PendingConfirm(CommandType.Reboot, emptyMap(), confirmation)
+        val asked = reducer.reduce(CommandsAction.ConfirmRequested(pending), CommandsSession(sending = true))
+        assertThat(asked.confirm).isEqualTo(pending)
+        assertThat(asked.sending).isFalse()
+        assertThat(reducer.reduce(CommandsAction.ConfirmInputChanged("x"), asked).confirmInput).isEqualTo("x")
+        assertThat(reducer.reduce(CommandsAction.ConfirmDismissed, asked.copy(confirmInput = "x")).confirmInput).isEmpty()
+        assertThat(reducer.reduce(CommandsAction.RightsChanged(true, false), asked).canSendDangerous).isFalse()
+        assertThat(reducer.reduce(CommandsAction.SendFailed(ConsoleError.Network), asked).confirm).isNull()
     }
 }

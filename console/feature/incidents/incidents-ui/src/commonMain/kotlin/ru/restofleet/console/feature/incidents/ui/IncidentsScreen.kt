@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +45,12 @@ fun IncidentsScreen(state: IncidentsUiState, onIntent: (IncidentsIntent) -> Unit
             ErrorState(state.errorText, { onIntent(IncidentsIntent.User.Refresh) }, modifier)
         state.emptyText != null -> EmptyState(state.emptyText, modifier)
         else -> LazyColumn(modifier.fillMaxSize()) {
+            item {
+                // Ручное обновление (V-7): на Desktop нет жеста «потянуть»
+                TextButton(onClick = { onIntent(IncidentsIntent.User.Refresh) }, modifier = Modifier.padding(horizontal = RfSpacing.S)) {
+                    Text("Обновить")
+                }
+            }
             item { Header("Открытые · ${state.open.size}") }
             items(state.open, key = { it.id }) { IncidentRow(it, onIntent) }
             item { Header("Закрытые за сутки · ${state.resolved.size}") }

@@ -21,7 +21,7 @@ import ru.restofleet.console.feature.shadow.ui.viewmodel.ShadowViewModel
 
 val shadowModule = module {
     single { ShadowApi(get(named(HttpQualifiers.AUTHORIZED))) }
-    single<ShadowRepository> { ShadowRepositoryImpl(get(), get()) }
+    single<ShadowRepository> { ShadowRepositoryImpl(get(), get(), get()) }
     single<ShadowCodec> { ShadowJsonCodec() }
     factory { ValidateShadowForm() }
     factory { BuildDesiredPatch(get()) }

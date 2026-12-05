@@ -3,6 +3,7 @@ package ru.restofleet.console.feature.provisioning.component.di
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import ru.restofleet.console.core.network.HttpQualifiers
+import ru.restofleet.console.core.network.ServerEndpoint
 import ru.restofleet.console.feature.provisioning.component.ProvisioningComponent
 import ru.restofleet.console.feature.provisioning.component.ProvisioningComponentFactory
 import ru.restofleet.console.feature.provisioning.data.ProvisioningApi
@@ -15,7 +16,7 @@ import ru.restofleet.console.feature.provisioning.ui.viewmodel.ProvisioningViewM
 
 val provisioningModule = module {
     single { ProvisioningApi(get(named(HttpQualifiers.AUTHORIZED))) }
-    single<ProvisioningRepository> { ProvisioningRepositoryImpl(get()) }
+    single<ProvisioningRepository> { ProvisioningRepositoryImpl(get()) { get<ServerEndpoint>().baseUrl } }
     factory { LoadRestaurantChoices(get()) }
     factory { IssueCode(get()) }
     factory { ObserveCodeCountdown(get()) }

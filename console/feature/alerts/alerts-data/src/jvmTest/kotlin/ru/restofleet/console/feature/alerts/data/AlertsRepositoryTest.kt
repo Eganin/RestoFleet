@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import java.util.Collections
 import ru.restofleet.console.core.common.ConsoleError
 import ru.restofleet.console.core.network.AccessTokenSource
 import ru.restofleet.console.core.network.RefreshOutcome
@@ -39,8 +40,9 @@ class AlertsRepositoryTest {
         override suspend fun refresh(failed: String?) = RefreshOutcome.SessionEnded
     }
 
-    private val log = mutableListOf<String>()
-    private val bodies = mutableListOf<String>()
+    // Три запроса идут параллельно, обработчик MockEngine зовётся из разных потоков: обычный список терял записи
+    private val log: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    private val bodies: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
     private fun TestScope.repo(session: Session = Session(), failState: String? = null): AlertsRepositoryImpl {
         val client = MockHttp.client { req ->
@@ -119,6 +121,26 @@ class AlertsRepositoryTest {
             session.incoming.send(SocketEvent.Text(Fixtures.text("ws-incident")))
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `after a 1013 close the console reloads on the next connect`() = runTest {
+        val first = Session()
+        val second = Session()
+        val sessions = ArrayDeque(listOf(first, second))
+        val rt = RealtimeClient({ _, _ -> sessions.removeFirst() }, Tokens(), { "wss://x/ws" }, backgroundScope)
+        val repo = AlertsRepositoryImpl(AlertsApi(MockHttp.client { json("""{"items":[]}""") }), rt, Clock { 1L })
+
+        repo.events().test {
+            rt.start()
+            assertThat(awaitItem()).isEqualTo(AlertsEvent.ReloadNeeded)
+            first.incoming.send(SocketEvent.Closed(1013))
+            expectNoEvents()
+            testScheduler.advanceTimeBy(1_100)
+            assertThat(awaitItem()).isEqualTo(AlertsEvent.ReloadNeeded)
+            second.incoming.send(SocketEvent.Text(Fixtures.text("ws-resync")))
+            assertThat(awaitItem()).isEqualTo(AlertsEvent.ReloadNeeded)
         }
     }
 }

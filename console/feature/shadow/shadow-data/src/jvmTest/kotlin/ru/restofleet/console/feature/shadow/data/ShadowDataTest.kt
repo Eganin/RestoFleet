@@ -5,7 +5,18 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
+import app.cash.turbine.test
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.test.runCurrent
 import org.junit.Test
+import ru.restofleet.console.core.network.AccessTokenSource
+import ru.restofleet.console.core.network.RefreshOutcome
+import ru.restofleet.console.core.network.realtime.RealtimeClient
+import ru.restofleet.console.core.network.realtime.SocketEvent
+import ru.restofleet.console.core.network.realtime.WsSession
 import ru.restofleet.console.core.common.ConsoleError
 import ru.restofleet.console.core.testing.Fixtures
 import ru.restofleet.console.core.testing.MockHttp
@@ -71,5 +82,46 @@ class ShadowDataTest {
         assertThat((codec.parse("{") as Outcome.Failure).error).isInstanceOf(ConsoleError.InvalidInput::class.java)
         val notObject = (codec.parse("[1]") as Outcome.Failure).error as ConsoleError.InvalidInput
         assertThat(notObject.field).isEqualTo("json")
+    }
+
+    private class Session : WsSession {
+        val incoming = Channel<SocketEvent>(Channel.UNLIMITED)
+        override val events: Flow<SocketEvent> = incoming.receiveAsFlow()
+        override suspend fun send(text: String) = Unit
+        override suspend fun close() = Unit
+    }
+
+    private class Tokens : AccessTokenSource {
+        override fun accessToken() = "t"
+        override suspend fun refresh(failed: String?) = RefreshOutcome.SessionEnded
+    }
+
+    private fun frame(type: String, data: String) = """{"v":1,"type":"$type","ts":1,"data":$data}"""
+
+    @Test
+    fun `shadow_changed of this device is an event, other devices and other types are not`() = runTest {
+        val session = Session()
+        val rt = RealtimeClient({ _, _ -> session }, Tokens(), { "wss://x/ws" }, backgroundScope)
+        val repo = ShadowRepositoryImpl(ShadowApi(MockHttp.client { json("{}") }), Clock { 1L }, rt)
+
+        repo.changes("d1").test {
+            rt.start()
+            runCurrent()
+            session.incoming.send(SocketEvent.Text(frame("shadow_changed", """{"deviceId":"other","restaurantId":"r","version":1}""")))
+            session.incoming.send(SocketEvent.Text(frame("shadow_changed", """{"x":1}""")))
+            session.incoming.send(SocketEvent.Text(frame("device_status", """{"deviceId":"d1","status":"online","lastSeenAt":1}""")))
+            expectNoEvents()
+            session.incoming.send(SocketEvent.Text(frame("shadow_changed", """{"deviceId":"d1","restaurantId":"r","version":2}""")))
+            assertThat(awaitItem()).isEqualTo(Unit)
+        }
+    }
+
+    @Test
+    fun `without a realtime client there are no change events`() = runTest {
+        val repo = ShadowRepositoryImpl(ShadowApi(MockHttp.client { json("{}") }), Clock { 1L })
+
+        val first = kotlinx.coroutines.withTimeoutOrNull(1_000) { repo.changes("d1").first() }
+
+        assertThat(first).isNull()
     }
 }

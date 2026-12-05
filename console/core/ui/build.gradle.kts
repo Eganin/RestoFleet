@@ -28,6 +28,12 @@ kotlin {
             api(libs.kotlinx.coroutines.core)
             implementation(libs.compose.mp.material3)
         }
+        jvmMain.dependencies {
+            implementation(libs.zxing.core)
+        }
+        androidMain.dependencies {
+            implementation(libs.zxing.core)
+        }
         jvmTest.dependencies {
             implementation(libs.junit4)
             implementation(libs.truth)

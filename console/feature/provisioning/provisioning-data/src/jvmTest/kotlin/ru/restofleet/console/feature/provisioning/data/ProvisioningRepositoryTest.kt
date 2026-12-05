@@ -67,4 +67,26 @@ class ProvisioningRepositoryTest {
         assertThat(repo(HttpStatusCode.Forbidden).issue(ProvisioningRequest("r", DeviceRole.Hall, null))).isEqualTo(Outcome.Failure(ConsoleError.Forbidden))
         assertThat(repo(HttpStatusCode.TooManyRequests).restaurants()).isEqualTo(Outcome.Failure(ConsoleError.RateLimited(null)))
     }
+
+    private fun issued(base: String?, body: String = Fixtures.text("rest-console-issued-token")) =
+        (ProvisioningRepositoryImpl(ProvisioningApi(MockHttp.client { json(body) }), { base })
+            .let { kotlinx.coroutines.runBlocking { it.issue(ProvisioningRequest("r1", DeviceRole.Kitchen, null)) } } as Outcome.Success).value
+
+    @Test
+    fun `qr carries the api address of the session and the one-time code`() {
+        val code = issued("https://rf.stand.local")
+
+        val parsed = ru.restofleet.shared.protocol.rest.ProvisioningQr.parse(code.qrPayload!!)
+        assertThat(parsed).isEqualTo(
+            Outcome.Success(ru.restofleet.shared.protocol.rest.ProvisioningQrPayload("https://rf.stand.local", "0000EXAMPLE0000EXAMPLE0000")),
+        )
+        assertThat(code.toString()).doesNotContain("restofleet://")
+    }
+
+    @Test
+    fun `no qr when the server is unknown, not https or the code is unusable`() {
+        assertThat(issued(null).qrPayload).isNull()
+        assertThat(issued("http://rf.local").qrPayload).isNull()
+        assertThat(issued("https://rf.local", Fixtures.text("rest-console-issued-token").replace("0000EXAMPLE0000EXAMPLE0000", "bad code!")).qrPayload).isNull()
+    }
 }

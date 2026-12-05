@@ -23,6 +23,7 @@ import ru.restofleet.console.core.testing.MockHttp.json
 import ru.restofleet.shared.kernel.Outcome
 import ru.restofleet.shared.protocol.RfJson
 import ru.restofleet.shared.protocol.rest.ApiErrorDto
+import ru.restofleet.shared.protocol.rest.console.CommandConfirmationDto
 import ru.restofleet.shared.protocol.rest.console.SummaryDto
 import ru.restofleet.shared.protocol.rest.console.TokenResponseDto
 
@@ -62,6 +63,8 @@ class NetworkTest {
         assertThat(ApiErrorMapper.map(404, null)).isEqualTo(ConsoleError.NotFound)
         assertThat(ApiErrorMapper.map(409, err)).isEqualTo(ConsoleError.Conflict("r"))
         assertThat(ApiErrorMapper.map(409, ApiErrorDto("code", "m"))).isEqualTo(ConsoleError.Conflict("code"))
+        assertThat(ApiErrorMapper.map(412, ApiErrorDto("confirmation_invalid", "m", reason = "expired"))).isEqualTo(ConsoleError.Conflict("confirmation_invalid"))
+        assertThat(ApiErrorMapper.map(412, null)).isEqualTo(ConsoleError.Conflict(CONFIRMATION_INVALID))
         assertThat(ApiErrorMapper.map(400, err)).isEqualTo(ConsoleError.Validation("f", "m"))
         assertThat(ApiErrorMapper.map(422, null)).isEqualTo(ConsoleError.Validation(null, "invalid request"))
         assertThat(ApiErrorMapper.map(429, null, " 7 ")).isEqualTo(ConsoleError.RateLimited(7))
@@ -190,6 +193,27 @@ class NetworkTest {
 
         assertThat(client.get("/x").status).isEqualTo(HttpStatusCode.Unauthorized)
         assertThat(session.state.value).isEqualTo(SessionState.LoggedOut)
+    }
+
+    @Test
+    fun `api call with an alternative status returns the second body and maps the rest as errors`() = runTest {
+        val client = MockHttp.client { req ->
+            when (req.url.encodedPath) {
+                "/ok" -> json(Fixtures.text("rest-console-summary"))
+                "/confirm" -> json(Fixtures.text("rest-console-command-confirmation"), HttpStatusCode.fromValue(428))
+                "/forbidden" -> respond("", HttpStatusCode.Forbidden)
+                "/bad" -> json("""{"x":1}""", HttpStatusCode.fromValue(428))
+                else -> error("no connection")
+            }
+        }
+        suspend fun call(path: String) = apiCallAlt<SummaryDto, CommandConfirmationDto>(428) { client.get(path) }
+
+        assertThat((call("/ok") as Outcome.Success).value).isInstanceOf(Reply.Ok::class.java)
+        val alt = ((call("/confirm") as Outcome.Success).value as Reply.Alt).value
+        assertThat(alt.confirmToken).isNotEmpty()
+        assertThat(call("/forbidden")).isEqualTo(Outcome.Failure(ConsoleError.Forbidden))
+        assertThat(call("/bad")).isEqualTo(Outcome.Failure(ConsoleError.Server(0, "bad_response")))
+        assertThat(call("/down")).isEqualTo(Outcome.Failure(ConsoleError.Network))
     }
 
     @Test

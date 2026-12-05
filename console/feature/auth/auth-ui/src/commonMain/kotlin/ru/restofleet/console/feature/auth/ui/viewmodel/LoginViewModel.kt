@@ -15,8 +15,9 @@ class LoginViewModel(
     private val login: Login,
     private val router: IAuthRouter,
     scope: CoroutineScope = defaultViewModelScope(),
+    suggestedServer: String = "",
 ) : BaseMviViewModel<LoginSession, LoginUiState, LoginIntent, LoginAction, LoginEffect>(
-    store = MviStore(LoginSession(), LoginReducer(), LoginUiStateMapper()::map),
+    store = MviStore(LoginSession(server = suggestedServer), LoginReducer(), LoginUiStateMapper()::map),
     scope = scope,
 ) {
     override fun onIntent(intent: LoginIntent) {

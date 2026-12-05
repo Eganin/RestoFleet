@@ -75,4 +75,24 @@ class ProvisioningDomainTest {
             awaitComplete()
         }
     }
+
+    @Test
+    fun `restaurant search matches name and code without case`() {
+        val all = listOf(RestaurantChoice("1", "Сокол · MSK-01"), RestaurantChoice("2", "Химки · MO-KHM"))
+        val filter = FilterRestaurantChoices()
+
+        assertThat(filter(all, "")).isEqualTo(all)
+        assertThat(filter(all, "  ")).isEqualTo(all)
+        assertThat(filter(all, "сок").map { it.id }).containsExactly("1")
+        assertThat(filter(all, "mo-khm").map { it.id }).containsExactly("2")
+        assertThat(filter(all, "zzz")).isEmpty()
+    }
+
+    @Test
+    fun `issued code hides the code and the qr payload`() {
+        val issued = IssuedCode("t", "SECRET1234", "r", DeviceRole.Hall, null, 1L, qrPayload = "restofleet://provision?code=SECRET1234")
+
+        assertThat(issued.toString()).doesNotContain("SECRET1234")
+        assertThat(issued.toString()).doesNotContain("restofleet://")
+    }
 }
