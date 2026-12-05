@@ -10,6 +10,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# Профиль (V-3, реш. 799): RF_COMPOSE — команда compose стенда (по умолчанию `docker compose`, стенд разработки),
+# RF_SECRETS_DIR — каталог паролей (по умолчанию out). VPS-профиль: `vps/local-vps.sh test backend|security` или
+# RF_COMPOSE="docker compose --env-file vps/.env -f docker-compose.yml -f docker-compose.vps.yml" RF_SECRETS_DIR=vps/out
+read -r -a compose <<<"${RF_COMPOSE:-docker compose}"
+secrets="${RF_SECRETS_DIR:-out}"
+
 BASE="${RF_BASE_URL:-https://localhost:8443}"
 MTLS_PORT="${RF_MTLS_PORT:-8884}"
 CA=certs/out/public/ca.crt
@@ -45,7 +51,7 @@ api() {
 # строка вывода — `rc=<код выхода>`: по нему и тексту проверки различают успех и вид отказа (реш. 762)
 mqtt() {
   local rc=0
-  docker compose run --rm --no-deps -T -v "$tmp:/t:ro" --entrypoint "$1" mosquitto "${@:2}" 2>&1 || rc=$?
+  "${compose[@]}" run --rm --no-deps -T -v "$tmp:/t:ro" --entrypoint "$1" mosquitto "${@:2}" 2>&1 || rc=$?
   echo "rc=$rc"
 }
 # Подключение к mTLS-листенеру: успешный CONNACK → таймаут ожидания сообщения (-W), отказ → текст ошибки
@@ -60,11 +66,11 @@ connect_mtls() { # connect_mtls <cert> <key> [файл опций с логин�
 accepted() { grep -qx 'rc=27' <<<"$1" && grep -q 'Timed out' <<<"$1"; }
 auth_refused() { grep -qx 'rc=135' <<<"$1" && grep -qiE 'not authori[sz]ed' <<<"$1"; }
 tls_refused() { # tls_refused <вывод> <since> <причина OpenSSL>
-  grep -qx 'rc=7' <<<"$1" && docker compose logs --no-color --since "$2" mosquitto 2>/dev/null | grep -qF "$3"
+  grep -qx 'rc=7' <<<"$1" && "${compose[@]}" logs --no-color --since "$2" mosquitto 2>/dev/null | grep -qF "$3"
 }
 now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
-[ -s out/admin-password ] || fail "нет deploy/out/admin-password (./prepare-stand.sh)"
+[ -s "$secrets/admin-password" ] || fail "нет $secrets/admin-password (./prepare-stand.sh или vps/local-vps.sh)"
 [ -s certs/out/device-ca/device-ca.crt ] || fail "нет CA устройств (./prepare-stand.sh, ДМ3)"
 cp "$CA" "$tmp/ca.crt"
 chmod 644 "$tmp/ca.crt"
@@ -76,7 +82,7 @@ pass "1883 без TLS закрыт"
 # --- 2. устройство с CSR (как агент Д): EC P-256, ключ не покидает временный каталог ---
 openssl ecparam -name prime256v1 -genkey -noout -out "$tmp/device.key" 2>/dev/null
 openssl req -new -key "$tmp/device.key" -subj "/CN=chosen-by-agent" -out "$tmp/device.csr" 2>/dev/null
-printf '{"login":"admin","password":"%s"}' "$(cat out/admin-password)" >"$tmp/login.json"
+printf '{"login":"admin","password":"%s"}' "$(cat "$secrets/admin-password")" >"$tmp/login.json"
 [ "$(api POST /api/v1/auth/login "$tmp/login.json")" = 200 ] || fail "вход admin"
 printf 'Authorization: Bearer %s\n' "$(jget "$tmp/resp" accessToken)" >"$tmp/auth-header"
 jget "$tmp/resp" accessToken >"$tmp/access-token"
@@ -150,10 +156,10 @@ auth_refused "$out" || fail "выведенное устройство на 8883
 pass "выведенное устройство: 8884 и 8883 → отказ (disableClient)"
 
 # --- 6. утечки: ни одного секрета в логах бэкенда и в выводе (только число) ---
-grep -v '^$' "$tmp/device-password" "$tmp/provisioning-code" "$tmp/access-token" out/admin-password \
+grep -v '^$' "$tmp/device-password" "$tmp/provisioning-code" "$tmp/access-token" "$secrets/admin-password" \
   | sed 's/^[^:]*://' >"$tmp/patterns"
 grep -h -v -- '-----' "$tmp/device.key" >>"$tmp/patterns"
-leaks="$(docker compose logs --no-color backend mosquitto 2>/dev/null | grep -cFf "$tmp/patterns" || true)"
+leaks="$("${compose[@]}" logs --no-color backend mosquitto 2>/dev/null | grep -cFf "$tmp/patterns" || true)"
 own="$(grep -cFf "$tmp/patterns" "$log" || true)"
 [ "$leaks" = 0 ] && [ "$own" = 0 ] || fail "секреты в логах: backend/mosquitto $leaks, вывод $own"
 pass "утечек секретов: 0"

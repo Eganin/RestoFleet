@@ -225,6 +225,9 @@ class FakeSessionRepository(private val db: InMemoryDb) : SessionRepository {
     override suspend fun latest(deviceId: DeviceId): DeviceSession? =
         db.read { s -> s.sessions.filter { it.deviceId == deviceId }.maxByOrNull { it.connectedAt } }
 
+    override suspend fun find(deviceId: DeviceId, connId: String): DeviceSession? =
+        db.read { s -> s.sessions.firstOrNull { it.deviceId == deviceId && it.connId == connId } }
+
     override suspend fun latestFor(ids: Collection<DeviceId>): Map<DeviceId, DeviceSession> =
         ids.mapNotNull { id -> latest(id)?.let { id to it } }.toMap()
 

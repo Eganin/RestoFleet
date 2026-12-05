@@ -83,7 +83,8 @@ class HandleIncomingCommand(
 
     /**
      * Итог `reboot`: порт лишь запланировал перезагрузку, прямая публикация может не успеть до неё. Итог кладётся в
-     * outbox (он переживает перезагрузку) и уходит при досылке после загрузки (решение 142).
+     * outbox: при связи досылка отправляет его сразу, до перезагрузки (она через ≈ 5 с); иначе запись переживает
+     * перезагрузку и уходит после загрузки (решение 142, V-6 ДМ17).
      */
     private suspend fun persistReply(cmd: IncomingCommand, status: String, outcome: CommandOutcome?) {
         outbox.enqueue(resultMessage(cmd, status, outcome))

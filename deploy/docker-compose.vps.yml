@@ -87,6 +87,9 @@ services:
       RF_PROVISIONING_BROKERPORT: ${RF_MQTT_PORT:-8883}
       RF_PROVISIONING_MTLSPORT: ${RF_MQTT_PORT:-8883}
       RF_RATELIMIT_PROVISIONPERMINUTE: ${RF_RATELIMIT_PROVISIONPERMINUTE:-60}
+      # Без умолчаний стенда (цели 10.0.2.2:1844x, /ref, пакеты-заглушки; V-2, реш. 798): цели проверок и
+      # отслеживаемые приложения ролей задаёт администратор профилями ролей (README VPS, «Цели проверок»)
+      RF_DESIREDSTAND: "false"
     deploy:
       resources:
         limits: { cpus: "${RF_LIM_BACKEND_CPUS:-1.5}", memory: "${RF_LIM_BACKEND_MEM:-2560M}" }

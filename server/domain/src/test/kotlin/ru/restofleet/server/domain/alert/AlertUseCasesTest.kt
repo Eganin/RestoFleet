@@ -196,6 +196,9 @@ class AlertUseCasesTest {
 
     @Test
     fun staleOfflineOfForeignConnectionRaisesNothing() = runTest {
+        // «Чужое» — известное старое подключение; LWT подключения без online — конец устройства (реш. 797)
+        status(StatusReport(d1, PresenceState.ONLINE, 1, "c-old"))
+        w.clock.now += 10
         status(StatusReport(d1, PresenceState.ONLINE, 1, "c-new"))
         status(StatusReport(d1, PresenceState.OFFLINE, 2, "c-old", reason = "lwt"))
 

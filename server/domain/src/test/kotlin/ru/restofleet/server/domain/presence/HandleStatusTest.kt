@@ -72,6 +72,22 @@ class HandleStatusTest {
     }
 
     @Test
+    fun lwtOfAConnectionWhoseOnlineWasNeverSeenClosesTheOpenSessionAndMarksOffline() = runTest {
+        // V-7 ДМ17 (реш. 797): k-2 захватило сессию брокера, но его online не дошло; will k-2 — конец устройства
+        w.device()
+        handle(online("k-1"))
+        w.clock.now += 10
+
+        assertThat(handle(offline("k-2"))).isEqualTo(IngestOutcome.APPLIED)
+
+        assertThat(w.db.state.devices.getValue(id).status).isEqualTo(DeviceStatus.OFFLINE)
+        val session = w.db.state.sessions.single()
+        assertThat(session.connId).isEqualTo("k-1")
+        assertThat(session.disconnectedAt).isEqualTo(w.clock.now)
+        assertThat(session.reason).isEqualTo("lwt")
+    }
+
+    @Test
     fun redeliveredOnlineIsIdempotentAndClosedSessionIsNotReopened() = runTest {
         w.device()
         handle(online("k-1"))

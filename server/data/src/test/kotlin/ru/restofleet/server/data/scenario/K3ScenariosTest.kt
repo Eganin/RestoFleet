@@ -5,6 +5,7 @@ import com.hivemq.client.mqtt.MqttGlobalPublishFilter
 import com.hivemq.client.mqtt.datatypes.MqttQos
 import com.hivemq.client.mqtt.mqtt5.Mqtt5BlockingClient
 import com.hivemq.client.mqtt.mqtt5.message.connect.connack.Mqtt5ConnAckReasonCode
+import com.hivemq.client.mqtt.mqtt5.message.disconnect.Mqtt5DisconnectReasonCode
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -32,6 +33,7 @@ import ru.restofleet.server.domain.provisioning.ProvisionRequest
 import ru.restofleet.server.domain.provisioning.ProvisionedDevice
 import ru.restofleet.server.domain.provisioning.usecase.IssueProvisioningTokens
 import ru.restofleet.server.domain.provisioning.usecase.ProvisionDevice
+import ru.restofleet.shared.kernel.DeviceId
 import ru.restofleet.shared.kernel.Outcome
 import ru.restofleet.shared.protocol.RfJson
 import ru.restofleet.shared.protocol.Topics
@@ -105,6 +107,42 @@ class K3ScenariosTest {
         assertThat(details.device.status).isEqualTo(DeviceStatus.ONLINE)
         assertThat(details.lastTelemetry!!.batteryLevel).isEqualTo(77)
         assertThat(details.lastSession!!.connId).isEqualTo("k-1")
+    }
+
+    /** Подключение «агента» с will своего `connId` (как HiveMqLink): постоянная сессия, will — retained QoS 1. */
+    private fun Mqtt5BlockingClient.connectWithWill(id: String, password: String, connId: String) {
+        connectWith()
+            .cleanStart(false)
+            .sessionExpiryInterval(3_600)
+            .simpleAuth().username(id).password(password.toByteArray()).applySimpleAuth()
+            .willPublish()
+            .topic(Topics.status(DeviceId.parse(id)!!))
+            .payload("""{"state":"offline","ts":2,"connId":"$connId","reason":"lwt"}""".toByteArray())
+            .qos(MqttQos.AT_LEAST_ONCE)
+            .retain(true)
+            .applyWillPublish()
+            .send()
+    }
+
+    @Test
+    fun `lwt of a taking-over connection whose online was never seen still puts the device offline`() {
+        // V-7 ДМ17 (реш. 797): соединение k-1 объявило online; второе соединение того же clientId (k-2) захватило
+        // сессию, но online не опубликовало (агент закрывал ссылку, а HiveMQ уже переподключился); затем k-2
+        // оборвалось — брокер публикует will k-2. Раньше сервер отбрасывал его как «чужой» и устройство висело online
+        val provisioned = provision()
+        val id = provisioned.deviceId
+        val first = agent(provisioned)
+        first.connectWithWill(id.value, provisioned.password, "k-1")
+        first.publishQos1(Topics.status(id), """{"state":"online","ts":1,"connId":"k-1","agentVersion":"0.2.0"}""")
+        assertThat(eventually { device(provisioned).device.status == DeviceStatus.ONLINE }).isTrue()
+
+        val second = agent(provisioned)
+        second.connectWithWill(id.value, provisioned.password, "k-2")
+        assertThat(eventually { !first.state.isConnected }).isTrue()
+        second.disconnectWith().reasonCode(Mqtt5DisconnectReasonCode.DISCONNECT_WITH_WILL_MESSAGE).send()
+
+        assertThat(eventually { device(provisioned).device.status == DeviceStatus.OFFLINE }).isTrue()
+        assertThat(device(provisioned).lastSession!!.disconnectedAt).isNotNull()
     }
 
     @Test

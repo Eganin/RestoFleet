@@ -81,13 +81,27 @@ docker compose --env-file vps/.env -f docker-compose.yml -f docker-compose.vps.y
 # наблюдатель с ресторанами: … user --login observer --role observer --password-file /run/pw --restaurants MSK-01,MSK-02
 ```
 
+### Цели проверок
+
+VPS стартует без целей проверок доступности и без отслеживаемых приложений (`RF_DESIREDSTAND=false` в
+`docker-compose.vps.yml`): умолчания стенда разработки (`10.0.2.2:1844x`, `/ref`) дали бы ложные R-05 и R-07
+(V-2). До регистрации агентов администратор задаёт их в Desktop-консоли: «Профили» → роль (`kitchen`, `hall`,
+`assembly`) → `probes` (цели `api`, при необходимости `kds`, эталонная `ref` с `reference: true`) и `watchedApps`.
+Профиль ресторана или устройства переопределяет роль.
+
 ## 6. Проверка
 
 ```bash
 curl -fsS https://fleet.example.ru/health
 docker compose --env-file vps/.env -f docker-compose.yml -f docker-compose.vps.yml ps
-RF_BASE_URL=https://fleet.example.ru RF_MTLS_PORT=8883 ./test-security.sh   # проверки брокера (mTLS, ACL, отзыв)
+# проверки брокера (mTLS, ACL, отзыв): compose и пароли VPS-профиля (V-3)
+RF_COMPOSE="docker compose --env-file vps/.env -f docker-compose.yml -f docker-compose.vps.yml" RF_SECRETS_DIR=vps/out \
+  RF_BASE_URL=https://fleet.example.ru RF_MTLS_PORT=8883 ./test-security.sh
 ```
+
+`test-backend.sh` — так же (проверки ролей — если созданы пользователи `support` и `observer` с паролями
+`vps/out/support-password` и `vps/out/observer-password`, раздел 5; иначе SKIP). Локально — `vps/local-vps.sh test
+backend|security`.
 
 Снаружи открыты только 22, 443 и 8883 (`firewall.md`, «Проверка снаружи»).
 

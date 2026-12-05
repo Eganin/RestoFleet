@@ -33,6 +33,12 @@ internal class ExposedSessionRepository : SessionRepository {
         .singleOrNull()
         ?.toSession()
 
+    override suspend fun find(deviceId: DeviceId, connId: String): DeviceSession? = DeviceSessionsTable.selectAll()
+        .where { (DeviceSessionsTable.deviceId eq deviceId.value) and (DeviceSessionsTable.connId eq connId) }
+        .limit(1)
+        .singleOrNull()
+        ?.toSession()
+
     override suspend fun latestFor(ids: Collection<DeviceId>): Map<DeviceId, DeviceSession> {
         if (ids.isEmpty()) return emptyMap()
         return DeviceSessionsTable.selectAll()
