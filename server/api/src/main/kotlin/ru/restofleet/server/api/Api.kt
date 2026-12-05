@@ -1,5 +1,6 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.api.rule.ruleRoutes
 import ru.restofleet.server.api.profile.profileRoutes
 import ru.restofleet.server.api.provisioning.certificateRoute
 import ru.restofleet.server.api.access.auditRoute
@@ -116,6 +117,7 @@ fun Application.restofleetApi(useCases: ApiUseCases, settings: ApiSettings) {
                 commandRoutes(useCases.commands, useCases.access)
                 permitted(Permission.PROVISIONING_ISSUE) { tokenRoutes(useCases.provisioning) }
                 profileRoutes(useCases.profiles, useCases.access)
+                ruleRoutes(useCases.rules)
                 alertRoutes(useCases.alerts)
                 incidentRoutes(useCases.incidents)
                 permitted(Permission.SUMMARY_READ) {

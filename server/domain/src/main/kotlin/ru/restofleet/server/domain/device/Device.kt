@@ -84,6 +84,9 @@ data class DeviceFilter(
     val problemsOnly: Boolean = false,
     /** Область наблюдателя (реш. 612): `null` — все рестораны; пусто — ничего. */
     val restaurantIds: Set<RestaurantId>? = null,
+    /** FR-CN-04: устройства с пакетом [app]; с [appVersionLt] — версии ниже. */
+    val app: String? = null,
+    val appVersionLt: Long? = null,
 )
 
 /** Что сообщило устройство о себе при подключении (`status: online`). */

@@ -20,6 +20,7 @@
 - 05.12 — ДМ3: CA устройств — отдельный корень (`make-ca.sh`, `test-make-ca.sh` зелёный локально), листенер 8884 (`require_certificate`, `use_identity_as_username false`), compose (8884, секрет `device-ca-key` только у backend, `RF_PROVISIONING_MTLSPORT`); DynSec-роли ресторанов (`ensureRestaurantRole`, клиент с ролями `device` + `rest-<id>`, снятие при выводе, ACL backend на broadcast), `dynsec-sync` (CLI, `SyncBrokerAccounts`); `CertificateAuthority` → `BouncyCastleCertificateAuthority`, V6 `device_certificates`, CSR при провижининге, `POST /devices/self/certificate`, отзыв при выводе; `test-security.sh` (`bash -n`). Rulings 650–652. Гейт rc=0 → коммит.
 
 - 05.12 — ДМ4 4.1 закоммичена (`59ab0d5`). 4.2 профили: `profile/` (`ProfileScope`, `ParamProfile`, `DesiredResolver` — порядок `global ⊕ role ⊕ restaurant ⊕ device`, реш. 653; `ProfileArea`, `UpdateProfile` — пересчёт пачками по 500, публикация и `shadow_changed` после commit; «X из Y», итоговый `desired`, `EnsureDefaultProfiles` при старте), слой устройства из `PUT /shadow`, `DesiredRules` с ключами Д, V7 `param_profiles`, маршруты профилей. Заявки B: `devicesTotal`/`devicesOnline`, `clearWorkHours`, `shadow_changed` в контракте (реш. 654, 655). Гейт rc=0 → коммиты: контракт `dad706c`, профили — следующий.
+- 05.12 — 4.2 закоммичена (`10d7f29`, контракт — `dad706c`). 4.3–4.5: `rule/` (каталог, переопределения, резолвер, CRUD с аудитом), длительность и часы (`mature_conditions`), R-10 (деградация в тике инцидентов), R-11 (`device_apps`, `server_rules`), R-12, V8, маршруты `/alert-rules*`, `GET /devices?app=&appVersionLt=`, `test-backend.sh` (часы → аудит, профиль → «X из Y», каталог). Реш. 656. Гейт rc=0 → коммит; ДМ4 закрыта.
 - **ДМ3 закоммичена: `be419ac`** (DynSec-роли ресторанов, CA устройств, mTLS 8884, сертификаты) — поток C может начинать ДМ13 после `git merge stage/3-diploma`.
 
 - 05.12 — ДМ4 4.1: рабочие часы ресторана (domain, `RestaurantRules` + `WorkSchedule.validate`, код неизменяем), `RestaurantRulesTest` по общей фикстуре (32 случая), V7 (`work_hours`, `param_profiles`, `alert_rules`, `device_apps`, `shadows.delta_since`), API `workHours`. Гейт №1 rc=1 (длина строки), №2 rc=0 → коммит.
@@ -34,6 +35,23 @@
 - 05.12 · WebSocket `shadow_changed`: `WsTypes.SHADOW_CHANGED`, `WsServerMessage.ShadowChanged(ts, WsShadowChangedDto{deviceId, restaurantId, version})`, фикстура `ws-shadow-changed.json`, схема `WsShadowChanged`; наблюдателю — только своих ресторанов · реш. 654 · B (заменить разбор из `Unknown` на типизированное сообщение; формат `{"deviceId": …}` совместим — добавлены `restaurantId` и `version`).
 - 05.12 · `RestaurantDto.devicesTotal`, `RestaurantDto.devicesOnline` (необязательные; заполняются в `GET /restaurants` и `GET /restaurants/{id}`) · реш. 655 · B (убрать подсчёт по `GET /devices`).
 - 05.12 · `UpdateRestaurantRequestDto.clearWorkHours: Boolean?` — `true` сбрасывает рабочие часы (ресторан открыт всегда); вместе с `workHours` — 400 `clearWorkHours:with_work_hours`; фикстура `rest-console-update-restaurant-request-clear-hours.json` · реш. 655 · B (вместо недели `00:00–24:00`).
+
+## ДМ4. Рестораны, профили, правила, R-10…R-12
+
+Коммиты: `59ab0d5` (рабочие часы, V7), `dad706c` (изменения контракта по заявкам B), `10d7f29` (профили), коммит 4.3–4.5 (правила, R-10…R-12).
+
+| Что | Где |
+|---|---|
+| Рабочие часы ресторана, код неизменяем, `clearWorkHours`, счётчики устройств; `RestaurantRulesTest` по общей фикстуре | `restaurant/`, `RestaurantRoutes` |
+| Профили: порядок `global ⊕ role ⊕ restaurant ⊕ device` (реш. 653), `DesiredResolver`, `UpdateProfile` (пачки по 500, `shadow_changed`), «X из Y», итоговый `desired`, профили ролей при первом старте, слой устройства из `PUT /shadow`, `DesiredRules` с ключами Д и `gateway` | `profile/`, `ProfileRoutes` |
+| Правила: каталог R-01…R-12, переопределения (`alert_rules`), резолвер «ресторан > роль > глобально > каталог», длительность и рабочие часы (`mature_conditions`, 15 с), R-06 по настройкам | `rule/`, `AlertProcessor`, `MatureConditions`, `RuleRoutes` |
+| R-10 деградация (`percentile_cont` p95 `api` за 5 мин, без отказа), R-11 устаревшая версия (`device_apps`, `minAppVersions`), R-12 тень не применена; V8 | `DegradationDetector`, `EvaluateServerRules` (60 с), `ExposedRuleRepositories` |
+
+**Тесты:** `RestaurantRulesTest` (32 случая фикстуры), `ProfilesTest` (12 строк слияния, пересчёт только своей области, конфликт версии, ошибка документа, «X из Y» с 4 причинами, слой устройства), `RulesTest` (10 строк резолвера, граница длительности ±1 с и ручное закрытие, рабочие часы через полночь, таблица деградации, R-11/R-12 открытие и закрытие, валидация переопределений, приём версий приложений), `ProfileRoutesTest`, `RuleRoutesTest`, Testcontainers: профили, правила, `device_apps` и фильтр по версии, p95 по `probe_results`.
+
+**Метрики:** гейт rc=0; 2 439 тестов, 0 упавших; покрытие проекта 96,51 %, `server:domain` 98,54 % (`profile` 94,7 %, `rule` 100 %).
+
+**Отклонения:** порядок слоёв профиля (реш. 653); R-12 считается от последнего изменения `desired`, `shadows.delta_since` не используется (реш. 656); невалидные правила — 400, не 422; Timescale — миграции V9/V10.
 
 ## ДМ3. Брокер: DynSec-роли ресторанов, mTLS, CA устройств
 

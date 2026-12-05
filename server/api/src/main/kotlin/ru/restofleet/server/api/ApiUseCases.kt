@@ -1,5 +1,8 @@
 package ru.restofleet.server.api
 
+import ru.restofleet.server.domain.rule.usecase.ListAlertRules
+import ru.restofleet.server.domain.rule.usecase.SaveAlertRule
+import ru.restofleet.server.domain.rule.usecase.DeleteAlertRule
 import ru.restofleet.server.domain.profile.usecase.ListProfiles
 import ru.restofleet.server.domain.profile.usecase.GetProfile
 import ru.restofleet.server.domain.profile.usecase.UpdateProfile
@@ -70,7 +73,11 @@ class ApiUseCases(
     val realtime: RealtimeUseCases,
     val audit: AuditUseCases,
     val profiles: ProfileUseCases,
+    val rules: RuleUseCases,
 )
+
+/** Переопределения правил (реш. 619). */
+class RuleUseCases(val list: ListAlertRules, val save: SaveAlertRule, val delete: DeleteAlertRule)
 
 /** Профили параметров (реш. 618). */
 class ProfileUseCases(

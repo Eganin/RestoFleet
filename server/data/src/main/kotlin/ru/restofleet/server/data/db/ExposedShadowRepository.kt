@@ -1,5 +1,8 @@
 package ru.restofleet.server.data.db
 
+import org.jetbrains.exposed.v1.core.JoinType
+import org.jetbrains.exposed.v1.core.neq
+import ru.restofleet.server.domain.device.DeviceStatus
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -33,6 +36,12 @@ internal class ExposedShadowRepository : ShadowRepository {
             it[errors] = RfJson.encodeToString(errorsSerializer, shadow.errors)
         }
     }
+
+    override suspend fun listActive(): List<Shadow> = ShadowsTable
+        .join(DevicesTable, JoinType.INNER, ShadowsTable.deviceId, DevicesTable.id)
+        .selectAll()
+        .where { DevicesTable.status neq DeviceStatus.DECOMMISSIONED.code }
+        .map { it.toShadow() }
 
     override suspend fun find(deviceId: DeviceId): Shadow? =
         ShadowsTable.selectAll().where { ShadowsTable.deviceId eq deviceId.value }.singleOrNull()?.toShadow()

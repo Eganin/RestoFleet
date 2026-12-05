@@ -1,5 +1,7 @@
 package ru.restofleet.server.domain.incident
 
+import ru.restofleet.server.domain.rule.RuleCatalog
+import ru.restofleet.server.domain.rule.RuleSettings
 import ru.restofleet.server.domain.alert.RuleId
 import ru.restofleet.server.domain.common.PageRequest
 import ru.restofleet.server.domain.common.TimeRange
@@ -11,6 +13,9 @@ enum class IncidentKind(val code: String, val rule: RuleId) {
     RESTAURANT_NETWORK("restaurant_network", RuleId.R07),
     BACKEND_GLOBAL("backend_global", RuleId.R08),
     BACKEND_LOCAL("backend_local", RuleId.R09),
+
+    /** R-10 (Д): медленно, но отвечает (реш. 619). */
+    DEGRADATION("degradation", RuleId.R10),
     ;
 
     companion object {
@@ -116,6 +121,41 @@ interface IncidentRepository {
 /** История агрегатора (`probe_agg_1m`, реш. 411): строка на минуту, ресторан и цель; классификатор её не читает. */
 interface ProbeHistoryRepository {
     suspend fun record(bucket: Long, stats: List<RestaurantStats>)
+
+    /**
+     * R-10 (реш. 619): p95 полного времени **успешных** проб цели [target] по ресторанам с момента [since]
+     * (`percentile_cont` по сырым `probe_results`) и число таких проб.
+     */
+    suspend fun latency(target: String, since: Long): List<RestaurantLatency>
+}
+
+/** p95 успешных проб цели ресторана за окно и объём выборки. */
+data class RestaurantLatency(val restaurantId: RestaurantId, val p95Ms: Long, val samples: Int)
+
+/**
+ * Деградация R-10 (реш. 619) — чистая функция: ресторан, где p95 > порога при ≥ минимума проб и нет инцидента
+ * отказа (R-07…R-09) в этом тике; порог и минимум — из настроек правила ресторана; выключенное правило — пропуск.
+ */
+object DegradationDetector {
+    fun detect(
+        latency: List<RestaurantLatency>,
+        failing: Set<RestaurantId>,
+        target: String,
+        settings: (RestaurantId) -> RuleSettings,
+    ): List<Classified> = latency.filter { it.restaurantId !in failing }.mapNotNull { row ->
+        val rule = settings(row.restaurantId)
+        val threshold = rule.param(RuleCatalog.P95_MS) ?: DEFAULT_P95_MS
+        val minimum = rule.param(RuleCatalog.MIN_SAMPLES) ?: DEFAULT_MIN_SAMPLES
+        if (rule.enabled && row.samples >= minimum && row.p95Ms > threshold) {
+            Classified(IncidentKind.DEGRADATION, target, listOf(row.restaurantId))
+        } else {
+            null
+        }
+    }
+
+    const val WINDOW_MS = 5L * 60 * 1000
+    private const val DEFAULT_P95_MS = 2_000.0
+    private const val DEFAULT_MIN_SAMPLES = 10.0
 }
 
 /** Межпроцессная блокировка задачи на время транзакции (`pg_try_advisory_xact_lock`). */

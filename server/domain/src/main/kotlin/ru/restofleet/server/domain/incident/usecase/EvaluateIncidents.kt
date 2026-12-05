@@ -1,5 +1,9 @@
 package ru.restofleet.server.domain.incident.usecase
 
+import ru.restofleet.server.domain.incident.DegradationDetector
+import ru.restofleet.server.domain.rule.AlertRuleRepository
+import ru.restofleet.server.domain.rule.RuleSettingsResolver
+import ru.restofleet.server.domain.alert.RuleId
 import ru.restofleet.server.domain.alert.AlertRepository
 import ru.restofleet.server.domain.common.TransactionRunner
 import ru.restofleet.server.domain.common.inTransaction
@@ -43,6 +47,7 @@ class EvaluateIncidents(
     private val clock: Clock,
     private val ids: IdGenerator,
     private val settings: IncidentSettings,
+    private val rules: AlertRuleRepository,
 ) {
     suspend operator fun invoke(): Int {
         val now = clock.nowMillis()
@@ -54,7 +59,16 @@ class EvaluateIncidents(
                 .map { FleetDevice(it.id, it.restaurantId, it.status == DeviceStatus.ONLINE) }
             val stats = ProbeAggregator.aggregate(fleet, probeStates.fresh(since = now - settings.windowMillis))
             history.record(now - now % MINUTE, stats)
-            val classification = IncidentClassifier.classify(stats, settings.classifier)
+            val failures = IncidentClassifier.classify(stats, settings.classifier)
+            // R-10: деградация там, где нет отказа (реш. 619)
+            val target = settings.classifier.primaryTarget
+            val resolver = RuleSettingsResolver(rules.list())
+            val degraded = DegradationDetector.detect(
+                history.latency(target, now - DegradationDetector.WINDOW_MS),
+                failures.incidents.flatMap { it.restaurants }.toSet(),
+                target,
+            ) { resolver.resolve(RuleId.R10, it, null) }
+            val classification = failures.copy(incidents = failures.incidents + degraded)
             val open = incidents.open()
             val result = IncidentReconciler.reconcile(
                 open, classification, stats, now, ids::newId, settings.classifier, settings.resolveAfterTicks,

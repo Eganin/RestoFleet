@@ -308,6 +308,22 @@ else
   say "SKIP роли: нет out/support-password или out/observer-password (./prepare-stand.sh)"
 fi
 
+# --- 8b. рестораны, профили, правила (ДМ4, реш. 618–620, 653): часы → правка → аудит; профиль → «X из Y» ---
+printf '{"workHours":{"days":{"mon":[{"from":"09:00","to":"18:00"}],"fri":[{"from":"22:00","to":"02:00"}]}}}' >"$tmp/hours.json"
+[ "$(api PATCH "/api/v1/restaurants/$restaurant_id" "$tmp/hours.json" auth)" = 200 ] || fail "рабочие часы: $(cat "$tmp/resp")"
+[ "$(api GET "/api/v1/audit?objectType=restaurant&objectId=$restaurant_id&limit=1" "" auth)" = 200 ] \
+  && grep -q 'restaurant.update' "$tmp/resp" || fail "правка ресторана не в аудите"
+printf '{"document":{"telemetry":{"intervalSec":45}},"expectedVersion":%s}' \
+  "$( [ "$(api GET "/api/v1/param-profiles/restaurant/$restaurant_id" "" auth)" = 200 ] && jget "$tmp/resp" version || echo 0)" \
+  >"$tmp/profile.json"
+[ "$(api PUT "/api/v1/param-profiles/restaurant/$restaurant_id" "$tmp/profile.json" auth)" = 200 ] \
+  || fail "профиль ресторана: $(cat "$tmp/resp")"
+[ "$(api GET "/api/v1/param-profiles/restaurant/$restaurant_id/applied" "" auth)" = 200 ] || fail "applied"
+applied="$(jget "$tmp/resp" applied) из $(jget "$tmp/resp" total)"
+[ -n "$(jget "$tmp/resp" total)" ] || fail "applied без total: $(cat "$tmp/resp")"
+[ "$(api GET /api/v1/alert-rules/specs "" auth)" = 200 ] || fail "каталог правил"
+pass "часы ресторана → аудит; профиль ресторана → применено $applied; каталог правил"
+
 # --- 9. вывод из эксплуатации → учётка не подключается ---
 [ "$(api DELETE "/api/v1/devices/$device_id" "" auth)" = 200 ] || fail "DELETE device: $(cat "$tmp/resp")"
 [ "$(jget "$tmp/resp" device.status)" = decommissioned ] || fail "статус после вывода: $(cat "$tmp/resp")"

@@ -22,7 +22,12 @@ data class TelemetrySnapshot(
     val availMb: Long?,
     val foregroundApp: String?,
     val payload: String,
+    /** Версии установленных отслеживаемых приложений (R-11, FR-CN-04). */
+    val apps: List<InstalledApp> = emptyList(),
 )
+
+/** Версия приложения на устройстве. */
+data class InstalledApp(val pkg: String, val versionCode: Long, val versionName: String? = null)
 
 /** Результат одной цели проверки (FR-AG-30…33). [error] — код класса ошибки (`ProbeErrorClass.code`). */
 data class ProbeResult(

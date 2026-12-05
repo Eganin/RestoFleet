@@ -1,5 +1,8 @@
 package ru.restofleet.server.data.ingest
 
+import ru.restofleet.server.domain.ingest.InstalledApp
+import ru.restofleet.shared.protocol.dto.PackageChangedEventDto
+import ru.restofleet.shared.shadow.isValidPackageName
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -140,6 +143,9 @@ class DeviceMessageDecoder(private val maxPayloadBytes: Int) {
         freeMb = dto.storage?.freeMb,
         availMb = dto.memory?.availMb,
         foregroundApp = dto.foregroundApp?.take(MAX_PACKAGE),
+        // R-11 (реш. 656): версии отслеживаемых приложений; неверное имя пакета — пропуск
+        apps = dto.apps.filter { isValidPackageName(it.pkg) }
+            .map { InstalledApp(it.pkg.take(MAX_PACKAGE), it.versionCode, it.versionName) },
         payload = raw,
     )
 
@@ -181,6 +187,9 @@ class DeviceMessageDecoder(private val maxPayloadBytes: Int) {
                 dto.pkg.take(MAX_PACKAGE), dto.sinceTs, dto.limitMin, dto.foregroundApp?.take(MAX_PACKAGE),
             )
         is FgChangedEventDto -> DeviceSignal.FgChanged(dto.to?.take(MAX_PACKAGE))
+        is PackageChangedEventDto -> dto.pkg.takeIf(::isValidPackageName)?.let {
+            DeviceSignal.PackageChanged(it, dto.change == REMOVED, dto.versionCode)
+        }
         is ProbeStateEventDto ->
             DeviceSignal.ProbeState(dto.target.take(MAX_ID), dto.state == DOWN, dto.error, dto.failures)
         else -> null
@@ -215,6 +224,7 @@ class DeviceMessageDecoder(private val maxPayloadBytes: Int) {
     )
 
     private companion object {
+        const val REMOVED = "removed"
         const val MAX_ID = 64
         const val MAX_REASON = 32
         const val MAX_THERMAL = 16

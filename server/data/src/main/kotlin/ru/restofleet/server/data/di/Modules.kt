@@ -1,5 +1,15 @@
 package ru.restofleet.server.data.di
 
+import ru.restofleet.server.data.db.ExposedAlertRuleRepository
+import ru.restofleet.server.data.db.ExposedDeviceAppRepository
+import ru.restofleet.server.domain.rule.AlertRuleRepository
+import ru.restofleet.server.domain.ingest.DeviceAppRepository
+import ru.restofleet.server.domain.rule.AlertRuleValidator
+import ru.restofleet.server.domain.rule.usecase.ListAlertRules
+import ru.restofleet.server.domain.rule.usecase.SaveAlertRule
+import ru.restofleet.server.domain.rule.usecase.DeleteAlertRule
+import ru.restofleet.server.domain.alert.usecase.MatureConditions
+import ru.restofleet.server.domain.alert.usecase.EvaluateServerRules
 import ru.restofleet.server.domain.shadow.DesiredDefaults
 import ru.restofleet.server.data.db.ExposedParamProfileRepository
 import ru.restofleet.server.domain.profile.DesiredResolver
@@ -211,6 +221,13 @@ val domainModule = module {
     factoryOf(::GetResolvedDesired)
     factoryOf(::EnsureDefaultProfiles)
     factoryOf(::GetRestaurantDeviceCounts)
+    // Правила (ДМ4, реш. 619, 656)
+    factoryOf(::AlertRuleValidator)
+    factoryOf(::ListAlertRules)
+    factoryOf(::SaveAlertRule)
+    factoryOf(::DeleteAlertRule)
+    factoryOf(::MatureConditions)
+    factoryOf(::EvaluateServerRules)
     singleOf(::SessionIssuer)
     factoryOf(::AlertProcessor)
     factoryOf(::ListAlerts)
@@ -254,6 +271,8 @@ val dataModule = module {
     singleOf(::ExposedConfirmationRepository) { bind<ConfirmationRepository>() }
     singleOf(::ExposedDeviceCertificateRepository) { bind<DeviceCertificateRepository>() }
     singleOf(::ExposedParamProfileRepository) { bind<ParamProfileRepository>() }
+    singleOf(::ExposedAlertRuleRepository) { bind<AlertRuleRepository>() }
+    singleOf(::ExposedDeviceAppRepository) { bind<DeviceAppRepository>() }
     singleOf(::ExposedRefreshTokenRepository) { bind<RefreshTokenRepository>() }
     singleOf(::ExposedAlertRepository) { bind<AlertRepository>() }
     singleOf(::ExposedAlertConditionRepository) { bind<AlertConditionRepository>() }

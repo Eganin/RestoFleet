@@ -51,6 +51,8 @@ class World {
     /** Свои id: записи аудита не сдвигают id сущностей, которые проверяют старые тесты. */
     val audit = AuditTrail(auditLog, SequentialIds(), clock)
     val groups = FakeGroupCommandRepository(db)
+    val alertRules = FakeAlertRuleRepository(db)
+    val apps = FakeDeviceAppRepository(db)
     val authority = FakeCertificateAuthority()
     val certificates = FakeDeviceCertificateRepository(db)
     val profiles = FakeParamProfileRepository(db)
@@ -82,11 +84,12 @@ class World {
 
     fun evaluateIncidents() = EvaluateIncidents(
         fleet, probeStates, incidents, alerts, history, restaurants, lock, bus, tx, clock, ids, incidentSettings,
+        alertRules,
     )
 
-    fun alertProcessor() = AlertProcessor(alerts, conditions, devices, ids, ruleParams)
+    fun alertProcessor() = AlertProcessor(alerts, conditions, devices, ids, ruleParams, alertRules, restaurants)
 
-    fun ingestBatch() = IngestBatch(devices, telemetry, alertProcessor(), alerts, probeStates, bus, tx, clock)
+    fun ingestBatch() = IngestBatch(devices, telemetry, alertProcessor(), alerts, probeStates, bus, tx, clock, apps)
 
     fun handleStatus() = HandleStatus(devices, sessions, shadows, publisher, alertProcessor(), alerts, bus, tx, clock)
 

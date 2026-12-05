@@ -51,12 +51,16 @@ internal class IncidentsOnPostgresTest : PostgresTest() {
     private val bus = SharedFlowEventBus()
     private val ingest = IngestBatch(
         devices, ExposedTelemetryRepository(),
-        AlertProcessor(alerts, ExposedAlertConditionRepository(), devices, UuidIdGenerator(), RuleParams()),
-        alerts, probeStates, bus, TestDatabase.tx, clock,
+        AlertProcessor(
+            alerts, ExposedAlertConditionRepository(), devices, UuidIdGenerator(), RuleParams(),
+            ExposedAlertRuleRepository(), restaurants,
+        ),
+        alerts, probeStates, bus, TestDatabase.tx, clock, ExposedDeviceAppRepository(),
     )
     private val tick = EvaluateIncidents(
         ExposedFleetQueries(), probeStates, incidents, alerts, ExposedProbeHistoryRepository(), restaurants,
         PostgresJobLock(), bus, TestDatabase.tx, clock, UuidIdGenerator(), IncidentSettings(),
+        ExposedAlertRuleRepository(),
     )
 
     private lateinit var fleet: Map<Restaurant, List<Device>>
@@ -200,6 +204,7 @@ internal class IncidentsOnPostgresTest : PostgresTest() {
         val racingTick = EvaluateIncidents(
             ExposedFleetQueries(), probeStates, racing, alerts, ExposedProbeHistoryRepository(), restaurants,
             PostgresJobLock(), bus, TestDatabase.tx, clock, UuidIdGenerator(), IncidentSettings(),
+            ExposedAlertRuleRepository(),
         )
         clock.now += 30_000
         fleet.keys.forEach { report(it, apiDown = false) }

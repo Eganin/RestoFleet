@@ -1,5 +1,7 @@
 package ru.restofleet.server.domain.fake
 
+import ru.restofleet.server.domain.rule.AlertRuleOverride
+import ru.restofleet.server.domain.ingest.DeviceApp
 import ru.restofleet.server.domain.profile.ParamProfile
 import ru.restofleet.server.domain.profile.ProfileKey
 import ru.restofleet.server.domain.provisioning.DeviceCertificate
@@ -53,6 +55,8 @@ data class DbState(
     val confirmations: Map<String, CommandConfirmation> = emptyMap(),
     val certificates: List<DeviceCertificate> = emptyList(),
     val profiles: Map<ProfileKey, ParamProfile> = emptyMap(),
+    val alertRules: Map<String, AlertRuleOverride> = emptyMap(),
+    val apps: Map<Pair<DeviceId, String>, DeviceApp> = emptyMap(),
 )
 
 /**

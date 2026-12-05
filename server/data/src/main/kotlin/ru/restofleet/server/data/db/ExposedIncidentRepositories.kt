@@ -1,5 +1,8 @@
 package ru.restofleet.server.data.db
 
+import ru.restofleet.server.domain.incident.RestaurantLatency
+import org.jetbrains.exposed.v1.core.VarCharColumnType
+import org.jetbrains.exposed.v1.javatime.JavaOffsetDateTimeColumnType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -189,6 +192,25 @@ private fun StoredEvidence.toDomain() = IncidentEvidence(
 
 /** `probe_agg_1m` (реш. 411): строка на минуту, ресторан и цель; повтор в той же минуте перезаписывает. */
 internal class ExposedProbeHistoryRepository(private val refTarget: String = "ref") : ProbeHistoryRepository {
+    /** R-10: `percentile_cont(0.95)` по успешным пробам цели за окно, по ресторанам устройств (реш. 619). */
+    override suspend fun latency(target: String, since: Long): List<RestaurantLatency> {
+        val sql = """
+            SELECT d.restaurant_id, percentile_cont(0.95) WITHIN GROUP (ORDER BY p.total_ms) AS p95, count(*) AS n
+            FROM probe_results p JOIN devices d ON d.id = p.device_id
+            WHERE p.target = ? AND p.ok AND p.ts >= ?
+            GROUP BY d.restaurant_id
+        """.trimIndent()
+        val args = listOf(VarCharColumnType() to target, JavaOffsetDateTimeColumnType() to since.toTimestamp())
+        return TransactionManager.current().exec(sql, args) { rs ->
+            buildList {
+                while (rs.next()) {
+                    val restaurant = RestaurantId(rs.getString(COL_ID))
+                    add(RestaurantLatency(restaurant, rs.getDouble(COL_P95).toLong(), rs.getInt(COL_N)))
+                }
+            }
+        }.orEmpty()
+    }
+
     override suspend fun record(bucket: Long, stats: List<RestaurantStats>) {
         val rows = stats.flatMap { s -> s.targets.map { (target, t) -> Triple(s, target, t) } }
             .filter { it.first.restaurantId.value.toUuidOrNull() != null }
@@ -210,6 +232,9 @@ internal class ExposedProbeHistoryRepository(private val refTarget: String = "re
 
     private companion object {
         const val MAX_TARGET = 64
+        const val COL_ID = 1
+        const val COL_P95 = 2
+        const val COL_N = 3
     }
 }
 

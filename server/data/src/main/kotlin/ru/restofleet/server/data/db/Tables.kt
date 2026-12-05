@@ -290,3 +290,27 @@ internal object ParamProfilesTable : Table("param_profiles") {
     val updatedBy = varchar("updated_by", 64)
     override val primaryKey = PrimaryKey(scope, ref)
 }
+
+internal object AlertRulesTable : Table("alert_rules") {
+    val id = javaUUID("id")
+    val ruleId = varchar("rule_id", 8)
+    val scope = varchar("scope", 16)
+    val ref = varchar("ref", 64)
+    val enabled = bool("enabled")
+    val params = json("params")
+    val durationSec = integer("duration_sec")
+    val workHoursOnly = bool("work_hours_only")
+    val version = long("version")
+    val updatedAt = timestampWithTimeZone("updated_at")
+    val updatedBy = varchar("updated_by", 64)
+    override val primaryKey = PrimaryKey(id)
+}
+
+internal object DeviceAppsTable : Table("device_apps") {
+    val deviceId = varchar("device_id", 64)
+    val pkg = varchar("pkg", 255)
+    val versionCode = long("version_code")
+    val versionName = varchar("version_name", 100).nullable()
+    val updatedAt = timestampWithTimeZone("updated_at")
+    override val primaryKey = PrimaryKey(deviceId, pkg)
+}
