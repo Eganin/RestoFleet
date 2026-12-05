@@ -111,6 +111,7 @@ import ru.restofleet.server.domain.auth.UserRepository
 import ru.restofleet.server.domain.auth.usecase.Login
 import ru.restofleet.server.domain.auth.usecase.Logout
 import ru.restofleet.server.domain.auth.usecase.RefreshSession
+import ru.restofleet.server.domain.auth.usecase.DisableUser
 import ru.restofleet.server.domain.auth.usecase.UpsertUser
 import ru.restofleet.server.domain.command.CommandRepository
 import ru.restofleet.server.domain.command.usecase.ExpireCommands
@@ -208,6 +209,7 @@ val domainModule = module {
     factoryOf(::RefreshSession)
     factoryOf(::Logout)
     factoryOf(::UpsertUser)
+    factoryOf(::DisableUser)
     // Кэш ресторанов наблюдателя на 30 с — один на процесс (реш. 612)
     singleOf(::ResolvePrincipal)
     factoryOf(::CheckDeviceAccess)

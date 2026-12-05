@@ -7,6 +7,12 @@
 -- записи (досылка буфера агента) вставляются и в сжатые чанки, ON CONFLICT DO NOTHING ingest работает.
 -- events и probe_agg_1m малы — суточные чанки, сжатие через 1 и 2 сут (probe_agg_1m пишется за текущую минуту).
 -- Часовые агрегаты (V10, хранение 1 год) сжимаются через 30 сут — позже окна обновления (7 сут).
+--
+-- Первым — все блокировки сразу (реш. 771): на живой БД задания обновления агрегатов V10 читают гипертаблицы, и
+-- захват блокировок по ходу миграции давал взаимоблокировку (deadlock) с ними. LOCK представлений агрегатов
+-- блокирует и их таблицы материализации.
+LOCK TABLE telemetry, probe_results, events, probe_agg_1m, probe_1h, telemetry_1h IN ACCESS EXCLUSIVE MODE;
+
 SELECT set_chunk_time_interval('telemetry', INTERVAL '1 hour');
 SELECT set_chunk_time_interval('probe_results', INTERVAL '1 hour');
 

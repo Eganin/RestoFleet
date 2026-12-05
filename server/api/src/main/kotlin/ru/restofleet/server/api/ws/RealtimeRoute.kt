@@ -13,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ru.restofleet.server.api.AccessUseCases
 import ru.restofleet.server.api.access.requireUser
+import ru.restofleet.server.api.auth.JwtClaims
 import ru.restofleet.shared.kernel.Clock
 import ru.restofleet.shared.kernel.Outcome
 import ru.restofleet.shared.kernel.DeviceId
@@ -26,11 +27,19 @@ import ru.restofleet.shared.protocol.rest.console.ws.WsServerMessage
  * `GET /api/v1/ws` (реш. 418, 419): маршрут под `authenticate(ADMIN)` — токен только из заголовка `Authorization`
  * upgrade-запроса (провайдер JWT query не читает). Первым уходит `hello`; по `exp` access-токена — закрытие 4401;
  * пятое соединение пользователя, шестая подписка, неразборчивый фрейм — 1008; переполнение очереди — 1013.
+ * Каждые `expiryCheckMillis` пользователь проверяется заново (RV-1, реш. 767): заблокирован, сменил пароль или роль,
+ * у наблюдателя изменились рестораны — закрытие 4401 `session_revoked` (область соединения фиксируется при входе).
  */
 fun Route.realtimeRoute(hub: RealtimeHub, clock: Clock, access: AccessUseCases) {
     webSocket("/ws") {
         val principal = checkNotNull(call.principal<JWTPrincipal>()) { "route is not under user authentication" }
         val user = call.requireUser()
+        val payload = principal.payload
+        val stillValid: suspend () -> Boolean = {
+            access.resolve(
+                payload.subject, user.login, payload.getClaim(JwtClaims.ROLE).asString(), payload.issuedAt?.time,
+            )?.scope == user.scope
+        }
         val expiresAt = principal.expiresAt?.time ?: 0
         val connection = hub.register(user.login, user.userId, user.scope)
         if (connection == null) {
@@ -38,7 +47,9 @@ fun Route.realtimeRoute(hub: RealtimeHub, clock: Clock, access: AccessUseCases) 
             return@webSocket
         }
         try {
-            serve(connection, hub.limits, clock, expiresAt) { id -> access.device(id, user.scope) is Outcome.Success }
+            serve(connection, hub.limits, clock, expiresAt, stillValid) { id ->
+                access.device(id, user.scope) is Outcome.Success
+            }
         } finally {
             hub.unregister(connection)
         }
@@ -50,6 +61,7 @@ private suspend fun DefaultWebSocketServerSession.serve(
     limits: RealtimeSettings,
     clock: Clock,
     expiresAt: Long,
+    stillValid: suspend () -> Boolean,
     canSee: suspend (DeviceId) -> Boolean,
 ) {
     val hello = WsHelloDto(connection.id, connection.login, expiresAt, limits.maxSubscriptions)
@@ -60,14 +72,17 @@ private suspend fun DefaultWebSocketServerSession.serve(
         if (connection.revoked) close(CloseReason(WsCloseCodes.TOKEN_EXPIRED.toShort(), "session_revoked"))
     }
     val expiry = launch {
-        while (true) {
+        var reason: String? = null
+        while (reason == null) {
             val left = expiresAt - clock.nowMillis()
             if (left <= 0) {
-                close(CloseReason(WsCloseCodes.TOKEN_EXPIRED.toShort(), "token_expired"))
-                break
+                reason = "token_expired"
+            } else {
+                delay(minOf(left, limits.expiryCheckMillis))
+                if (expiresAt > clock.nowMillis() && !stillValid()) reason = "session_revoked"
             }
-            delay(minOf(left, limits.expiryCheckMillis))
         }
+        close(CloseReason(WsCloseCodes.TOKEN_EXPIRED.toShort(), reason))
     }
     try {
         for (frame in incoming) {

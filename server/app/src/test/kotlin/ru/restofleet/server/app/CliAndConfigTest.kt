@@ -32,6 +32,11 @@ class CliAndConfigTest {
         assertThat(Cli.parse(user).getOrNull()).isEqualTo(Command.User("obs", "observer", "/p", listOf("A", "B")))
         assertThat(Cli.parse(listOf("user", "--login", "a", "--role", "admin", "--password-file", "/p")).getOrNull())
             .isEqualTo(Command.User("a", "admin", "/p", emptyList()))
+        // Блокировка пользователя (RV-2, реш. 767)
+        assertThat(Cli.parse(listOf("user-disable", "--login", "obs")).getOrNull())
+            .isEqualTo(Command.DisableUser("obs"))
+        assertThat(Cli.parse(listOf("user-disable")).getOrNull()).isNull()
+        assertThat(Cli.parse(listOf("user-disable", "--login", "obs", "--role", "admin")).getOrNull()).isNull()
 
         listOf(
             listOf("serve", "now"),

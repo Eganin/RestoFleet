@@ -47,12 +47,22 @@ internal class ExposedUserRepository : UserRepository {
         UsersTable.update({ UsersTable.id eq id.toUuid() }) { it[UsersTable.role] = role }
     }
 
+    override suspend fun setDisabled(id: String, at: Long?) {
+        UsersTable.update({ UsersTable.id eq id.toUuid() }) { it[UsersTable.disabledAt] = at?.toTimestamp() }
+    }
+
+    override suspend fun invalidateSessions(id: String, at: Long) {
+        UsersTable.update({ UsersTable.id eq id.toUuid() }) { it[UsersTable.sessionsValidAfter] = at.toTimestamp() }
+    }
+
     private fun ResultRow.toUser() = User(
         id = this[UsersTable.id].toString(),
         login = this[UsersTable.login],
         passwordHash = this[UsersTable.passwordHash],
         role = this[UsersTable.role],
         createdAt = this[UsersTable.createdAt].toMillis(),
+        disabledAt = this[UsersTable.disabledAt]?.toMillis(),
+        sessionsValidAfter = this[UsersTable.sessionsValidAfter]?.toMillis(),
     )
 }
 

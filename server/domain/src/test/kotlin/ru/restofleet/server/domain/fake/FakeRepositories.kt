@@ -416,6 +416,12 @@ class FakeUserRepository(private val db: InMemoryDb) : UserRepository {
 
     override suspend fun updateRole(id: String, role: String) =
         db.update { s -> s.copy(users = s.users + (id to s.users.getValue(id).copy(role = role))) }
+
+    override suspend fun setDisabled(id: String, at: Long?) =
+        db.update { s -> s.copy(users = s.users + (id to s.users.getValue(id).copy(disabledAt = at))) }
+
+    override suspend fun invalidateSessions(id: String, at: Long) =
+        db.update { s -> s.copy(users = s.users + (id to s.users.getValue(id).copy(sessionsValidAfter = at))) }
 }
 
 class FakeRefreshTokenRepository(private val db: InMemoryDb) : RefreshTokenRepository {
@@ -512,6 +518,14 @@ class FakeDeviceCertificateRepository(private val db: InMemoryDb) : DeviceCertif
     override suspend fun current(deviceId: DeviceId): DeviceCertificate? = db.read { s ->
         s.certificates.filter { it.deviceId == deviceId && it.replacedAt == null && it.revokedAt == null }
             .maxByOrNull { it.issuedAt }
+    }
+
+    /** Устройства, чьё продление шло под блокировкой (RV-5). */
+    val lockedForRenewal = mutableListOf<DeviceId>()
+
+    override suspend fun currentForUpdate(deviceId: DeviceId): DeviceCertificate? {
+        lockedForRenewal += deviceId
+        return current(deviceId)
     }
 
     override suspend fun replaceCurrent(deviceId: DeviceId, at: Long) = db.update { s ->

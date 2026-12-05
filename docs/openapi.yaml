@@ -1093,7 +1093,7 @@ paths:
               schema: { $ref: "#/components/schemas/Certificate" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "409": { description: "renew_too_soon — не чаще раза в час; mtls_disabled — mTLS выключен", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "renew_too_soon — не чаще раза в сутки (реш. 769); mtls_disabled — mTLS выключен", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "410": { $ref: "#/components/responses/Gone" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
 

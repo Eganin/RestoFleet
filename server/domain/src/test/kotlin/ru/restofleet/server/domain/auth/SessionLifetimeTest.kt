@@ -16,7 +16,9 @@ import ru.restofleet.shared.kernel.Outcome
 /** Сессии пользователя (реш. 417): семейство refresh-токенов, потолок 7 сут, простой 24 ч, выход. */
 class SessionLifetimeTest {
     private val w = World()
-    private val upsert = UpsertUser(w.users, w.userRestaurants, w.restaurants, w.hasher, w.tx, w.ids, w.clock)
+    private val upsert = UpsertUser(
+        w.users, w.userRestaurants, w.restaurants, w.refreshTokens, w.hasher, w.audit, w.tx, w.ids, w.clock,
+    )
     private val login = Login(w.users, w.sessionIssuer, w.hasher, w.tx, w.clock, w.audit)
     private val refresh =
         RefreshSession(w.refreshTokens, w.users, w.sessionIssuer, w.digest, w.tx, w.clock, w.authSettings, w.bus)

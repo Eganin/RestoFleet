@@ -237,6 +237,7 @@ internal class ShadowAndCommandRepositoriesTest : PostgresTest() {
         tx { certificates.insert(second) }
 
         assertThat(tx { certificates.current(d.id) }).isEqualTo(second)
+        assertThat(tx { certificates.currentForUpdate(d.id) }).isEqualTo(second)
         assertThat(tx { certificates.revokeAll(d.id, T0 + 20) }).isEqualTo(2)
         assertThat(tx { certificates.current(d.id) }).isNull()
         assertThat(tx { certificates.revokeAll(d.id, T0 + 30) }).isEqualTo(0)

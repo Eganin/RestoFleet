@@ -26,6 +26,9 @@ sealed interface Command {
         val passwordFile: String,
         val restaurants: List<String>,
     ) : Command
+
+    /** Блокировка пользователя (RV-2, реш. 767): `user-disable --login <l>`; снимает её повторный `user`. */
+    data class DisableUser(val login: String) : Command
 }
 
 /**
@@ -36,7 +39,7 @@ object Cli {
     const val USAGE = "usage: restofleet-backend [serve | migrate | " +
         "seed --restaurants <file> --users <file> [--secrets-dir <dir>] | " +
         "user --login <login> --role <admin|support|observer> --password-file <file> [--restaurants <code,...>] | " +
-        "dynsec-sync]"
+        "user-disable --login <login> | dynsec-sync]"
 
     private val SEED_OPTIONS = setOf("--restaurants", "--users", "--secrets-dir")
     private val USER_OPTIONS = setOf("--login", "--role", "--password-file", "--restaurants")
@@ -47,6 +50,8 @@ object Cli {
         "seed" -> seed(args.drop(1))
         "user" -> user(args.drop(1))
         "dynsec-sync" -> if (args.size == 1) Outcome.Success(Command.DynsecSync) else Outcome.Failure(USAGE)
+        "user-disable" -> options(args.drop(1), setOf("--login"))?.get("--login")
+            ?.let { Outcome.Success(Command.DisableUser(it)) } ?: Outcome.Failure(USAGE)
         else -> Outcome.Failure(USAGE)
     }
 

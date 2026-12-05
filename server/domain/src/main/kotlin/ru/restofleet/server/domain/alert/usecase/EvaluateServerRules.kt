@@ -59,8 +59,9 @@ class EvaluateServerRules(
             val active = devicesById()
             val settings = RuleSettingsResolver(rules.list())
             val wanted = appViolations(active) + deltaViolations(active, settings, now)
-            val existing = alerts.list(AlertFilter(activeOnly = true, includeSuppressed = true), PageRequest.of(MAX))
-                .map { it.alert }.filter { it.rule == RuleId.R11 || it.rule == RuleId.R12 }
+            // Отдельно по каждому правилу и все страницы (RV-18, реш. 770): иначе свежие тревоги других правил
+            // вытесняли бы R-11/R-12 из первых MAX строк
+            val existing = activeOf(RuleId.R11) + activeOf(RuleId.R12)
             val fresh = wanted.filterKeys { subject -> existing.none { it.subject == subject } }
             val opened = fresh.mapNotNull { (subject, details) ->
                 val device = active[subject.deviceId] ?: return@mapNotNull null
@@ -76,6 +77,18 @@ class EvaluateServerRules(
             tx.inTransaction { alerts.views(changed) }.forEach { bus.publish(RealtimeEvent.AlertChanged(it)) }
         }
         return changed.size
+    }
+
+    private suspend fun activeOf(rule: RuleId): List<Alert> {
+        val filter = AlertFilter(rule = rule, activeOnly = true, includeSuppressed = true)
+        val all = mutableListOf<Alert>()
+        var offset = 0L
+        do {
+            val page = alerts.list(filter, PageRequest.of(MAX, offset))
+            all += page.map { it.alert }
+            offset += page.size
+        } while (page.size == MAX)
+        return all
     }
 
     private suspend fun devicesById(): Map<DeviceId, Device> {

@@ -54,7 +54,9 @@ class AuditTrailTest {
         w.devices, w.credentials, w.sessions, w.commands, w.alerts, w.conditions, w.broker, w.publisher, w.cache,
         w.tx, w.clock, w.audit, w.certificates,
     )
-    private val upsertUser = UpsertUser(w.users, w.userRestaurants, w.restaurants, w.hasher, w.tx, w.ids, w.clock)
+    private val upsertUser = UpsertUser(
+        w.users, w.userRestaurants, w.restaurants, w.refreshTokens, w.hasher, w.audit, w.tx, w.ids, w.clock,
+    )
     private val login = Login(w.users, w.sessionIssuer, w.hasher, w.tx, w.clock, w.audit)
     private val logout = Logout(w.refreshTokens, w.digest, w.tx, w.clock, w.bus, w.users, w.audit)
     private val list = ListAudit(w.auditLog, w.tx)
@@ -154,10 +156,10 @@ class AuditTrailTest {
         val codes = (issue(request, admin) as Outcome.Success).value.map { it.code }
 
         assertThat(w.db.state.audit.map { it.action }).containsExactly(
-            AuditActions.LOGIN, AuditActions.LOGIN_FAILED, AuditActions.LOGIN_FAILED, AuditActions.LOGOUT,
-            AuditActions.PROVISIONING_ISSUE,
+            AuditActions.USER_UPSERT, AuditActions.LOGIN, AuditActions.LOGIN_FAILED, AuditActions.LOGIN_FAILED,
+            AuditActions.LOGOUT, AuditActions.PROVISIONING_ISSUE,
         ).inOrder()
-        assertThat(w.db.state.audit[2].actor).isEqualTo(AuditActor(null, "ghost", ""))
+        assertThat(w.db.state.audit[3].actor).isEqualTo(AuditActor(null, "ghost", ""))
         val dump = w.db.state.audit.joinToString()
         listOf("support-password-1", "wrong-password-xyz", "ghost-password-1", tokens.refreshToken, tokens.accessToken)
             .plus(codes)

@@ -7,8 +7,13 @@ data class User(
     val passwordHash: String,
     val role: String,
     val createdAt: Long,
+    /** Заблокирован (CLI `user-disable`, реш. 767): вход, обновление и access-токены не действуют. */
+    val disabledAt: Long? = null,
+    /** Access-токены, выпущенные раньше, не действуют (смена пароля или роли, блокировка; реш. 767). */
+    val sessionsValidAfter: Long? = null,
 ) {
-    override fun toString(): String = "User(id=$id, login=$login, passwordHash=***, role=$role, createdAt=$createdAt)"
+    override fun toString(): String =
+        "User(id=$id, login=$login, passwordHash=***, role=$role, createdAt=$createdAt, disabledAt=$disabledAt)"
 
     companion object {
         const val ROLE_ADMIN = "admin"
@@ -88,6 +93,12 @@ interface UserRepository {
     suspend fun updatePassword(id: String, passwordHash: String)
 
     suspend fun updateRole(id: String, role: String)
+
+    /** `null` — разблокировать. */
+    suspend fun setDisabled(id: String, at: Long?)
+
+    /** Выпущенные до [at] access-токены пользователя больше не действуют. */
+    suspend fun invalidateSessions(id: String, at: Long)
 }
 
 /** Порт refresh-токенов. Только в транзакции. */

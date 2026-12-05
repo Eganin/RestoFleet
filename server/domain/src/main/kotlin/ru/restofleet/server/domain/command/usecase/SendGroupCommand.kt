@@ -61,7 +61,10 @@ class SendGroupCommand(
             invalid != null -> Outcome.Failure(invalid)
             dangerous && confirmToken == null -> Outcome.Failure(
                 tx.inTransaction {
-                    restaurantError(request) ?: confirmations.issue(actor, target, request.type, request.params)
+                    restaurantError(request) ?: confirmations.issue(
+                        actor, target, request.type, request.params, qualifier(request),
+                        "${rolesText(request)}; ${targetsOf(request).size} устр.",
+                    )
                 },
             )
             else -> send(request, actor, confirmToken?.takeIf { dangerous }, target)
@@ -76,7 +79,9 @@ class SendGroupCommand(
     ): Outcome<GroupCommandView, ServerError> {
         val stored = tx.transactional<Pair<GroupCommandView, Long>, ServerError> {
             val rejected = restaurantError(request)
-                ?: confirmToken?.let { confirmations.consume(actor, target, request.type, request.params, it) }
+                ?: confirmToken?.let {
+                    confirmations.consume(actor, target, request.type, request.params, it, qualifier(request))
+                }
             if (rejected != null) Outcome.Failure(rejected) else Outcome.Success(store(request, actor))
         }
         return when (stored) {
@@ -84,6 +89,21 @@ class SendGroupCommand(
             is Outcome.Success -> publish(stored.value.first, stored.value.second)
         }
     }
+
+    private suspend fun targetsOf(request: GroupCommandRequest) =
+        devices.list(DeviceFilter(restaurantId = request.restaurantId), PageRequest.of(MAX_DEVICES))
+            .filter { !it.isDecommissioned && (request.roles.isEmpty() || it.role in request.roles) }
+
+    /** Роли и срок определяют групповую команду наравне с типом и параметрами (RV-4, реш. 766). */
+    private fun qualifier(request: GroupCommandRequest): String =
+        "roles=${request.roles.map { it.code }.sorted().joinToString(",")};ttlSec=${request.ttlSec}"
+
+    private fun rolesText(request: GroupCommandRequest): String =
+        if (request.roles.isEmpty()) {
+            "все роли"
+        } else {
+            "роли: ${request.roles.map { it.code }.sorted().joinToString(", ")}"
+        }
 
     private suspend fun restaurantError(request: GroupCommandRequest): ServerError? =
         if (restaurants.findById(request.restaurantId) == null) {
@@ -105,8 +125,7 @@ class SendGroupCommand(
             createdAt = now,
         )
         groups.insert(group)
-        val targets = devices.list(DeviceFilter(restaurantId = request.restaurantId), PageRequest.of(MAX_DEVICES))
-            .filter { !it.isDecommissioned && (request.roles.isEmpty() || it.role in request.roles) }
+        val targets = targetsOf(request)
         targets.forEach { device ->
             commands.insert(
                 Command(

@@ -145,6 +145,8 @@ internal object UsersTable : Table("users") {
     val passwordHash = varchar("password_hash", 100)
     val role = varchar("role", 16)
     val createdAt = timestampWithTimeZone("created_at")
+    val disabledAt = timestampWithTimeZone("disabled_at").nullable()
+    val sessionsValidAfter = timestampWithTimeZone("sessions_valid_after").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 

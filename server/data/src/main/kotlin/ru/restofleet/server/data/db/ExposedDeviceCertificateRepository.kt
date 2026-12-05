@@ -5,6 +5,7 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import ru.restofleet.server.domain.provisioning.DeviceCertificate
@@ -22,6 +23,12 @@ internal class ExposedDeviceCertificateRepository : DeviceCertificateRepository 
             it[replacedAt] = certificate.replacedAt?.toTimestamp()
             it[revokedAt] = certificate.revokedAt?.toTimestamp()
         }
+    }
+
+    override suspend fun currentForUpdate(deviceId: DeviceId): DeviceCertificate? {
+        // Блокировка строки устройства (RV-5): параллельные продления одного устройства идут по очереди
+        DevicesTable.select(DevicesTable.id).where { DevicesTable.id eq deviceId.value }.forUpdate().toList()
+        return current(deviceId)
     }
 
     override suspend fun current(deviceId: DeviceId): DeviceCertificate? = DeviceCertificatesTable.selectAll()

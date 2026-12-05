@@ -175,6 +175,17 @@ class RealtimeTest {
     }
 
     @Test
+    fun `blocked user or changed role closes the live connection with 4401 session_revoked`() = ws {
+        // RV-1, RV-2 (реш. 767): проверка пользователя каждые expiryCheckMillis; кэш ResolvePrincipal — 30 с
+        next()
+        kit.knownUsers[kit.admin.id] = kit.admin.copy(disabledAt = 1)
+        kit.clock.now += 31_000L
+        val closed = closedWith()
+        assertThat(closed?.code).isEqualTo(WsCloseCodes.TOKEN_EXPIRED.toShort())
+        assertThat(closed?.message).isEqualTo("session_revoked")
+    }
+
+    @Test
     fun `queue overflow closes the connection with 1013`() = ws {
         next()
         kit.hub.connections().single().overflow()

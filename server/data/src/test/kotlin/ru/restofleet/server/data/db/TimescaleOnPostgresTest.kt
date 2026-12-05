@@ -189,6 +189,63 @@ internal class TimescaleOnPostgresTest : PostgresTest() {
         }
     }
 
+    @Test
+    fun `history older than the refresh window is materialized by the migration and survives the policy`() {
+        // RV-20 (реш. 771): агрегаты WITH NO DATA и окно политики 7 сут — без начального refresh история старше 7 сут
+        // в probe_1h/telemetry_1h не попала бы никогда (после первого прогона политики отметка уходит к now − 1 ч)
+        val name = "rf_backfill_${Samples.uuid().take(8).replace('-', '_')}"
+        exec("CREATE DATABASE $name")
+        try {
+            upgradeDatabase(name).use { ds ->
+                flyway(ds, target = "8").migrate()
+                ds.connection.use { c ->
+                    c.createStatement().use { st ->
+                        st.execute(
+                            "INSERT INTO restaurants (id, code, name, city, address, timezone, created_at, " +
+                                "updated_at) VALUES ('00000000-0000-0000-0000-000000000002', 'OLD', 'O', 'K', " +
+                                "'A', 'Europe/Moscow', now(), now())",
+                        )
+                        st.execute(
+                            "INSERT INTO devices (id, restaurant_id, role, status, created_at) VALUES " +
+                                "('d-old', '00000000-0000-0000-0000-000000000002', 'kitchen', 'online', now())",
+                        )
+                        st.execute(
+                            "INSERT INTO probe_results (device_id, ts, target, ok, total_ms) VALUES " +
+                                "('d-old', date_trunc('hour', now()) - interval '10 days', 'api', true, 80)",
+                        )
+                        st.execute(
+                            "INSERT INTO telemetry (device_id, ts, seq, battery_level, payload) VALUES " +
+                                "('d-old', date_trunc('hour', now()) - interval '10 days', 1, 50, '{}')",
+                        )
+                    }
+                    c.commit()
+                }
+
+                flyway(ds).migrate()
+                ds.connection.use { c ->
+                    c.autoCommit = true
+                    c.createStatement().use { st ->
+                        // как первый прогон политик: окно [now − 7 сут, now − 1 ч]
+                        st.execute(
+                            "CALL refresh_continuous_aggregate('probe_1h', now() - interval '7 days', " +
+                                "now() - interval '1 hour')",
+                        )
+                        st.execute(
+                            "CALL refresh_continuous_aggregate('telemetry_1h', now() - interval '7 days', " +
+                                "now() - interval '1 hour')",
+                        )
+                    }
+                }
+
+                val old = "date_trunc('hour', now()) - interval '10 days'"
+                assertThat(single(ds, "SELECT samples FROM probe_1h WHERE bucket = $old")).isEqualTo("1")
+                assertThat(single(ds, "SELECT samples FROM telemetry_1h WHERE bucket = $old")).isEqualTo("1")
+            }
+        } finally {
+            exec("DROP DATABASE IF EXISTS $name WITH (FORCE)")
+        }
+    }
+
     private fun retention(): List<String> = column(
         "SELECT hypertable_name || '=' || (config ->> 'drop_after') FROM timescaledb_information.jobs " +
             "WHERE proc_name = 'policy_retention'",

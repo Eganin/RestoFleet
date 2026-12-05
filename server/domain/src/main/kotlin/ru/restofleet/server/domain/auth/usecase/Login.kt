@@ -33,7 +33,8 @@ class Login(
         val result = tx.transactional<SessionTokens, ServerError> {
             val user = users.findByLogin(name)
             val ok = hasher.verify(password, user?.passwordHash ?: dummyHash) && user != null
-            if (user == null || !ok) {
+            // Заблокированный (реш. 767) — тот же отказ, что и неверный пароль: признак блокировки не раскрывается
+            if (user == null || !ok || user.disabledAt != null) {
                 Outcome.Failure(ServerError.Unauthorized)
             } else {
                 audit.record(

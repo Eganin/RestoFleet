@@ -18,7 +18,8 @@ import ru.restofleet.shared.kernel.Outcome
 
 /**
  * `POST /devices/self/certificate` (Basic устройства, реш. 616): новый ключ — новый CSR — новый сертификат; не чаще
- * раза в [MIN_INTERVAL_MS] (иначе `409 renew_too_soon`), прежний помечается заменённым. Выведенному устройству —
+ * раза в [MIN_INTERVAL_MS] (иначе `409 renew_too_soon`; проверка под блокировкой устройства), прежний помечается
+ * заменённым. Выведенному устройству —
  * 410; mTLS выключен — `409 mtls_disabled`.
  */
 class RenewCertificate(
@@ -34,7 +35,7 @@ class RenewCertificate(
         tx.transactional {
             val now = clock.nowMillis()
             val device = devices.findById(deviceId)
-            val current = certificates.current(deviceId)
+            val current = certificates.currentForUpdate(deviceId)
             val rejected = when {
                 settings.mtls == null -> ServerError.Conflict("mtls_disabled")
                 device == null -> ServerError.NotFound("device", deviceId.value)
@@ -60,6 +61,10 @@ class RenewCertificate(
         }
 
     private companion object {
-        const val MIN_INTERVAL_MS = 60L * 60 * 1000
+        /**
+         * Раз в сутки (RV-5, реш. 769): брокер не видит отзыв и замену (CRL у Mosquitto не перечитывается без
+         * перезапуска), поэтому число одновременно действующих сертификатов устройства ограничено частотой продления.
+         */
+        const val MIN_INTERVAL_MS = 24L * 60 * 60 * 1000
     }
 }

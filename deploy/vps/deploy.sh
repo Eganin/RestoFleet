@@ -84,6 +84,29 @@ for s in backend-mqtt-password backend-sync-mqtt-password; do
   [ -s "vps/out/$s" ] || fail "нет vps/out/$s (vps/dynsec-prod.sh)"
 done
 
+# ---------- владельцы секретов (RV-6, реш. 768) ----------
+# Compose без Swarm монтирует файлы секретов как есть (uid и права хоста). На Linux бэкенд (uid 10001, cap_drop ALL)
+# не прочитал бы файлы 600 оператора, а «chmod 644» открыл бы их всем, включая ключ CA. Поэтому: секреты бэкенда —
+# 10001:<группа оператора> 440 (оператор читает admin-password для smoke), пароль БД — 10001:70 440 (70 — postgres в
+# образе TimescaleDB), ключ CA устройств — 10001:10001 400. chown делает одноразовый контейнер без сети (у оператора
+# VPS есть docker, но не обязательно sudo). На macOS (Docker Desktop, локальный прогон) права bind-mount не действуют —
+# шаг пропускается.
+if [ "$(uname -s)" = Linux ]; then
+  op_gid=$(id -g)
+  docker run --rm --network none --user 0 --entrypoint /bin/sh \
+    -v "$PWD/vps/out:/s" -v "$PWD/certs/out/device-ca:/ca" timescale/timescaledb:2.31.0-pg17 -c "
+      set -e
+      for f in backend-mqtt-password backend-sync-mqtt-password jwt-secret admin-password; do
+        chown 10001:$op_gid /s/\$f && chmod 440 /s/\$f
+      done
+      chown 10001:70 /s/postgres-password && chmod 440 /s/postgres-password
+      chown 10001:10001 /ca/device-ca.key && chmod 400 /ca/device-ca.key" \
+    || fail "не удалось выставить владельцев секретов (vps/out, certs/out/device-ca)"
+  [ "$(stat -c '%u:%a' certs/out/device-ca/device-ca.key)" = "10001:400" ] \
+    || fail "ключ CA устройств должен быть 10001:400 (не chmod 644!)"
+  log "владельцы секретов — ok"
+fi
+
 # ---------- миграции и стек ----------
 "${compose[@]}" run --rm migrate >/dev/null || fail "миграции не применились"
 # Первый администратор — по файлу vps/out/admin-password (идемпотентно: upsert, реш. 601, 612)

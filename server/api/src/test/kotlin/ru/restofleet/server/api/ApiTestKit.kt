@@ -32,6 +32,7 @@ import ru.restofleet.server.api.ws.RealtimeSettings
 import ru.restofleet.server.domain.realtime.EventBus
 import ru.restofleet.server.domain.realtime.RealtimeEvent
 import ru.restofleet.server.domain.auth.User
+import ru.restofleet.server.domain.auth.UserRepository
 import ru.restofleet.server.domain.health.usecase.CheckHealth
 import ru.restofleet.shared.kernel.Clock
 import ru.restofleet.shared.kernel.SystemClock
@@ -75,6 +76,17 @@ class ApiTestKit(
     private val passThrough = object : TransactionRunner {
         override suspend fun <T, E> transactional(block: suspend () -> Outcome<T, E>): Outcome<T, E> = block()
     }
+    /** Пользователи в «БД» (RV-1, реш. 767): токен действует, только если его пользователь здесь с той же ролью. */
+    val knownUsers = mutableMapOf<String, User>()
+    private val userRepository = object : UserRepository {
+        override suspend fun insert(user: User) = Unit
+        override suspend fun findByLogin(login: String): User? = knownUsers.values.firstOrNull { it.login == login }
+        override suspend fun findById(id: String): User? = knownUsers[id]
+        override suspend fun updatePassword(id: String, passwordHash: String) = Unit
+        override suspend fun updateRole(id: String, role: String) = Unit
+        override suspend fun setDisabled(id: String, at: Long?) = Unit
+        override suspend fun invalidateSessions(id: String, at: Long) = Unit
+    }
     private val userRestaurants = object : UserRestaurantRepository {
         override suspend fun restaurantsOf(userId: String): Set<RestaurantId> = observerRestaurants[userId].orEmpty()
 
@@ -88,7 +100,7 @@ class ApiTestKit(
         }
     }
     val access = AccessUseCases(
-        ResolvePrincipal(userRestaurants, passThrough, SystemClock),
+        ResolvePrincipal(userRepository, userRestaurants, passThrough, clock),
         CheckDeviceAccess(deviceRepository, passThrough),
     )
 
@@ -104,6 +116,10 @@ class ApiTestKit(
     val admin = User("u-1", "admin", "hash", User.ROLE_ADMIN, 0)
     val support = User("u-2", "support", "hash", "support", 0)
     val observer = User("u-3", "observer", "hash", "observer", 0)
+
+    init {
+        listOf(admin, support, observer).forEach { knownUsers[it.id] = it }
+    }
 
     fun token(user: User = admin, clock: Clock = SystemClock, settings: JwtSettings = jwt): String =
         JwtAccessTokenIssuer(settings, clock, UuidIdGenerator()).issue(user).token
