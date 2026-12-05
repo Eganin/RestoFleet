@@ -151,6 +151,23 @@ class ConsoleArchitectureTest {
         }
     }
 
+    @Test
+    fun `domain modules do not receive the REST protocol transitively through console core modules`() {
+        // RV-13 (ДМ18, реш. 781): `api(...)` core-модуля протаскивает зависимость в compile classpath domain
+        featureDirs().forEach { feature ->
+            // Только основной код: тестам протокол нужен для фикстур
+            val domain = MAIN_DEPS.find(File(feature, "${feature.name}-domain/build.gradle.kts").readText())
+                ?.groupValues?.get(1).orEmpty()
+            assertWithMessage("${feature.name}-domain depends on shared.protocol").that(domain)
+                .doesNotContain("projects.shared.protocol")
+            CORE_API.findAll(domain).map { it.groupValues[1] }.forEach { core ->
+                val build = File(root, "console/core/$core/build.gradle.kts").readText()
+                assertWithMessage("console/core/$core exports shared.protocol to ${feature.name}-domain").that(build)
+                    .doesNotContain("api(projects.shared.protocol)")
+            }
+        }
+    }
+
     private companion object {
         val DOMAIN_FORBIDDEN = listOf(
             "android.", "androidx.", "io.ktor.", "kotlinx.serialization.", "org.koin.", "com.arkivanov.",
@@ -165,6 +182,8 @@ class ConsoleArchitectureTest {
             "libs.ktor", "libs.decompose", "libs.koin", "libs.compose", "libs.kotlinx.serialization",
         )
         val UI_BUILD_FORBIDDEN = listOf("Data)", "libs.ktor", "libs.decompose", "libs.koin")
+        val MAIN_DEPS = Regex("""commonMain\.dependencies \{([^}]*)\}""")
+        val CORE_API = Regex("""api\(projects\.console\.core\.([A-Za-z0-9]+)\)""")
 
         val root: File = generateSequence(File("").absoluteFile) { it.parentFile }
             .first { File(it, "settings.gradle.kts").isFile }

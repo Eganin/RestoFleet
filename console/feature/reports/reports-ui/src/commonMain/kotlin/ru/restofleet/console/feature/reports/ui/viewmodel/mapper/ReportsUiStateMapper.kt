@@ -47,6 +47,7 @@ class ReportsUiStateMapper(private val offset: (Long) -> Int = TimeZones::offset
             emptyText = emptyText(s, table, audit),
             canExport = s.canReport && s.tab != ReportTab.Audit && !s.exporting && s.data != null,
             exporting = s.exporting,
+            notice = s.notice,
         )
     }
 

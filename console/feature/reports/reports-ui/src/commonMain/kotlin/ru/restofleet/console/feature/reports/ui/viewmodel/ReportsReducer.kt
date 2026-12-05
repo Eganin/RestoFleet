@@ -15,7 +15,8 @@ class ReportsReducer : Reducer<ReportsAction, ReportsSession> {
         is ReportsAction.RestaurantsLoaded -> state.copy(restaurants = action.restaurants)
         is ReportsAction.AuditFilterChanged -> state.copy(auditFilter = action.filter)
         is ReportsAction.RightsChanged -> state.copy(canReport = action.canReport, canAudit = action.canAudit)
-        ReportsAction.ExportStarted -> state.copy(exporting = true)
+        ReportsAction.ExportStarted -> state.copy(exporting = true, notice = null)
+        is ReportsAction.NoticeChanged -> state.copy(notice = action.text)
         ReportsAction.ExportFinished -> state.copy(exporting = false)
     }
 }
