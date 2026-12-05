@@ -348,7 +348,7 @@
   <ul>
     <li>Отчёт этапа, <b>ТЗ v0.6</b>, <code>docs/stages/3-diploma.md</code> (разд. 5 отмечен, оговорки в разд. 7), handoff, <code>swarm-report/diploma-2026-12-05.md</code>.</li>
     <li>Метрики сняты по JUnit-отчётам и <code>koverXmlReportCi</code> на <code>237b61e</code>, без повторного полного гейта (реш. 802). Последний кодовый коммит с гейтом rc=0 — <code>006172d</code>.</li>
-    <li><code>3d3c854</code> — в описании <code>POST /devices/self/certificate</code> в <code>docs/openapi.yaml</code> и копии в ресурсах «раз в час» исправлено на «раз в сутки». Гейт по нему шёл параллельно с подготовкой этого отчёта, поэтому его результата здесь нет.</li>
+    <li><code>3d3c854</code> — в описании <code>POST /devices/self/certificate</code> в <code>docs/openapi.yaml</code> и копии в ресурсах «раз в час» исправлено на «раз в сутки». Итоговый гейт после слияния D и этого исправления — rc=0.</li>
   </ul>
 </div>
 
@@ -441,7 +441,7 @@
 
 <h3 id="p-docs" style="margin-top:22px">4.5 Хвосты в репозитории</h3>
 <ul>
-  <li><span class="badge info">P3</span> <code>docs/reports/3-diploma/README.md</code>, <code>docs/handoff.md</code> и <code>swarm-report/diploma-2026-12-05.md</code> писались до слияния D. В них осталось «закрыт, кроме финала записки» и «слить D — оркестратор», хотя D уже слита (<code>40d5eec</code>). Пункт об <code>openapi.yaml</code> в «Направлениях развития» тоже устарел: исправлено в <code>3d3c854</code>.</li>
+  <li><span class="badge ok">✅</span> Статусы в <code>docs/reports/3-diploma/README.md</code>, <code>docs/handoff.md</code> и <code>swarm-report/diploma-2026-12-05.md</code> обновлены после слияния D (<code>913c4b2</code>).</li>
   <li><span class="badge info">P3</span> Ветки <code>stage/3-diploma-agent</code>, <code>stage/3-diploma-console</code>, <code>stage/3-diploma-thesis</code> и <code>worktree-agent-ad4fefe235c6155f0</code> слиты, их можно удалить.</li>
   <li><span class="badge info">P3</span> <code>AGENTS.md</code> (копия <code>CLAUDE.md</code>) не отслеживается git.</li>
 </ul>
